@@ -11,6 +11,25 @@ namespace Frenchie
 {
     namespace Application
     {
+        struct ApplicationRenderingBackendOpenGLResource
+        {
+            ApplicationRenderingBackendOpenGLResource(){}
+            virtual ~ApplicationRenderingBackendOpenGLResource(){}
+        };
+
+        struct ApplicationRenderingBackendOpenGLTexture : public ApplicationRenderingBackendOpenGLResource
+        {
+            ApplicationRenderingBackendOpenGLTexture(
+                const unsigned int _Texture    = 0,
+                const unsigned int _Attributes = 0) :
+                    Texture(_Texture),
+                    Attributes(0){}
+
+            virtual ~ApplicationRenderingBackendOpenGLTexture(){}
+            unsigned int Texture   {0};
+            unsigned int Attributes{0};
+        };
+
         struct ApplicationRenderingBackendOpenGL : public ApplicationRenderingBackendGraphicsApi
         {
             ApplicationRenderingBackendOpenGL(){}
@@ -29,6 +48,12 @@ namespace Frenchie
             mutable unsigned int                                  m_FrameBufferTextureHeight{600};
             mutable unsigned int                                  m_FBO                     {0};
             mutable unsigned int                                  m_RBO                     {0};
+
+            template<typename Type>
+            Type* cast_to(const ApplicationRenderingBackendHandle& _Resource)
+            {
+                return dynamic_cast<Type*>(m_Registry.cast<ApplicationRenderingBackendOpenGLResource>(_Resource));
+            }
         };
 
         enum ApplicationRenderingBackendShaderType_ : int
@@ -199,8 +224,14 @@ void main()
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, OpenGL3->m_FrameBufferTextureWidth, OpenGL3->m_FrameBufferTextureHeight);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, OpenGL3->m_RBO);
 
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+    if(glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        quit();
         return false;
+    }
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -219,11 +250,15 @@ void ApplicationRenderingBackend::quit()
     if(OpenGL3 == nullptr)
         return;
 
-    // destroy defaults
-    if(OpenGL3->m_DefaultFont.has_value())
-        destroy_font(OpenGL3->m_DefaultFont.value());
-    if(OpenGL3->m_DefaultTexture.has_value())
-        destroy_texture(OpenGL3->m_DefaultTexture.value());
+    // destroy resources
+    // all destroy functions release resources and remove their opaque handles out-of registry
+    // opaque handles removal does not change internal registry buffers, so, it's safe
+    OpenGL3->m_Registry.each(
+        [](const auto& _Resource)
+        {
+            destroy_texture(_Resource);
+        }
+    );
     
     // delete OpenGL handles
     glDeleteBuffers(1, &OpenGL3->m_VBO);
@@ -235,6 +270,8 @@ void ApplicationRenderingBackend::quit()
     glDeleteRenderbuffers(1, &OpenGL3->m_RBO);
     glDeleteFramebuffers(1, &OpenGL3->m_FBO);
     glDeleteTextures(1, &OpenGL3->m_FrameBufferTexture);
+
+    m_Api.reset();
 }
 
 void ApplicationRenderingBackend::set_viewport(const gs_vec2f& _Position, const gs_vec2f& _Size)
@@ -252,6 +289,9 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
     // enable frame buffer
     if((OpenGL3->m_RenderingTarget = _Target) != nullptr)
     {
+        glActiveTexture(GL_TEXTURE0);
+        glBindFramebuffer(GL_FRAMEBUFFER, OpenGL3->m_FBO);
+
         OpenGL3->m_FrameBufferTextureWidth  = ApplicationPlatformBackend::get_window_size().x;
         OpenGL3->m_FrameBufferTextureHeight = ApplicationPlatformBackend::get_window_size().y;
 
@@ -263,7 +303,8 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
         glBindRenderbuffer(GL_RENDERBUFFER, OpenGL3->m_RBO);
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, OpenGL3->m_FrameBufferTextureWidth, OpenGL3->m_FrameBufferTextureHeight);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, OpenGL3->m_RBO);
-        glBindFramebuffer(GL_FRAMEBUFFER, OpenGL3->m_FBO);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
     }
 
     // enable all needed graphics API features
@@ -292,18 +333,19 @@ void ApplicationRenderingBackend::end_render()
     // save this frame buffer
     if(OpenGL3->m_RenderingTarget != nullptr)
     {
+        // recreate the texture whenever its storage dimensions differ from the framebuffer.
         if(OpenGL3->m_RenderingTarget->FrameBufferTexture.has_value())
         {
-            if( gs_abs(OpenGL3->m_RenderingTarget->FrameBufferTexture.value().Width  - OpenGL3->m_FrameBufferTextureWidth) > 4.f ||
-                gs_abs(OpenGL3->m_RenderingTarget->FrameBufferTexture.value().Height - OpenGL3->m_FrameBufferTextureHeight) > 4.f)
+            if(OpenGL3->m_RenderingTarget->FrameBufferTexture.value().Width  != OpenGL3->m_FrameBufferTextureWidth ||
+               OpenGL3->m_RenderingTarget->FrameBufferTexture.value().Height != OpenGL3->m_FrameBufferTextureHeight)
             {
                 destroy_texture(OpenGL3->m_RenderingTarget->FrameBufferTexture.value());
                 OpenGL3->m_RenderingTarget->FrameBufferTexture.reset();
             }
         }
 
-        // in OpenGL we reuse memory
-        if(!OpenGL3->m_RenderingTarget->FrameBufferTexture.has_value())
+        // generate new texture for framebuffer contents
+        if(!OpenGL3->m_RenderingTarget->FrameBufferTexture.has_value() || OpenGL3->m_RenderingTarget->FrameBufferTexture.value().is_null())
         {
             OpenGL3->m_RenderingTarget->FrameBufferTexture =
                 ApplicationRenderingBackend::construct_texture(
@@ -312,14 +354,28 @@ void ApplicationRenderingBackend::end_render()
                     OpenGL3->m_FrameBufferTextureHeight,
                     ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
                     ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_Repeat,
-                    ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear, 
-                    ApplicationRenderingBackendTextureAttributes_::ApplicationRenderingBackendTextureAttributes_FrameBuffer);
+                    ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear);
+
+            if(ApplicationRenderingBackendOpenGLTexture* texture =
+                OpenGL3->m_Registry.cast<ApplicationRenderingBackendOpenGLTexture>(OpenGL3->m_RenderingTarget->FrameBufferTexture.value().Ptr); texture != nullptr)
+            {
+                texture->Attributes |= ApplicationRenderingBackendTextureAttributes_::ApplicationRenderingBackendTextureAttributes_FrameBuffer;
+            }
         }
 
-        // retrieve the last texture
-        glBindTexture(GL_TEXTURE_2D, OpenGL3->m_RenderingTarget->FrameBufferTexture.value().Ptr);
-        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, OpenGL3->m_FrameBufferTextureWidth, OpenGL3->m_FrameBufferTextureHeight);
+        // save current frame buffer contents into a rendering target framebuffer texture
+        if(ApplicationRenderingBackendOpenGLTexture* texture =
+            OpenGL3->m_Registry.cast<ApplicationRenderingBackendOpenGLTexture>(OpenGL3->m_RenderingTarget->FrameBufferTexture.value().Ptr); texture != nullptr)
+        {
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, texture->Texture);
+            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, OpenGL3->m_FrameBufferTextureWidth, OpenGL3->m_FrameBufferTextureHeight);
+            glGenerateMipmap(GL_TEXTURE_2D);
+        }
     }
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
 
     // disable all tests
     glDisable(GL_BLEND);
@@ -331,42 +387,47 @@ void ApplicationRenderingBackend::end_render()
     // unbind everything
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glUseProgram(0);
 }
 
 ApplicationRenderingBackendTexture ApplicationRenderingBackend::construct_texture(
-    const unsigned char*                              _RawBuffer,
-    const int&                                        _Width,
-    const int&                                        _Height,
-    const ApplicationRenderingBackendTextureFormat&   _Format,
-    const ApplicationRenderingBackendTextureWrapMode& _Wrap,
-    const ApplicationRenderingBackendTextureFilter&   _Filter,
-    const int&                                        _Attributes)
-{    
+    const unsigned char*                             _RawBuffer,
+    const int                                        _Width,
+    const int                                        _Height,
+    const ApplicationRenderingBackendTextureFormat   _Format,
+    const ApplicationRenderingBackendTextureWrapMode _Wrap,
+    const ApplicationRenderingBackendTextureFilter   _Filter)
+{
+    // generate texture for this frame buffer
+    std::shared_ptr<ApplicationRenderingBackendOpenGL> OpenGL3 = graphics_api<ApplicationRenderingBackendOpenGL>();
+
+    if(OpenGL3 == nullptr || _Width <= 0 || _Height <= 0)
+        return ApplicationRenderingBackendTexture();
+
     unsigned int sampler;
+    glActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &sampler);
     glBindTexture(GL_TEXTURE_2D, sampler); 
     
-    // set format
+    // allocate storage even when the texture will be populated later (e.g. by framebuffer copy).
     switch (_Format)
     {
-    case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_ALPHA:
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, _Width, _Height, 0, GL_RED, GL_UNSIGNED_BYTE, _RawBuffer);
-        break;
-    
-    case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGB:
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, _Width, _Height, 0, GL_RGB, GL_UNSIGNED_BYTE, _RawBuffer);
-        break;
+        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_ALPHA:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, _Width, _Height, 0, GL_RED, GL_UNSIGNED_BYTE, _RawBuffer);
+            break;
+        
+        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGB:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, _Width, _Height, 0, GL_RGB, GL_UNSIGNED_BYTE, _RawBuffer);
+            break;
 
-    case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA:
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, _Width, _Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, _RawBuffer);
-        break;
+        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, _Width, _Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, _RawBuffer);
+            break;
 
-    default:
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, _Width, _Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, _RawBuffer);
-        break;
+        default:
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, _Width, _Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, _RawBuffer);
+            break;
     }
 
     // set the texture wrapping parameters
@@ -423,20 +484,40 @@ ApplicationRenderingBackendTexture ApplicationRenderingBackend::construct_textur
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    return ApplicationRenderingBackendTexture(sampler, _Width, _Height, 1, _Format, _Wrap, _Filter, _Attributes);
+    return ApplicationRenderingBackendTexture(
+        OpenGL3->m_Registry.create(new ApplicationRenderingBackendOpenGLTexture(sampler, 0)),
+        _Width,
+        _Height,
+        1,
+        _Format,
+        _Wrap,
+        _Filter);
 }
 
 void ApplicationRenderingBackend::destroy_texture(const ApplicationRenderingBackendTexture& _Texture)
 {
-    GLuint texture = (GLuint)_Texture.Ptr;
-    glDeleteTextures(1, &texture);
+    // generate texture for this frame buffer
+    std::shared_ptr<ApplicationRenderingBackendOpenGL> OpenGL3 = graphics_api<ApplicationRenderingBackendOpenGL>();
+
+    if(OpenGL3 == nullptr || _Texture.is_null())
+        return;
+
+    if(ApplicationRenderingBackendOpenGLTexture* texture =
+        OpenGL3->cast_to<ApplicationRenderingBackendOpenGLTexture>(_Texture.Ptr); texture != NULL)
+    {
+        if(texture->Texture != NULL)
+            glDeleteTextures(1, &texture->Texture);
+        delete texture;
+    }
+
+    OpenGL3->m_Registry.remove(_Texture.Ptr);
 }
 
 bool ApplicationRenderingBackend::load_mesh(
     const ApplicationRenderingBackendMeshVertex*      _Vertexes,
-    const ApplicationRenderingBackendMeshVertexIndex& _VertexesCount,
+    const ApplicationRenderingBackendMeshVertexIndex  _VertexesCount,
     const ApplicationRenderingBackendMeshVertexIndex* _Indexes,
-    const ApplicationRenderingBackendMeshVertexIndex& _IndexesCount)
+    const ApplicationRenderingBackendMeshVertexIndex  _IndexesCount)
 {
     std::shared_ptr<ApplicationRenderingBackendOpenGL> OpenGL3 = graphics_api<ApplicationRenderingBackendOpenGL>();
 
@@ -468,12 +549,12 @@ bool ApplicationRenderingBackend::load_mesh(
 }
 
 void ApplicationRenderingBackend::render_mesh(
-    const ApplicationRenderingBackendMeshVertexIndex& _SourceMeshVertex,
-    const ApplicationRenderingBackendMeshVertexIndex& _TargetMeshVertex,
-    const ApplicationRenderingBackendTexture&         _Texture,
-    const gs_mat4f&                                   _Model,
-    const gs_mat4f&                                   _View,
-    const gs_mat4f&                                   _Projection)
+    const ApplicationRenderingBackendMeshVertexIndex _SourceMeshVertex,
+    const ApplicationRenderingBackendMeshVertexIndex _TargetMeshVertex,
+    const ApplicationRenderingBackendTexture&        _Texture,
+    const gs_mat4f&                                  _Model,
+    const gs_mat4f&                                  _View,
+    const gs_mat4f&                                  _Projection)
 {
     std::shared_ptr<ApplicationRenderingBackendOpenGL> OpenGL3 = graphics_api<ApplicationRenderingBackendOpenGL>();
 
@@ -482,7 +563,11 @@ void ApplicationRenderingBackend::render_mesh(
 
     // bind texture
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, _Texture.Ptr);
+    
+    ApplicationRenderingBackendOpenGLTexture* texture =
+            OpenGL3->cast_to<ApplicationRenderingBackendOpenGLTexture>(_Texture.Ptr);
+
+    glBindTexture(GL_TEXTURE_2D, texture != nullptr ? texture->Texture : 0);
 
     glBindVertexArray(OpenGL3->m_VAO);
 
@@ -496,7 +581,7 @@ void ApplicationRenderingBackend::render_mesh(
         glGetUniformLocation(
             OpenGL3->m_Shader,
             "u_FrameBuffering"),
-            (int)(_Texture.Attributes & ApplicationRenderingBackendTextureAttributes_::ApplicationRenderingBackendTextureAttributes_FrameBuffer));
+            (int)((texture != nullptr ? texture->Attributes : 0) & ApplicationRenderingBackendTextureAttributes_::ApplicationRenderingBackendTextureAttributes_FrameBuffer));
     
     // render mesh
     if((OpenGL3->m_MeshRenderingHints & ApplicationRenderingBackendMeshRenderingHints_::ApplicationRenderingBackendMeshRenderingHints_Lines))
@@ -509,7 +594,7 @@ void ApplicationRenderingBackend::render_mesh(
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void ApplicationRenderingBackend::clear_color(const gs_color& _Color)
+void ApplicationRenderingBackend::clear_color(const gs_color _Color)
 {
     glClearColor(
         (float)gs_color_rgba_get_r(_Color) / 255.f,
@@ -532,7 +617,7 @@ void ApplicationRenderingBackend::scissor_box(const gs_2d_boxf& _ClippingRect)
         (int)clippingBox.height());
 }
 
-void ApplicationRenderingBackend::mesh_rendering_hints(const ApplicationRenderingBackendMeshRenderingHints& _Hints)
+void ApplicationRenderingBackend::mesh_rendering_hints(const ApplicationRenderingBackendMeshRenderingHints _Hints)
 {
     std::shared_ptr<ApplicationRenderingBackendOpenGL> OpenGL3 = graphics_api<ApplicationRenderingBackendOpenGL>();
 
@@ -546,46 +631,41 @@ void ApplicationRenderingBackend::mesh_rendering_hints(const ApplicationRenderin
 ApplicationRenderingBackend::Projections ApplicationRenderingBackend::calculate_2d_camera_view_and_projection(
     const gs_vec2f& _CameraWorldPosition,
     const gs_vec2f& _CameraResolution,
-    const float&    _CameraRotationAngle,
-    const float&    _CameraNearPlanePosition,
-    const float&    _CameraFarPlanePosition)
+    const float     _CameraRotationAngle,
+    const float     _CameraNearPlanePosition,
+    const float     _CameraFarPlanePosition)
 {
-    // compute projection matrix
-    float left   = -_CameraResolution.x * 0.5f + _CameraWorldPosition.x;
-    float right  = +_CameraResolution.x * 0.5f + _CameraWorldPosition.x;
-    float bottom = +_CameraResolution.y * 0.5f + _CameraWorldPosition.y;
-    float top    = -_CameraResolution.y * 0.5f + _CameraWorldPosition.y;
+    const gs_vec3f cameraWorldUpAxisDirection    = gs_vec3f(0.f, 1.f, 0.f);
+    const gs_vec3f cameraWorldFrontAxisDirection = gs_vec3f(0.f, 0.f, -1.f);
+    const gs_vec3f cameraLocalFrontAxisDirection = gs_vector_normalize(cameraWorldFrontAxisDirection);
+    const gs_vec3f cameraLocalRightAxisDirection = gs_vector_normalize(gs_vector_cross(cameraLocalFrontAxisDirection, cameraWorldUpAxisDirection));
+    const gs_vec3f cameraLocalUpAxisDirection    = gs_vector_normalize(
+        gs_matrix_rotate(gs_mat4f(1.f), gs_to_radians(_CameraRotationAngle), gs_vec3f(0.f, 0.f, 1.f)) * 
+        gs_vec4f(gs_vector_cross(cameraLocalRightAxisDirection, cameraLocalFrontAxisDirection), 1.f));
 
-    // camera orientation
-    gs_vec3f cameraWorldUpAxisDirection    = gs_vec3f(0.f, 1.f, 0.f);
-    gs_vec3f cameraWorldFrontAxisDirection = gs_vec3f(0.f, 0.f, -1.f);
-    gs_vec3f cameraLocalFrontAxisDirection = gs_vector_normalize(cameraWorldFrontAxisDirection);
-    gs_vec3f cameraLocalRightAxisDirection = gs_vector_normalize(gs_vector_cross(cameraLocalFrontAxisDirection, cameraWorldUpAxisDirection));
-    gs_vec3f cameraLocalUpAxisDirection    = gs_vector_normalize(gs_vector_cross(cameraLocalRightAxisDirection, cameraLocalFrontAxisDirection));
-
-    gs_mat4f cameraview =
+    const gs_mat4f cameraview =
         gs_matrix_look_at(
-            gs_vec3f(0.f, 0.f, 1),
-            gs_vec3f(0.f, 0.f, 1) + cameraLocalFrontAxisDirection, cameraLocalUpAxisDirection);
-    
-    gs_mat4f projection =
-        gs_matrix_ortho(
-            left,
-            right,
-            bottom,
-            top,
-            _CameraNearPlanePosition,
-            _CameraFarPlanePosition) * gs_matrix_rotate(gs_mat4f(1.f), gs_to_radians(_CameraRotationAngle), gs_vec3f(0.f, 0.f, 1.f));
+            gs_vec3f(_CameraWorldPosition, 1),
+            gs_vec3f(_CameraWorldPosition, 1) + cameraLocalFrontAxisDirection,
+            cameraLocalUpAxisDirection);
 
-    return {cameraview, projection};
+    const gs_mat4f projection = gs_matrix_ortho(
+        -_CameraResolution.x * 0.5f,
+         _CameraResolution.x * 0.5f,
+         _CameraResolution.y * 0.5f,
+        -_CameraResolution.y * 0.5f,
+        _CameraNearPlanePosition,
+        _CameraFarPlanePosition);
+
+    return{cameraview, projection};
 }
 
-float ApplicationRenderingBackend::calculate_object_depth(const float& _Depth)
+float ApplicationRenderingBackend::calculate_object_depth(const float _Depth)
 {
     return _Depth;
 }
 
-bool ApplicationRenderingBackend::compare_objects_depths(const float& _A, const float& _B)
+bool ApplicationRenderingBackend::compare_objects_depths(const float _A, const float _B)
 {
     return _A < _B;
 }

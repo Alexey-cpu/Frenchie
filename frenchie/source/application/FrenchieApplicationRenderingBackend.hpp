@@ -116,27 +116,26 @@ namespace Frenchie
              * @param _Filter filter
              */
             ApplicationRenderingBackendTexture(
-                const ApplicationRenderingBackendHandle&         _Ptr        = ApplicationRenderingBackendHandle(),
-                const int                                        _Width      = -1,
-                const int                                        _Height     = -1,
-                const gs_color                                   _Color      = 1,
-                const ApplicationRenderingBackendTextureFormat   _Format     = ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
-                const ApplicationRenderingBackendTextureWrapMode _Wrap       = ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_ClampToEdge,
-                const ApplicationRenderingBackendTextureFilter   _Filter     = ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear);
+                const ApplicationRenderingBackendHandle&         _Ptr    = ApplicationRenderingBackendHandle(),
+                const int                                        _Width  = -1,
+                const int                                        _Height = -1,
+                const gs_color                                   _Color  = 1,
+                const ApplicationRenderingBackendTextureFormat   _Format = ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
+                const ApplicationRenderingBackendTextureWrapMode _Wrap   = ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_ClampToEdge,
+                const ApplicationRenderingBackendTextureFilter   _Filter = ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear);
 
             bool is_null() const;
             bool is_not_null() const;
             bool operator==(const ApplicationRenderingBackendTexture& _Other) const;
             bool operator!=(const ApplicationRenderingBackendTexture& _Other) const;
 
-            ApplicationRenderingBackendHandle          Ptr       {ApplicationRenderingBackendHandle()};                                                                  ///< GPU texture handle
-            int                                        Width     {-1};                                                                                                   ///< width
-            int                                        Height    {-1};                                                                                                   ///< height
-            gs_color                                   Color     {1 };                                                                                                   ///< mask color
-            ApplicationRenderingBackendTextureFormat   Format    {ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA            }; ///< format
-            ApplicationRenderingBackendTextureWrapMode Wrap      {ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_ClampToEdge }; ///< wrap mode
-            ApplicationRenderingBackendTextureFilter   Filter    {ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear          }; ///< min filter
-            int                                        Attributes{0};                                                                                                    ///< payloads
+            ApplicationRenderingBackendHandle          Ptr    {ApplicationRenderingBackendHandle()};                                                                  ///< GPU texture handle
+            int                                        Width  {-1};                                                                                                   ///< width
+            int                                        Height {-1};                                                                                                   ///< height
+            gs_color                                   Color  {1 };                                                                                                   ///< mask color
+            ApplicationRenderingBackendTextureFormat   Format {ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA            }; ///< format
+            ApplicationRenderingBackendTextureWrapMode Wrap   {ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_ClampToEdge }; ///< wrap mode
+            ApplicationRenderingBackendTextureFilter   Filter {ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear          }; ///< min filter
         };
 
         /**

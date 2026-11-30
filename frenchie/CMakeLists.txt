@@ -5,7 +5,7 @@ project(Frenchie VERSION 1.0.0 LANGUAGES C CXX)
 # project options
 #--------------------------------------------------------------
 set(FRENCHIE_BUILD_STATIC_LIBRARY ON           CACHE BOOL   "Builds static library")
-set(FRENCHIE_PLATFORM_BACKEND     "SDL3"       CACHE STRING "Use GLFW as platform backend")
+set(FRENCHIE_PLATFORM_BACKEND     "GLFW"       CACHE STRING "Use GLFW as platform backend")
 set(FRENCHIE_GRAPHICS_BACKEND     "OPENGL_3_3" CACHE STRING "Use OpenGL as rendering backend")
 
 set(FRENCHIE_PLATFORM_BACKEND_GLFW_GIT_REPO_LINK "https://github.com/Alexey-cpu/glfw.git" CACHE STRING "The link to GLFW library repo. By default my own fork is used.")
@@ -15,7 +15,7 @@ set(FRENCHIE_PLATFORM_BACKEND_SDL3_GIT_REPO_LINK "https://github.com/Alexey-cpu/
 set(FRENCHIE_PLATFORM_BACKEND_SDL3_GIT_REPO_BRANCH "origin/release-3.4.x" CACHE STRING "The name of branch of GLFW library repo which is used.")
 
 if(FRENCHIE_PLATFORM_BACKEND STREQUAL "")
-	set(FRENCHIE_PLATFORM_BACKEND "SDL3" CACHE STRING "" FORCE)
+	set(FRENCHIE_PLATFORM_BACKEND "GLFW" CACHE STRING "" FORCE)
 endif()
 
 if(FRENCHIE_GRAPHICS_BACKEND STREQUAL "")

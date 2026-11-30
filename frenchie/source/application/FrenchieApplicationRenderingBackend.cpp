@@ -235,8 +235,13 @@ ApplicationRenderingBackendFont ApplicationRenderingBackend::get_default_font()
     if(m_Api == nullptr)
         return ApplicationRenderingBackendFont();
 
-    if(!m_Api->m_DefaultFont.has_value())
-        m_Api->m_DefaultFont = construct_font(ApplicationRenderingBackendDefaultFont::BUFFER, ApplicationRenderingBackendDefaultFont::COMPRESSED_SIZE, 32);
+    if(!m_Api->m_DefaultFont.has_value() || m_Api->m_DefaultFont.value().is_null())
+    {
+        m_Api->m_DefaultFont =
+            construct_font(
+                ApplicationRenderingBackendDefaultFont::BUFFER,
+                ApplicationRenderingBackendDefaultFont::COMPRESSED_SIZE, 32);
+    }
 
     return m_Api->m_DefaultFont.value();
 }
@@ -246,7 +251,7 @@ ApplicationRenderingBackendTexture ApplicationRenderingBackend::get_default_text
     if(m_Api == nullptr)
         return ApplicationRenderingBackendTexture();
 
-    if(!m_Api->m_DefaultTexture.has_value())
+    if(!m_Api->m_DefaultTexture.has_value() || m_Api->m_DefaultTexture.value().is_null())
     {
         const int    height   = 4;
         const int    width    = 4;
@@ -260,7 +265,9 @@ ApplicationRenderingBackendTexture ApplicationRenderingBackend::get_default_text
             }
         }
 
-        m_Api->m_DefaultTexture = ApplicationRenderingBackend::construct_texture(reinterpret_cast<unsigned char*>(image), width, height);
+        m_Api->m_DefaultTexture =
+            ApplicationRenderingBackend::construct_texture(
+                reinterpret_cast<unsigned char*>(image), width, height);
     }
 
     return m_Api->m_DefaultTexture.value();
@@ -272,29 +279,11 @@ ApplicationRenderingBackendTexture ApplicationRenderingBackend::construct_textur
     const ApplicationRenderingBackendTextureWrapMode _Wrap,
     const ApplicationRenderingBackendTextureFilter   _Filter)
 {
-    // auxiliary lambdas
-    auto formatToRequestdChannels = [](ApplicationRenderingBackendTextureFormat _Format)->int
-    {
-        switch (_Format)
-        {
-        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA:
-            return 4;
-        
-        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGB:
-            return 3;
-
-        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_ALPHA:
-            return 1;
-        }
-
-        return 0; // extract everything by default
-    };
-
     int width   {0};
     int height  {0};
     int channels{0};
 
-    stbi_uc* buffer = stbi_load(_FilePath, &width, &height, &channels, formatToRequestdChannels(_Format));
+    stbi_uc* buffer = stbi_load(_FilePath, &width, &height, &channels, _Format);
 
     if(buffer == nullptr)
         return ApplicationRenderingBackendTexture();

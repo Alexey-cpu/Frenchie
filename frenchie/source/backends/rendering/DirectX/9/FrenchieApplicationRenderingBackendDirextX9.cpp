@@ -700,13 +700,6 @@ void ApplicationRenderingBackend::quit()
         }
     );
 
-    // clean-up default rendering pipeline
-    if(DirectX9->m_DefaultFont.has_value())
-        destroy_font(DirectX9->m_DefaultFont.value());
-
-    if(DirectX9->m_DefaultTexture.has_value())
-        destroy_texture(DirectX9->m_DefaultTexture.value());
-
     d3d9_release_reset_resources(DirectX9.get());
     d3d9_release(DirectX9->m_Device);
     d3d9_release(DirectX9->m_D3D);
