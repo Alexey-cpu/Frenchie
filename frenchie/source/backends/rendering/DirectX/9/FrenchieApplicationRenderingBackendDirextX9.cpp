@@ -47,6 +47,7 @@ namespace Frenchie
             mutable gs_color                            m_ClearColor           = gs_color_rgba(0, 0, 0, 0);   // D3D device renderer clear color
             mutable std::optional<gs_2d_boxf>           m_Viewport             = std::optional<gs_2d_boxf>(); // D3D device viewport 
             mutable bool                                m_DeviceLost           = false;                       // D3D device lost event boolean handler
+            mutable bool                                m_SceneActive          = false;
             mutable D3DPRESENT_PARAMETERS               m_PresentParameters    = D3DPRESENT_PARAMETERS();     // D3D device scene present parameters
 
             // framebuffering rendering pipeline properties
@@ -80,6 +81,62 @@ namespace Frenchie
 
         typedef Frenchie::Application::ApplicationRenderingBackendMeshVertex      CUSTOMVERTEX;
         typedef Frenchie::Application::ApplicationRenderingBackendMeshVertexIndex CUSTOMINDEX;
+
+        template<typename T>
+        void d3d9_release(T*& _Resource)
+        {
+            if(_Resource == NULL)
+                return;
+
+            _Resource->Release();
+            _Resource = NULL;
+        }
+
+        void d3d9_release_reset_resources(ApplicationRenderingBackendDirectX9* _DirectX9)
+        {
+            d3d9_release(_DirectX9->m_VertexBuffer);
+            d3d9_release(_DirectX9->m_IndexBuffer);
+            d3d9_release(_DirectX9->m_VertexDeclaration);
+            d3d9_release(_DirectX9->m_RendererState);
+            d3d9_release(_DirectX9->m_RenderTargetTexture);
+            d3d9_release(_DirectX9->m_RenderTargetSurface);
+            d3d9_release(_DirectX9->m_DepthStencilSurface);
+            d3d9_release(_DirectX9->m_PreviousRenderTarget);
+            d3d9_release(_DirectX9->m_PreviousDepthStencil);
+            _DirectX9->m_VertexBufferSize = 0;
+            _DirectX9->m_IndexBufferSize  = 0;
+        }
+
+        HRESULT d3d9_reset_device(ApplicationRenderingBackendDirectX9* _DirectX9, const gs_2d_boxf* _Viewport)
+        {
+            if(_Viewport != NULL)
+            {
+                _DirectX9->m_PresentParameters.BackBufferWidth  = static_cast<UINT>(_Viewport->width());
+                _DirectX9->m_PresentParameters.BackBufferHeight = static_cast<UINT>(_Viewport->height());
+            }
+
+            d3d9_release_reset_resources(_DirectX9);
+
+            HRESULT result = _DirectX9->m_Device->Reset(&_DirectX9->m_PresentParameters);
+
+            if(FAILED(result))
+                return result;
+
+            if(_Viewport != NULL)
+            {
+                D3DVIEWPORT9 viewport;
+                viewport.X = static_cast<DWORD>(_Viewport->Min.x);
+                viewport.Y = static_cast<DWORD>(_Viewport->Min.y);
+                viewport.Width = static_cast<DWORD>(_Viewport->width());
+                viewport.Height = static_cast<DWORD>(_Viewport->height());
+                viewport.MinZ = 0.0f;
+                viewport.MaxZ = 1.0f;
+
+                result = _DirectX9->m_Device->SetViewport(&viewport);
+            }
+
+            return result;
+        }
     }
 }
 
@@ -95,13 +152,19 @@ bool ApplicationRenderingBackend::awake(const std::any& _Stuff)
     {
         return false;
     }
+
+    if(hWnd == NULL)
+        return false;
     
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 =
         std::dynamic_pointer_cast<ApplicationRenderingBackendDirectX9>(m_Api = std::make_shared<ApplicationRenderingBackendDirectX9>());
 
     // Create the D3D object.
     if(NULL == (DirectX9->m_D3D = Direct3DCreate9(D3D_SDK_VERSION)))
+    {
+        quit();
         return false;
+    }
 
     // Set up the structure used to create the D3DDevice
     ZeroMemory(&DirectX9->m_PresentParameters, sizeof(DirectX9->m_PresentParameters));
@@ -110,11 +173,65 @@ bool ApplicationRenderingBackend::awake(const std::any& _Stuff)
     DirectX9->m_PresentParameters.BackBufferFormat       = D3DFMT_A8R8G8B8;
     DirectX9->m_PresentParameters.EnableAutoDepthStencil = TRUE;
     DirectX9->m_PresentParameters.AutoDepthStencilFormat = D3DFMT_D24S8;
-    DirectX9->m_PresentParameters.MultiSampleType        = D3DMULTISAMPLE_8_SAMPLES;
+
+    const D3DMULTISAMPLE_TYPE sampleTypes[] =
+    {
+        D3DMULTISAMPLE_8_SAMPLES,
+        D3DMULTISAMPLE_4_SAMPLES,
+        D3DMULTISAMPLE_2_SAMPLES,
+        D3DMULTISAMPLE_NONE
+    };
+
+    for(const D3DMULTISAMPLE_TYPE sampleType : sampleTypes)
+    {
+        if(sampleType == D3DMULTISAMPLE_NONE)
+        {
+            DirectX9->m_PresentParameters.MultiSampleType = D3DMULTISAMPLE_NONE;
+            DirectX9->m_PresentParameters.MultiSampleQuality = 0;
+            break;
+        }
+
+        DWORD colorQualityLevels = 0;
+        DWORD depthQualityLevels = 0;
+
+        if(
+            // check that device back buffer supports multisampling
+            SUCCEEDED(DirectX9->m_D3D->CheckDeviceMultiSampleType(
+                D3DADAPTER_DEFAULT,
+                D3DDEVTYPE_HAL,
+                DirectX9->m_PresentParameters.BackBufferFormat,
+                TRUE,
+                sampleType,
+                &colorQualityLevels)) &&
+
+            // check that device depth-stencil buffer supports multisampling
+            SUCCEEDED(DirectX9->m_D3D->CheckDeviceMultiSampleType(
+                D3DADAPTER_DEFAULT,
+                D3DDEVTYPE_HAL,
+                DirectX9->m_PresentParameters.AutoDepthStencilFormat,
+                TRUE,
+                sampleType,
+                &depthQualityLevels)) &&
+            colorQualityLevels > 0 &&
+            depthQualityLevels > 0)
+        {
+            DirectX9->m_PresentParameters.MultiSampleType    = sampleType;
+            DirectX9->m_PresentParameters.MultiSampleQuality = (colorQualityLevels < depthQualityLevels ? colorQualityLevels : depthQualityLevels) - 1;
+            break;
+        }
+    }
 
     // Create the D3DDevice
-    if(FAILED(DirectX9->m_D3D->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, hWnd, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &DirectX9->m_PresentParameters, &DirectX9->m_Device)))
+    if(FAILED(DirectX9->m_D3D->CreateDevice(
+        D3DADAPTER_DEFAULT,
+        D3DDEVTYPE_HAL,
+        hWnd,
+        D3DCREATE_SOFTWARE_VERTEXPROCESSING,
+        &DirectX9->m_PresentParameters, &DirectX9->m_Device)))
+    {
+        quit();
         return false;
+    }
 
     return true;
 }
@@ -123,7 +240,7 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
     
-    if(DirectX9 == nullptr || DirectX9->m_Device == nullptr)
+    if(DirectX9 == NULL || DirectX9->m_Device == NULL)
         return;
 
     HRESULT HResult;
@@ -131,38 +248,35 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
     // handle lost D3D9 device
     if (DirectX9->m_DeviceLost)
     {
-        // wait while device is lost
-        HRESULT hr = DirectX9->m_Device->TestCooperativeLevel();
-
-        if (hr == D3DERR_DEVICELOST)
+        const HRESULT cooperativeLevel = DirectX9->m_Device->TestCooperativeLevel();
+        if(cooperativeLevel == D3DERR_DEVICELOST)
         {
             ::Sleep(10);
             return;
         }
 
-        // clean-up device if it has not been cleaned earlier
-        if (hr == D3DERR_DEVICENOTRESET)
+        if(cooperativeLevel == D3DERR_DEVICENOTRESET)
         {
-            // release resources
-            if(DirectX9->m_VertexBuffer != NULL)
+            const gs_2d_boxf* viewport = DirectX9->m_Viewport.has_value() ? &DirectX9->m_Viewport.value() : NULL;
+
+            if(const HRESULT resetResult =
+                d3d9_reset_device(DirectX9.get(), viewport); FAILED(resetResult))
             {
-                DirectX9->m_VertexBuffer->Release();
-                DirectX9->m_VertexBuffer = NULL;
+                #if defined(DEBUG) || defined(_DEBUG)
+                std::cerr << "[D3D9] could not reset lost device " << resetResult << "\n";
+                #endif
+                ::Sleep(10);
+                return;
             }
 
-            // release index buffer
-            if(DirectX9->m_IndexBuffer != NULL)
-            {
-                DirectX9->m_IndexBuffer->Release();
-                DirectX9->m_IndexBuffer = NULL;
-            }
-
-            // release vertex declaration
-            if(DirectX9->m_VertexDeclaration != NULL)
-            {
-                DirectX9->m_VertexDeclaration->Release();
-                DirectX9->m_VertexDeclaration = NULL;
-            }
+            DirectX9->m_Viewport.reset();
+        }
+        else if(FAILED(cooperativeLevel))
+        {
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] device cooperative-level check failed " << cooperativeLevel << "\n";
+            #endif
+            return;
         }
 
         DirectX9->m_DeviceLost = false;
@@ -171,43 +285,15 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
     // handle viewport resize
     if(DirectX9->m_Viewport.has_value())
     {
-        // clean-up device
-
-        // release resources
-        if(DirectX9->m_VertexBuffer != NULL)
+        const HRESULT resetResult = d3d9_reset_device(DirectX9.get(), &DirectX9->m_Viewport.value());
+        if(FAILED(resetResult))
         {
-            DirectX9->m_VertexBuffer->Release();
-            DirectX9->m_VertexBuffer = NULL;
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not resize render viewport " << resetResult << "\n";
+            #endif
+            DirectX9->m_DeviceLost = true;
+            return;
         }
-
-        // release index buffer
-        if(DirectX9->m_IndexBuffer != NULL)
-        {
-            DirectX9->m_IndexBuffer->Release();
-            DirectX9->m_IndexBuffer = NULL;
-        }
-
-        // release vertex declaration
-        if(DirectX9->m_VertexDeclaration != NULL)
-        {
-            DirectX9->m_VertexDeclaration->Release();
-            DirectX9->m_VertexDeclaration = NULL;
-        }
-
-        // adjust backbuffer and reset device
-        DirectX9->m_PresentParameters.BackBufferWidth  = DirectX9->m_Viewport.value().size().x;
-        DirectX9->m_PresentParameters.BackBufferHeight = DirectX9->m_Viewport.value().size().y;
-        HRESULT r = DirectX9->m_Device->Reset(&DirectX9->m_PresentParameters);
-
-        // adjust viewport
-        D3DVIEWPORT9 vp;
-        vp.X      = DirectX9->m_Viewport.value().Min.x;
-        vp.Y      = DirectX9->m_Viewport.value().Min.y;
-        vp.Width  = DirectX9->m_Viewport.value().size().x;
-        vp.Height = DirectX9->m_Viewport.value().size().y;
-        vp.MinZ   = 0.0f;
-        vp.MaxZ   = 1.0f;
-        DirectX9->m_Device->SetViewport(&vp);
 
         DirectX9->m_Viewport.reset();
     }
@@ -219,13 +305,22 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
         DirectX9->m_RendererState = NULL;
     }
 
-    if (FAILED(HResult =
-        DirectX9->m_Device->CreateStateBlock(D3DSBT_ALL, &DirectX9->m_RendererState)) || FAILED(DirectX9->m_RendererState->Capture()))
+    HResult = DirectX9->m_Device->CreateStateBlock(D3DSBT_ALL, &DirectX9->m_RendererState);
+    if(FAILED(HResult))
     {
         #if defined(DEBUG) || defined(_DEBUG)
         std::cerr << "[D3D9] could not create render state " << HResult << "\n";
         #endif
 
+        return;
+    }
+    HResult = DirectX9->m_RendererState->Capture();
+    if(FAILED(HResult))
+    {
+        #if defined(DEBUG) || defined(_DEBUG)
+        std::cerr << "[D3D9] could not capture render state " << HResult << "\n";
+        #endif
+        d3d9_release(DirectX9->m_RendererState);
         return;
     }
 
@@ -241,7 +336,8 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
             D3DDECL_END(),
         };
 
-        if(FAILED(DirectX9->m_Device->CreateVertexDeclaration(VertexColElements, &DirectX9->m_VertexDeclaration)))
+        HResult = DirectX9->m_Device->CreateVertexDeclaration(VertexColElements, &DirectX9->m_VertexDeclaration);
+        if(FAILED(HResult))
         {
             #if defined(DEBUG) || defined(_DEBUG)
             std::cerr << "[D3D9] could not create vertex declaration " << HResult << "\n";
@@ -250,24 +346,38 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
             return;
         }
 
-        DirectX9->m_Device->SetVertexDeclaration(DirectX9->m_VertexDeclaration);
-        DirectX9->m_Device->SetPixelShader(nullptr);
-        DirectX9->m_Device->SetVertexShader(nullptr);
+        if(FAILED(HResult = DirectX9->m_Device->SetVertexDeclaration(DirectX9->m_VertexDeclaration)) ||
+           FAILED(HResult = DirectX9->m_Device->SetPixelShader(NULL)) ||
+           FAILED(HResult = DirectX9->m_Device->SetVertexShader(NULL)))
+        {
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not set vertex declaration or shaders " << HResult << "\n";
+            #endif
+            return;
+        }
     }
 
     // manage previous render targets
-    DirectX9->m_Device->GetRenderTarget(0, &DirectX9->m_PreviousRenderTarget);
-    DirectX9->m_Device->GetDepthStencilSurface(&DirectX9->m_PreviousDepthStencil);
+    if(FAILED(HResult = DirectX9->m_Device->GetRenderTarget(0, &DirectX9->m_PreviousRenderTarget)) ||
+       FAILED(HResult = DirectX9->m_Device->GetDepthStencilSurface(&DirectX9->m_PreviousDepthStencil)))
+    {
+        #if defined(DEBUG) || defined(_DEBUG)
+        std::cerr << "[D3D9] could not save current render targets " << HResult << "\n";
+        #endif
+        return;
+    }
 
     // setup new render targets
-    if((DirectX9->m_RenderingTarget = _Target) != nullptr)
+    if((DirectX9->m_RenderingTarget = _Target) != NULL)
     {
         // retrieve framebuffer size
         int width  = ApplicationPlatformBackend::get_window_size().x;
         int height = ApplicationPlatformBackend::get_window_size().y;
+        if(width <= 0 || height <= 0)
+            return;
 
         // create a render target texture in the default Pool
-        if(FAILED(DirectX9->m_Device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &DirectX9->m_RenderTargetTexture, NULL)))
+        if(FAILED(HResult = DirectX9->m_Device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &DirectX9->m_RenderTargetTexture, NULL)))
         {
             #if defined(DEBUG) || defined(_DEBUG)
             std::cerr << "[D3D9] could not create renderer target texture " << HResult << "\n";
@@ -277,8 +387,14 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
         }
 
         // get the top-level surface to use as the actual frame buffer target and create stencil render target
-        DirectX9->m_RenderTargetTexture->GetSurfaceLevel(0, &DirectX9->m_RenderTargetSurface);
-        if(FAILED(DirectX9->m_Device->CreateDepthStencilSurface(width, height, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE, &DirectX9->m_DepthStencilSurface, NULL)))
+        if(FAILED(HResult = DirectX9->m_RenderTargetTexture->GetSurfaceLevel(0, &DirectX9->m_RenderTargetSurface)))
+        {
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not get renderer target surface " << HResult << "\n";
+            #endif
+            return;
+        }
+        if(FAILED(HResult = DirectX9->m_Device->CreateDepthStencilSurface(width, height, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE, &DirectX9->m_DepthStencilSurface, NULL)))
         {
             #if defined(DEBUG) || defined(_DEBUG)
             std::cerr << "[D3D9] could not create depth stencil surface " << HResult << "\n";
@@ -287,8 +403,14 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
             return;
         }
 
-        DirectX9->m_Device->SetRenderTarget(0, DirectX9->m_RenderTargetSurface);
-        DirectX9->m_Device->SetDepthStencilSurface(DirectX9->m_DepthStencilSurface);
+        if(FAILED(HResult = DirectX9->m_Device->SetRenderTarget(0, DirectX9->m_RenderTargetSurface)) ||
+           FAILED(HResult = DirectX9->m_Device->SetDepthStencilSurface(DirectX9->m_DepthStencilSurface)))
+        {
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not set render targets " << HResult << "\n";
+            #endif
+            return;
+        }
     }
 
     // setup current render state
@@ -328,19 +450,34 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
     DirectX9->m_Device->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
 
     // clear back buffer
-    if(SUCCEEDED(DirectX9->m_Device->BeginScene()))
+    HResult = DirectX9->m_Device->BeginScene();
+    if(FAILED(HResult))
     {
-        DirectX9->m_Device->Clear(
-            0,
-            NULL,
-            D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL,
-            D3DCOLOR_RGBA(
-                gs_color_rgba_get_r(DirectX9->m_ClearColor),
-                gs_color_rgba_get_g(DirectX9->m_ClearColor),
-                gs_color_rgba_get_b(DirectX9->m_ClearColor),
-                gs_color_rgba_get_a(DirectX9->m_ClearColor)),
-            1.0f,
-            0);
+        #if defined(DEBUG) || defined(_DEBUG)
+        std::cerr << "[D3D9] could not begin render scene " << HResult << "\n";
+        #endif
+        return;
+    }
+
+    DirectX9->m_SceneActive = true;
+
+    HResult = DirectX9->m_Device->Clear(
+        0,
+        NULL,
+        D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL,
+        D3DCOLOR_RGBA(
+            gs_color_rgba_get_r(DirectX9->m_ClearColor),
+            gs_color_rgba_get_g(DirectX9->m_ClearColor),
+            gs_color_rgba_get_b(DirectX9->m_ClearColor),
+            gs_color_rgba_get_a(DirectX9->m_ClearColor)),
+        1.0f,
+        0);
+
+    if(FAILED(HResult))
+    {
+        #if defined(DEBUG) || defined(_DEBUG)
+        std::cerr << "[D3D9] could not clear render target " << HResult << "\n";
+        #endif
     }
 }
 
@@ -348,126 +485,209 @@ void ApplicationRenderingBackend::end_render()
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
 
-    if(DirectX9 == nullptr)
+    if(DirectX9 == NULL || DirectX9->m_Device == NULL)
         return;
 
-    DirectX9->m_Device->EndScene();
+    const bool sceneWasActive = DirectX9->m_SceneActive;
+
+    if(sceneWasActive)
+    {
+        DirectX9->m_SceneActive = false;
+
+        if(const HRESULT result = DirectX9->m_Device->EndScene(); FAILED(result))
+        {
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not end render scene " << result << "\n";
+            #endif
+            DirectX9->m_DeviceLost = (result == D3DERR_DEVICELOST);
+        }
+    }
 
     // Present the backbuffer contents to the display if there is no any target texture
-    if(DirectX9->m_RenderingTarget == NULL)
+    if(sceneWasActive && DirectX9->m_RenderingTarget == NULL)
     {
-        HRESULT result = DirectX9->m_Device->Present(NULL, NULL, NULL, NULL);
-        if (result == D3DERR_DEVICELOST)
+        const HRESULT result = DirectX9->m_Device->Present(NULL, NULL, NULL, NULL);
+        if(result == D3DERR_DEVICELOST)
             DirectX9->m_DeviceLost = true;
-    }
-
-    // Restore the DX9 state
-    if(DirectX9->m_RendererState != NULL)
-    {
-        DirectX9->m_RendererState->Apply();
-        DirectX9->m_RendererState->Release();
-        DirectX9->m_RendererState = NULL;
-    }
-
-    // create frame buffer texture
-    if(DirectX9->m_RenderingTarget != NULL && DirectX9->m_RenderTargetSurface != NULL)
-    {
-        // create a system memory surface for the CPU copy
-        IDirect3DSurface9* pSystemSurf = nullptr;
-        D3DSURFACE_DESC desc;
-        DirectX9->m_RenderTargetSurface->GetDesc(&desc);
-
-        DirectX9->m_Device->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &pSystemSurf, NULL);
-
-        // copy from GPU to CPU memory
-        DirectX9->m_Device->GetRenderTargetData(DirectX9->m_RenderTargetSurface, pSystemSurf);
-
-        // create the D3DPOOL_MANAGED destination texture
-        LPDIRECT3DTEXTURE9 pManagedTexture = nullptr;
-
-        if(!DirectX9->m_RenderingTarget->FrameBufferTexture.has_value())
+        else if(FAILED(result))
         {
-            DirectX9->m_Device->CreateTexture(desc.Width, desc.Height, 1, 0, desc.Format, D3DPOOL_MANAGED, &pManagedTexture, NULL);
-
-            // push current frame to the frame buffer
-            DirectX9->m_RenderingTarget->FrameBufferTexture = ApplicationRenderingBackendTexture(
-                DirectX9->m_Registry.create(new ApplicationRenderingBackendDirectX9Texture(pManagedTexture)),
-                desc.Width,
-                desc.Height,
-                gs_color_rgba(255, 255, 255, 255));
-
-            // cleanup
-            pSystemSurf->Release();
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not present frame " << result << "\n";
+            #endif
         }
+    }
 
-        else if(ApplicationRenderingBackendDirectX9Texture* texture =
-            DirectX9->cast_to<ApplicationRenderingBackendDirectX9Texture>(DirectX9->m_RenderingTarget->FrameBufferTexture.value().Ptr);
-            texture != NULL && texture->Texture != NULL)
+    if(sceneWasActive && DirectX9->m_RenderingTarget != NULL && DirectX9->m_RenderTargetSurface != NULL)
+    {
+        IDirect3DSurface9* systemSurface = NULL;
+        D3DSURFACE_DESC    desc;
+        HRESULT            result = DirectX9->m_RenderTargetSurface->GetDesc(&desc);
+        
+        if(SUCCEEDED(result))
+            result = DirectX9->m_Device->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &systemSurface, NULL);
+        
+        if(SUCCEEDED(result))
+            result = DirectX9->m_Device->GetRenderTargetData(DirectX9->m_RenderTargetSurface, systemSurface);
+
+        if(FAILED(result))
         {
-            pManagedTexture = texture->Texture;
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not read back render target " << result << "\n";
+            #endif
+        }
+        else
+        {
+            ApplicationRenderingBackendDirectX9Texture* texture =
+                DirectX9->m_RenderingTarget->FrameBufferTexture.has_value()
+                    ? DirectX9->cast_to<ApplicationRenderingBackendDirectX9Texture>(DirectX9->m_RenderingTarget->FrameBufferTexture->Ptr)
+                        : NULL;
 
-            IDirect3DSurface9* pManagedSurf = nullptr;
-            pManagedTexture->GetSurfaceLevel(0, &pManagedSurf);
+            LPDIRECT3DTEXTURE9 managedTexture = texture != NULL ? texture->Texture : NULL;
 
-            // lock and copy data
-            D3DLOCKED_RECT lockedSysRect, lockedManagedRect;
-            pSystemSurf->LockRect(&lockedSysRect, NULL, D3DLOCK_READONLY);
-            pManagedSurf->LockRect(&lockedManagedRect, NULL, 0);
+            bool createdTexture = false;
 
-            // copy row-by-row to handle potential pitch differences
-            BYTE* pSrc = (BYTE*)lockedSysRect.pBits;
-            BYTE* pDst = (BYTE*)lockedManagedRect.pBits;
-            DWORD pitch = std::min<INT>(lockedSysRect.Pitch, lockedManagedRect.Pitch);
-
-            for (UINT i = 0; i < desc.Height; ++i)
+            if(
+                texture          == NULL                                                             ||
+                texture->Texture == NULL                                                             ||
+                DirectX9->m_RenderingTarget->FrameBufferTexture->Width  != static_cast<int>(desc.Width) ||
+                DirectX9->m_RenderingTarget->FrameBufferTexture->Height != static_cast<int>(desc.Height))
             {
-                memcpy(pDst, pSrc, pitch);
-                pSrc += lockedSysRect.Pitch;
-                pDst += lockedManagedRect.Pitch;
+                result         = DirectX9->m_Device->CreateTexture(desc.Width, desc.Height, 1, 0, desc.Format, D3DPOOL_MANAGED, &managedTexture, NULL);
+                createdTexture = SUCCEEDED(result);
             }
 
-            pManagedSurf->UnlockRect();
-            pSystemSurf->UnlockRect();
+            IDirect3DSurface9* managedSurface = NULL;
 
-            // cleanup
-            pSystemSurf->Release();
-            pManagedSurf->Release();
+            if(SUCCEEDED(result))
+                result = managedTexture->GetSurfaceLevel(0, &managedSurface);
+
+            D3DLOCKED_RECT sourceRect = {};
+            D3DLOCKED_RECT destinationRect = {};
+            bool sourceLocked = false;
+            bool destinationLocked = false;
+            if(SUCCEEDED(result))
+            {
+                result = systemSurface->LockRect(&sourceRect, NULL, D3DLOCK_READONLY);
+                sourceLocked = SUCCEEDED(result);
+            }
+            if(SUCCEEDED(result))
+            {
+                result = managedSurface->LockRect(&destinationRect, NULL, 0);
+                destinationLocked = SUCCEEDED(result);
+            }
+            if(SUCCEEDED(result))
+            {
+                const size_t rowBytes = static_cast<size_t>(desc.Width) * 4;
+                if(sourceRect.Pitch < 0 || destinationRect.Pitch < 0 ||
+                   static_cast<size_t>(sourceRect.Pitch) < rowBytes ||
+                   static_cast<size_t>(destinationRect.Pitch) < rowBytes)
+                {
+                    result = D3DERR_INVALIDCALL;
+                }
+                else
+                {
+                    const BYTE* source = static_cast<const BYTE*>(sourceRect.pBits);
+                    BYTE* destination = static_cast<BYTE*>(destinationRect.pBits);
+                    for(UINT row = 0; row < desc.Height; ++row)
+                    {
+                        memcpy(destination, source, rowBytes);
+                        source += sourceRect.Pitch;
+                        destination += destinationRect.Pitch;
+                    }
+                }
+            }
+
+            if(destinationLocked)
+            {
+                const HRESULT unlockResult = managedSurface->UnlockRect();
+                if(SUCCEEDED(result) && FAILED(unlockResult))
+                    result = unlockResult;
+            }
+            if(sourceLocked)
+            {
+                const HRESULT unlockResult = systemSurface->UnlockRect();
+                if(SUCCEEDED(result) && FAILED(unlockResult))
+                    result = unlockResult;
+            }
+
+            d3d9_release(managedSurface);
+            if(FAILED(result))
+            {
+                #if defined(DEBUG) || defined(_DEBUG)
+                std::cerr << "[D3D9] could not update framebuffer texture " << result << "\n";
+                #endif
+                if(createdTexture)
+                    d3d9_release(managedTexture);
+            }
+            else if(createdTexture)
+            {
+                const ApplicationRenderingBackendTexture previousTexture =
+                    DirectX9->m_RenderingTarget->FrameBufferTexture.value_or(ApplicationRenderingBackendTexture());
+                const ApplicationRenderingBackendTexture newTexture(
+                    DirectX9->m_Registry.create(new ApplicationRenderingBackendDirectX9Texture(managedTexture)),
+                    desc.Width,
+                    desc.Height,
+                    gs_color_rgba(255, 255, 255, 255));
+                DirectX9->m_RenderingTarget->FrameBufferTexture = newTexture;
+                if(!previousTexture.is_null())
+                    destroy_texture(previousTexture);
+            }
         }
+
+        d3d9_release(systemSurface);
     }
 
-    // clean-up framebuffer rendering pipeline and restore previous rendering target
-    if(DirectX9->m_RenderTargetTexture != NULL)
-        DirectX9->m_RenderTargetTexture->Release();
-    DirectX9->m_RenderTargetTexture = NULL;
-
-    if(DirectX9->m_RenderTargetSurface != NULL)
-        DirectX9->m_RenderTargetSurface->Release();
-    DirectX9->m_RenderTargetSurface = NULL;
-
-    if(DirectX9->m_DepthStencilSurface != NULL)
-        DirectX9->m_DepthStencilSurface->Release();
-    DirectX9->m_DepthStencilSurface = NULL;
+    // Restore the DX9 state.
+    if(DirectX9->m_RendererState != NULL)
+    {
+        const HRESULT result = DirectX9->m_RendererState->Apply();
+        if(FAILED(result))
+        {
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not restore render state " << result << "\n";
+            #endif
+        }
+        d3d9_release(DirectX9->m_RendererState);
+    }
 
     if(DirectX9->m_PreviousRenderTarget != NULL)
     {
-        DirectX9->m_Device->SetRenderTarget(0, DirectX9->m_PreviousRenderTarget);
+        const HRESULT result = DirectX9->m_Device->SetRenderTarget(0, DirectX9->m_PreviousRenderTarget);
+        if(FAILED(result))
+        {
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not restore render target " << result << "\n";
+            #endif
+        }
         DirectX9->m_PreviousRenderTarget->Release();
         DirectX9->m_PreviousRenderTarget = NULL;
     }
 
     if(DirectX9->m_PreviousDepthStencil != NULL)
     {
-        DirectX9->m_Device->SetDepthStencilSurface(DirectX9->m_PreviousDepthStencil);
+        const HRESULT result = DirectX9->m_Device->SetDepthStencilSurface(DirectX9->m_PreviousDepthStencil);
+        if(FAILED(result))
+        {
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not restore depth stencil surface " << result << "\n";
+            #endif
+        }
         DirectX9->m_PreviousDepthStencil->Release();
         DirectX9->m_PreviousDepthStencil = NULL;
     }
+
+    // clean-up framebuffer rendering pipeline
+    d3d9_release(DirectX9->m_RenderTargetTexture);
+    d3d9_release(DirectX9->m_RenderTargetSurface);
+    d3d9_release(DirectX9->m_DepthStencilSurface);
+    DirectX9->m_RenderingTarget = NULL;
 }
 
 void ApplicationRenderingBackend::quit()
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
 
-    if(DirectX9 == nullptr)
+    if(DirectX9 == NULL)
         return;
 
     // destroy resources
@@ -480,16 +700,6 @@ void ApplicationRenderingBackend::quit()
         }
     );
 
-    // clean-up famebuffering pipeline
-    if(DirectX9->m_RenderTargetTexture != NULL)
-        DirectX9->m_RenderTargetTexture->Release();
-
-    if(DirectX9->m_RenderTargetSurface != NULL)
-        DirectX9->m_RenderTargetSurface->Release();
-
-    if(DirectX9->m_DepthStencilSurface != NULL)
-        DirectX9->m_DepthStencilSurface->Release();
-
     // clean-up default rendering pipeline
     if(DirectX9->m_DefaultFont.has_value())
         destroy_font(DirectX9->m_DefaultFont.value());
@@ -497,20 +707,13 @@ void ApplicationRenderingBackend::quit()
     if(DirectX9->m_DefaultTexture.has_value())
         destroy_texture(DirectX9->m_DefaultTexture.value());
 
-    if(DirectX9->m_VertexBuffer != NULL)
-        DirectX9->m_VertexBuffer->Release();
-
-    if(DirectX9->m_IndexBuffer != NULL)
-        DirectX9->m_IndexBuffer->Release();
-
-    if(DirectX9->m_Device != NULL)
-        DirectX9->m_Device->Release();
-
-    if(DirectX9->m_RendererState != NULL)
-        DirectX9->m_RendererState->Release();
-
-    if(DirectX9->m_D3D != NULL)
-        DirectX9->m_D3D->Release();
+    d3d9_release_reset_resources(DirectX9.get());
+    d3d9_release(DirectX9->m_Device);
+    d3d9_release(DirectX9->m_D3D);
+    DirectX9->m_SceneActive     = false;
+    DirectX9->m_DeviceLost      = false;
+    DirectX9->m_RenderingTarget = NULL;
+    m_Api.reset();
 }
 
 ApplicationRenderingBackendTexture ApplicationRenderingBackend::construct_texture(
@@ -521,62 +724,104 @@ ApplicationRenderingBackendTexture ApplicationRenderingBackend::construct_textur
     const ApplicationRenderingBackendTextureWrapMode _Wrap,
     const ApplicationRenderingBackendTextureFilter   _Filter)
 {
-    (void)_RawBuffer;
-    (void)_Width;
-    (void)_Height;
-    (void)_Format;
-    (void)_Wrap;
-    (void)_Filter;
-
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
 
-    if(DirectX9 == nullptr || DirectX9->m_Device == nullptr)
+    if(DirectX9 == NULL || DirectX9->m_Device == NULL || _Width <= 0 || _Height <= 0)
         return ApplicationRenderingBackendTexture();
 
-    // create texture
-    LPDIRECT3DTEXTURE9 pTexture = nullptr;
-    DirectX9->m_Device->CreateTexture(_Width, _Height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &pTexture, nullptr);
-
-    // load raw buffer data to a texture
-    if(_RawBuffer != nullptr)
+    D3DFORMAT textureFormat;
+    switch(_Format)
     {
-        D3DLOCKED_RECT lockedRect;
-        pTexture->LockRect(0, &lockedRect, nullptr, D3DLOCK_DISCARD);
+    case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_ALPHA:
+        textureFormat = D3DFMT_A8;
+        break;
+    case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGB:
+    case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA:
+        textureFormat = D3DFMT_A8R8G8B8;
+        break;
+    default:
+        return ApplicationRenderingBackendTexture();
+    }
 
-        std::shared_ptr<unsigned char> image = std::shared_ptr<unsigned char>(new unsigned char[_Width * _Height * 4]);
+    const UINT width         = static_cast<UINT>(_Width);
+    const UINT height        = static_cast<UINT>(_Height);
+    const UINT bytesPerPixel = _Format == ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_ALPHA ? 1 : 4;
 
-        const int height   = _Height;
-        const int width    = _Width;
-        const int channels = _Format;
-        const int red      = 0;
-        const int green    = 1;
-        const int blue     = 2;
-        const int alpha    = 3;
+    LPDIRECT3DTEXTURE9 pTexture = NULL;
+    HRESULT            result   = DirectX9->m_Device->CreateTexture(width, height, 1, 0, textureFormat, D3DPOOL_MANAGED, &pTexture, NULL);
+    
+    if(FAILED(result))
+    {
+        #if defined(DEBUG) || defined(_DEBUG)
+        std::cerr << "[D3D9] could not create texture " << result << "\n";
+        #endif
+        return ApplicationRenderingBackendTexture();
+    }
 
-        for (int y = 0; y < height; y++)
+    if(_RawBuffer != NULL)
+    {
+        D3DLOCKED_RECT lockedRect = {};
+        
+        if(result = pTexture->LockRect(0, &lockedRect, NULL, 0); FAILED(result))
         {
-            for (int x = 0; x < width; x++)
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not lock texture " << result << "\n";
+            #endif
+            d3d9_release(pTexture);
+            return ApplicationRenderingBackendTexture();
+        }
+
+        const bool alphaOnly      = _Format == ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_ALPHA;
+        const UINT sourceChannels = static_cast<UINT>(_Format);
+        const UINT rowBytes       = width * bytesPerPixel;
+
+        if(lockedRect.Pitch < 0 || static_cast<UINT>(lockedRect.Pitch) < rowBytes)
+        {
+            result = D3DERR_INVALIDCALL;
+        }
+        else if(alphaOnly)
+        {
+            const unsigned char* source      = _RawBuffer;
+            unsigned char*       destination = static_cast<unsigned char*>(lockedRect.pBits);
+
+            for(UINT row = 0; row < height; ++row)
             {
-                if(channels > 0) image.get()[channels * (y * width + x) + blue ] = _RawBuffer[channels * (y * width + x) + red  ];
-                if(channels > 1) image.get()[channels * (y * width + x) + green] = _RawBuffer[channels * (y * width + x) + green];
-                if(channels > 2) image.get()[channels * (y * width + x) + red  ] = _RawBuffer[channels * (y * width + x) + blue ];
-                if(channels > 3) image.get()[channels * (y * width + x) + alpha] = _RawBuffer[channels * (y * width + x) + alpha];
+                memcpy(destination, source, width);
+                source += width;
+                destination += lockedRect.Pitch;
+            }
+        }
+        else
+        {
+            const unsigned char* source      = _RawBuffer;
+            unsigned char*       destination = static_cast<unsigned char*>(lockedRect.pBits);
+            
+            for(UINT row = 0; row < height; ++row)
+            {
+                for(UINT column = 0; column < width; ++column)
+                {
+                    destination[column * 4 + 0] = source[column * sourceChannels + 2];
+                    destination[column * 4 + 1] = source[column * sourceChannels + 1];
+                    destination[column * 4 + 2] = source[column * sourceChannels + 0];
+                    destination[column * 4 + 3] = sourceChannels == 4 ? source[column * sourceChannels + 3] : 255;
+                }
+
+                source += width * sourceChannels;
+                destination += lockedRect.Pitch;
             }
         }
 
-        unsigned char* pDest = (unsigned char*)lockedRect.pBits;
-        const unsigned char* pSrc = image.get();
-
-        int stride = _Width * channels; // 4 bytes per pixel
-
-        for (int row = 0; row < _Height; ++row)
+        const HRESULT unlockResult = pTexture->UnlockRect(0);
+        if(FAILED(result) || FAILED(unlockResult))
         {
-            memcpy(pDest, pSrc, stride);
-            pDest += lockedRect.Pitch;
-            pSrc += stride;
+            if(SUCCEEDED(result))
+                result = unlockResult;
+            #if defined(DEBUG) || defined(_DEBUG)
+            std::cerr << "[D3D9] could not upload texture pixels " << result << "\n";
+            #endif
+            d3d9_release(pTexture);
+            return ApplicationRenderingBackendTexture();
         }
-
-        pTexture->UnlockRect(0);
     }
 
     return ApplicationRenderingBackendTexture(
@@ -591,7 +836,7 @@ void ApplicationRenderingBackend::destroy_texture(const ApplicationRenderingBack
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX = graphics_api<ApplicationRenderingBackendDirectX9>();
     
-    if(DirectX == nullptr || _Texture.is_null())
+    if(DirectX == NULL || _Texture.is_null())
         return;
 
     if(ApplicationRenderingBackendDirectX9Texture* texture =
@@ -614,12 +859,12 @@ bool ApplicationRenderingBackend::load_mesh(
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
     
-    if(DirectX9 == nullptr || DirectX9->m_Device == nullptr || _Vertexes == nullptr || _Indexes == nullptr || _VertexesCount <= 0 || _IndexesCount <= 0)
+    if(DirectX9 == NULL || DirectX9->m_Device == NULL || _Vertexes == NULL || _Indexes == NULL || _VertexesCount <= 0 || _IndexesCount <= 0)
         return false;
 
     // manage buffers
     {
-        if(DirectX9->m_VertexBuffer == nullptr || DirectX9->m_IndexBuffer == nullptr || DirectX9->m_VertexBufferSize < _VertexesCount || DirectX9->m_IndexBufferSize < _IndexesCount)
+        if(DirectX9->m_VertexBuffer == NULL || DirectX9->m_IndexBuffer == NULL || DirectX9->m_VertexBufferSize < _VertexesCount || DirectX9->m_IndexBufferSize < _IndexesCount)
         {
             if(DirectX9->m_VertexBuffer != NULL)
             {
@@ -677,7 +922,7 @@ bool ApplicationRenderingBackend::load_mesh(
         DirectX9->m_IndexBuffer->Unlock();
     }
 
-    if(DirectX9->m_VertexBuffer == nullptr || DirectX9->m_IndexBuffer == nullptr)
+    if(DirectX9->m_VertexBuffer == NULL || DirectX9->m_IndexBuffer == NULL)
         return false;
 
     DirectX9->m_Device->SetStreamSource(0, DirectX9->m_VertexBuffer, 0, sizeof(CUSTOMVERTEX));
@@ -696,7 +941,7 @@ void ApplicationRenderingBackend::render_mesh(
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
     
-    if(DirectX9 == nullptr || _SourceMeshVertex < 0 || _TargetMeshVertex < 0 || (_TargetMeshVertex - _SourceMeshVertex) <= 0)
+    if(DirectX9 == NULL || DirectX9->m_Device == NULL || _TargetMeshVertex <= _SourceMeshVertex)
         return;
 
     D3DMATRIX mat_world      = gs_convert_transform_from_opengl_to_directx(_Model);
@@ -743,6 +988,7 @@ void ApplicationRenderingBackend::render_mesh(
         case ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Nearest:
             DirectX9->m_Device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
             DirectX9->m_Device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+            DirectX9->m_Device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
             break;
 
         default:
@@ -753,7 +999,7 @@ void ApplicationRenderingBackend::render_mesh(
         }
 
         if(ApplicationRenderingBackendDirectX9Texture* texture =
-            DirectX9->cast_to<ApplicationRenderingBackendDirectX9Texture>(_Texture.Ptr); texture != NULL && texture->Texture != nullptr)
+            DirectX9->cast_to<ApplicationRenderingBackendDirectX9Texture>(_Texture.Ptr); texture != NULL && texture->Texture != NULL)
         {
             DirectX9->m_Device->SetTexture(0, texture->Texture);
         }
@@ -779,7 +1025,7 @@ void ApplicationRenderingBackend::set_viewport(const gs_vec2f& _Position, const 
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
 
-    if(DirectX9 != nullptr)
+    if(DirectX9 != NULL)
         DirectX9->m_Viewport = gs_2d_boxf(_Position, _Position + _Size);
 }
 
@@ -787,7 +1033,7 @@ void ApplicationRenderingBackend::clear_color(const gs_color _Color)
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
 
-    if(DirectX9 != nullptr)
+    if(DirectX9 != NULL)
         DirectX9->m_ClearColor = _Color;
 }
 
@@ -795,7 +1041,7 @@ void ApplicationRenderingBackend::scissor_box(const gs_2d_boxf& _ClippingRect)
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
 
-    if(DirectX9 == nullptr)
+    if(DirectX9 == NULL)
         return;
 
     gs_vec2f   displayScale = ApplicationPlatformBackend::get_window_framebuffer_size() / ApplicationPlatformBackend::get_window_size();
@@ -816,7 +1062,7 @@ void ApplicationRenderingBackend::mesh_rendering_hints(const ApplicationRenderin
 {
     std::shared_ptr<ApplicationRenderingBackendDirectX9> DirectX9 = graphics_api<ApplicationRenderingBackendDirectX9>();
 
-    if(DirectX9 == nullptr)
+    if(DirectX9 == NULL)
         return;
 
     if(_Hints & ApplicationRenderingBackendMeshRenderingHints_::ApplicationRenderingBackendMeshRenderingHints_Lines)
