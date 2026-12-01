@@ -294,6 +294,8 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
     if(Metal == nullptr)
         return;
 
+    const bool usesMultisampling = Metal->RendererSamplesCount > 1;
+
     dispatch_semaphore_wait(Metal->FrameSynchronizationSemaphore, DISPATCH_TIME_FOREVER);
     Metal->CurrentFrameIndex = (Metal->CurrentFrameIndex + 1) % Metal->MaximumFramesCount;
 
@@ -357,8 +359,8 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
         }
     }
 
-    // create pixel texture
-    if(Metal->RendererMSAAPixelTexture == nil)
+    // create multisampled color texture
+    if(usesMultisampling && Metal->RendererMSAAPixelTexture == nil)
     {
         MTLTextureDescriptor* textureDescriptor = [[MTLTextureDescriptor alloc]init];
         textureDescriptor.width                 = Metal->Viewport.has_value() ? Metal->Viewport.value().width()  : Metal->ClientWindowViewportLayer.drawableSize.width;
@@ -379,9 +381,9 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
         textureDescriptor.width                 = Metal->Viewport.has_value() ? Metal->Viewport.value().width()  : Metal->ClientWindowViewportLayer.drawableSize.width;
         textureDescriptor.height                = Metal->Viewport.has_value() ? Metal->Viewport.value().height() : Metal->ClientWindowViewportLayer.drawableSize.height;
         textureDescriptor.pixelFormat           = MTLPixelFormatDepth32Float;
-        textureDescriptor.textureType           = MTLTextureType2DMultisample;
+        textureDescriptor.textureType           = usesMultisampling ? MTLTextureType2DMultisample : MTLTextureType2D;
         textureDescriptor.sampleCount           = Metal->RendererSamplesCount;
-        textureDescriptor.storageMode           = MTLStorageModeMemoryless;
+        textureDescriptor.storageMode           = usesMultisampling ? MTLStorageModeMemoryless : MTLStorageModePrivate;
         textureDescriptor.usage                 = MTLTextureUsageRenderTarget;
         Metal->RendererMSAADepthTexture         = [Metal->Device newTextureWithDescriptor:textureDescriptor];
         [textureDescriptor release];
@@ -389,18 +391,15 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
 
     // color attachment
     pass.colorAttachments[0].clearColor     = MTLClearColorMake(color[0], color[1], color[2], color[3]);
-    pass.colorAttachments[0].texture        = Metal->RendererMSAAPixelTexture;
-    pass.colorAttachments[0].resolveTexture = framebufferTexture;
+    pass.colorAttachments[0].texture        = usesMultisampling ? Metal->RendererMSAAPixelTexture : framebufferTexture;
+    pass.colorAttachments[0].resolveTexture = usesMultisampling ? framebufferTexture : nil;
     pass.colorAttachments[0].loadAction     = MTLLoadActionClear;
-    pass.colorAttachments[0].storeAction    = MTLStoreActionMultisampleResolve;
+    pass.colorAttachments[0].storeAction    = usesMultisampling ? MTLStoreActionMultisampleResolve : MTLStoreActionStore;
 
     // depth attachment
     pass.depthAttachment.texture            = Metal->RendererMSAADepthTexture;
     pass.depthAttachment.loadAction         = MTLLoadActionClear;
-    pass.depthAttachment.storeAction        = MTLStoreActionStore;
-
-    // stencil attachment
-    pass.stencilAttachment.texture          = Metal->RendererMSAADepthTexture;
+    pass.depthAttachment.storeAction        = MTLStoreActionDontCare;
 
     Metal->CommandBuffer  = [Metal->CommandQueue commandBuffer];
     Metal->CommandEncoder = [Metal->CommandBuffer renderCommandEncoderWithDescriptor:pass];
