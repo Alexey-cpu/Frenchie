@@ -30,9 +30,8 @@ bool ApplicationPlatformBackend::awake()
     glfwWindowHint(GLFW_DECORATED, GLFW_TRUE);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
     glfwWindowHint(GLFW_FOCUSED, GLFW_TRUE);
-    glfwWindowHint(GLFW_SAMPLES, 8);
 
-    // create context
+    // create window
     m_Api->Window = glfwCreateWindow(512, 256, "Application", nullptr, nullptr);
 
     if(m_Api->Window == nullptr)
