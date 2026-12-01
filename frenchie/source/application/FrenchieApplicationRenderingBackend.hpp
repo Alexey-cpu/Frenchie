@@ -79,23 +79,48 @@ namespace Frenchie
         typedef int ApplicationRenderingBackendMeshRenderingHints;
         typedef int ApplicationRenderingBackendShaderType;
 
+        /**
+         * @brief Opaque, versioned handle for a rendering backend resource.
+         * @details Packs a 32-bit version and a 32-bit identifier into a 64-bit value.
+         * Handles can be compared as a whole; converting to Index returns only the identifier.
+         * @class ApplicationRenderingBackendHandle
+         */
         class ApplicationRenderingBackendHandle final
         {
         public:
-            using Index  = uint32_t;
-            using Packed = uint64_t;
-            using Native = uintptr_t;
+            using Index  = uint32_t;  ///< Integer type used for the version and identifier fields.
+            using Packed = uint64_t;  ///< Integer type used to store both fields.
+            using Native = uintptr_t; ///< Native-width integer type for backend-specific handles.
 
+            /** Copies another handle, including its version and identifier. */
             ApplicationRenderingBackendHandle(const ApplicationRenderingBackendHandle& _Other) : Meta((static_cast<uint64_t>(_Other.version()) << 32) | _Other.identifier()){}
+
+            /**
+             * Creates a handle from its version and identifier.
+             * Both fields default to the null sentinel.
+             */
             ApplicationRenderingBackendHandle(Index _Version = ApplicationRenderingBackendHandle::null(), Index _Index = ApplicationRenderingBackendHandle::null()) : Meta((static_cast<uint64_t>(_Version) << 32) | _Index){}
-            Index version()    const { return static_cast<Index>(Meta >> 32); }
-            Index identifier() const { return static_cast<Index>(Meta);       }
-            bool  operator==(const ApplicationRenderingBackendHandle& _Other) const { return _Other.Meta == Meta; }
-            bool  operator!=(const ApplicationRenderingBackendHandle& _Other) const { return _Other.Meta != Meta; }
+
+            /** Returns the upper 32-bit version field. */
+            Index version() const { return static_cast<Index>(Meta >> 32); }
+
+            /** Returns the lower 32-bit identifier field. */
+            Index identifier() const { return static_cast<Index>(Meta); }
+
+            /** Returns whether both handle fields match. */
+            bool operator==(const ApplicationRenderingBackendHandle& _Other) const { return _Other.Meta == Meta; }
+
+            /** Returns whether either handle field differs. */
+            bool operator!=(const ApplicationRenderingBackendHandle& _Other) const { return _Other.Meta != Meta; }
+
+            /** Converts to the identifier field, discarding the version. */
             explicit operator Index() const noexcept {return static_cast<Index>(identifier());}
+
+            /** Returns the sentinel value used to represent a null field. */
             static Index null(){return std::numeric_limits<Index>::max();}
+
         private:
-            Packed Meta{0};
+            Packed Meta{0}; ///< Packed version and identifier.
         };
 
         /**
