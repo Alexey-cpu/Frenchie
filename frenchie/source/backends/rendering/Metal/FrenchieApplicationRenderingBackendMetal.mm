@@ -727,16 +727,6 @@ bool ApplicationRenderingBackend::load_mesh(
             _IndexesCount * sizeof(Frenchie::Application::ApplicationRenderingBackendMeshVertexIndex));
     }
 
-    [Metal->CurrentFrameVertexBuffers[Metal->CurrentFrameIndex]
-        didModifyRange:NSMakeRange(
-            0,
-            _VertexesCount * sizeof(Frenchie::Application::ApplicationRenderingBackendMeshVertex))];
-
-    [Metal->CurrentFrameIndexBuffers[Metal->CurrentFrameIndex]
-        didModifyRange:NSMakeRange(
-            0,
-            _IndexesCount * sizeof(Frenchie::Application::ApplicationRenderingBackendMeshVertexIndex))];
-
     [Metal->CommandEncoder setVertexBuffer:Metal->CurrentFrameVertexBuffers[Metal->CurrentFrameIndex] offset:0 atIndex:0];
 
     return true;
