@@ -481,10 +481,15 @@ void ApplicationRenderingBackend::quit()
     for(NSUInteger i = 0; i < Metal->MaximumFramesCount; ++i)
         dispatch_semaphore_wait(Metal->FrameSynchronizationSemaphore, DISPATCH_TIME_FOREVER);
 
-    if(Metal->m_DefaultFont.has_value())
-        destroy_font(Metal->m_DefaultFont.value());
-    if(Metal->m_DefaultTexture.has_value())
-        destroy_texture(Metal->m_DefaultTexture.value());
+    // destroy resources
+    // all destroy functions release resources and remove their opaque handles out-of registry
+    // opaque handles removal does not change internal registry buffers, so, it's safe
+    DirectX->m_Registry.each(
+        [](const auto& _Resource)
+        {
+            destroy_texture(_Resource);
+        }
+    );
 
     if(Metal->Device != nil)
     {
