@@ -29,11 +29,9 @@ bool ApplicationPlatformBackend::awake()
     glfwWindowHint(GLFW_VISIBLE, GLFW_TRUE);
     glfwWindowHint(GLFW_DECORATED, GLFW_TRUE);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-    glfwWindowHint(GLFW_ICONIFIED, GLFW_TRUE);
     glfwWindowHint(GLFW_FOCUSED, GLFW_TRUE);
-    glfwWindowHint(GLFW_SAMPLES, 8);
 
-    // create context
+    // create window
     m_Api->Window = glfwCreateWindow(512, 256, "Application", nullptr, nullptr);
 
     if(m_Api->Window == nullptr)
@@ -42,8 +40,7 @@ bool ApplicationPlatformBackend::awake()
         return false;
     }
 
-    // configure context
-    glfwMakeContextCurrent(reinterpret_cast<GLFWwindow*>(m_Api->Window));
+    // configure window
     glfwSetWindowSizeCallback(reinterpret_cast<GLFWwindow*>(m_Api->Window), FrenchieApplicationGLFWInputHandler::glfw_on_window_resize_callback);
     glfwSetFramebufferSizeCallback(reinterpret_cast<GLFWwindow*>(m_Api->Window), FrenchieApplicationGLFWInputHandler::glfw_on_window_resize_callback);
     glfwSetWindowMaximizeCallback(reinterpret_cast<GLFWwindow*>(m_Api->Window), FrenchieApplicationGLFWInputHandler::glfw_on_window_maximized_callback);

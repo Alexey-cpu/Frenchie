@@ -8,6 +8,9 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <cstdint>
+#include <cstddef>
+#include <limits>
 #include <any>
 
 /*! \defgroup <Application> (Application)
@@ -77,7 +80,51 @@ namespace Frenchie
         typedef int ApplicationRenderingBackendShaderType;
 
         /**
-         * @brief This truct wraps texture
+         * @brief Opaque, versioned handle for a rendering backend resource.
+         * @details Packs a 32-bit version and a 32-bit identifier into a 64-bit value.
+         * Handles can be compared as a whole; converting to Index returns only the identifier.
+         * @class ApplicationRenderingBackendHandle
+         */
+        class ApplicationRenderingBackendHandle final
+        {
+        public:
+            using Index  = uint32_t;  ///< Integer type used for the version and identifier fields.
+            using Packed = uint64_t;  ///< Integer type used to store both fields.
+            using Native = uintptr_t; ///< Native-width integer type for backend-specific handles.
+
+            /** Copies another handle, including its version and identifier. */
+            ApplicationRenderingBackendHandle(const ApplicationRenderingBackendHandle& _Other) : Meta((static_cast<uint64_t>(_Other.version()) << 32) | _Other.identifier()){}
+
+            /**
+             * Creates a handle from its version and identifier.
+             * Both fields default to the null sentinel.
+             */
+            ApplicationRenderingBackendHandle(Index _Version = ApplicationRenderingBackendHandle::null(), Index _Index = ApplicationRenderingBackendHandle::null()) : Meta((static_cast<uint64_t>(_Version) << 32) | _Index){}
+
+            /** Returns the upper 32-bit version field. */
+            Index version() const { return static_cast<Index>(Meta >> 32); }
+
+            /** Returns the lower 32-bit identifier field. */
+            Index identifier() const { return static_cast<Index>(Meta); }
+
+            /** Returns whether both handle fields match. */
+            bool operator==(const ApplicationRenderingBackendHandle& _Other) const { return _Other.Meta == Meta; }
+
+            /** Returns whether either handle field differs. */
+            bool operator!=(const ApplicationRenderingBackendHandle& _Other) const { return _Other.Meta != Meta; }
+
+            /** Converts to the identifier field, discarding the version. */
+            explicit operator Index() const noexcept {return static_cast<Index>(identifier());}
+
+            /** Returns the sentinel value used to represent a null field. */
+            static Index null(){return std::numeric_limits<Index>::max();}
+
+        private:
+            Packed Meta{0}; ///< Packed version and identifier.
+        };
+
+        /**
+         * @brief This struct wraps texture
          * @struct ApplicationRenderingBackendTexture
          */
         struct ApplicationRenderingBackendTexture final
@@ -94,48 +141,26 @@ namespace Frenchie
              * @param _Filter filter
              */
             ApplicationRenderingBackendTexture(
-                const uintptr_t&                                   _Ptr        = 0,
-                const int&                                         _Width      = 128,
-                const int&                                         _Height     = 128,
-                const gs_color&                                    _Color      = 1, // white
-                const ApplicationRenderingBackendTextureFormat&    _Format     = ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
-                const ApplicationRenderingBackendTextureWrapMode&  _Wrap       = ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_ClampToEdge,
-                const ApplicationRenderingBackendTextureFilter&    _Filter     = ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear,
-                const int&                                         _Attributes = 0) :
-            Ptr(_Ptr),
-            Width(_Width),
-            Height(_Height),
-            Color(_Color),
-            Format(_Format),
-            Wrap(_Wrap),
-            Filter(_Filter),
-            Attributes(_Attributes){}
+                const ApplicationRenderingBackendHandle&         _Ptr    = ApplicationRenderingBackendHandle(),
+                const int                                        _Width  = -1,
+                const int                                        _Height = -1,
+                const gs_color                                   _Color  = 1,
+                const ApplicationRenderingBackendTextureFormat   _Format = ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
+                const ApplicationRenderingBackendTextureWrapMode _Wrap   = ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_ClampToEdge,
+                const ApplicationRenderingBackendTextureFilter   _Filter = ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear);
 
-            /**
-             * @brief Checks if texture exists on GPU
-             * @return returns true if texture exists on GPU
-             */
-            bool is_null() const
-            {
-                return Ptr == 0;
-            }
+            bool is_null() const;
+            bool is_not_null() const;
+            bool operator==(const ApplicationRenderingBackendTexture& _Other) const;
+            bool operator!=(const ApplicationRenderingBackendTexture& _Other) const;
 
-            bool is_not_null() const
-            {
-                return !is_null();
-            }
-
-            bool operator==(const ApplicationRenderingBackendTexture& _Other) const {return _Other.Ptr == Ptr;}
-            bool operator!=(const ApplicationRenderingBackendTexture& _Other) const {return _Other.Ptr != Ptr;}
-
-            mutable uintptr_t                                  Ptr       {+0};                                                                                               ///< integer pointer to a texture on GPU
-            mutable int                                        Width     {-1};                                                                                               ///< width
-            mutable int                                        Height    {-1};                                                                                               ///< height
-            mutable gs_color                                   Color     {1 };                                                                                               ///< mask color
-            mutable ApplicationRenderingBackendTextureFormat   Format    {ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA        }; ///< format
-            mutable ApplicationRenderingBackendTextureWrapMode Wrap      {ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_Repeat  }; ///< wrap mode
-            mutable ApplicationRenderingBackendTextureFilter   Filter    {ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear};       ///< min filter
-            mutable int                                        Attributes{0};                                                                                                ///< payloads
+            ApplicationRenderingBackendHandle          Ptr    {ApplicationRenderingBackendHandle()};                                                                  ///< GPU texture handle
+            int                                        Width  {-1};                                                                                                   ///< width
+            int                                        Height {-1};                                                                                                   ///< height
+            gs_color                                   Color  {1 };                                                                                                   ///< mask color
+            ApplicationRenderingBackendTextureFormat   Format {ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA            }; ///< format
+            ApplicationRenderingBackendTextureWrapMode Wrap   {ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_ClampToEdge }; ///< wrap mode
+            ApplicationRenderingBackendTextureFilter   Filter {ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear          }; ///< min filter
         };
 
         /**
@@ -152,20 +177,7 @@ namespace Frenchie
              * @param _UV texture UV coordinate
              * @param _Color color
              */
-            ApplicationRenderingBackendMeshVertex(
-                const gs_vec3f& _Position = gs_vec3f(0),
-                const gs_vec2f& _UV       = gs_vec2f(0),
-                const gs_color& _Color    = 1)
-            {
-                Position[0] = _Position.x;
-                Position[1] = _Position.y;
-                Position[2] = _Position.z;
-
-                UV      [0] = _UV.x;
-                UV      [1] = _UV.y;
-
-                Color = _Color;
-            }
+            ApplicationRenderingBackendMeshVertex(const gs_vec3f& _Position = gs_vec3f(0), const gs_vec2f& _UV = gs_vec2f(0), const gs_color _Color = 1);
 
             float    Position[3]{}; ///< position
             float    UV      [2]{}; ///< texture UV coordinate
@@ -178,7 +190,7 @@ namespace Frenchie
         typedef unsigned int ApplicationRenderingBackendMeshVertexIndex;
 
         /**
-         * @brief This structs encapsulates font glyph state.
+         * @brief This struct encapsulates font glyph state.
          * @struct ApplicationRenderingBackendGlyph
          */
         struct ApplicationRenderingBackendGlyph
@@ -197,18 +209,13 @@ namespace Frenchie
                 const gs_vec2f&   _MinUV   = gs_vec2f(0.f),
                 const gs_vec2f&   _MaxUV   = gs_vec2f(0.f),
                 const gs_vec2f&   _Bearing = gs_vec2f(0.f),
-                const float&      _Advance = 0.f) :
-                    Box(_Box),
-                    MinUV(_MinUV),
-                    MaxUV(_MaxUV),
-                    Bearing(_Bearing),
-                    Advance(_Advance){}
+                const float       _Advance = 0.f);
 
             gs_2d_boxf Box    {gs_2d_boxf(gs_vec2f(0.f), gs_vec2f(0.f))}; ///< bounding box
-            gs_vec2f   MinUV  {gs_vec2f(0.f)};                           ///< minimum UV coordiante within font atlas
-            gs_vec2f   MaxUV  {gs_vec2f(0.f)};                           ///< maximum UV coordiante within font atlas
-            gs_vec2f   Bearing{gs_vec2f(0.f)};                           ///< glyph bearing
-            float      Advance{0.f};                                     ///< glyph advance
+            gs_vec2f   MinUV  {gs_vec2f(0.f)};                            ///< minimum UV coordiante within font atlas
+            gs_vec2f   MaxUV  {gs_vec2f(0.f)};                            ///< maximum UV coordiante within font atlas
+            gs_vec2f   Bearing{gs_vec2f(0.f)};                            ///< glyph bearing
+            float      Advance{0.f};                                      ///< glyph advance
         };
 
         /**
@@ -230,32 +237,21 @@ namespace Frenchie
              * @param _AtlasTexture font atlas texture
              */
             ApplicationRenderingBackendFont(
-                const int&                                               _SizeInPixels = 0,
-                const float&                                             _Ascent       = 0.f,
-                const float&                                             _Descent      = 0.f,
-                const float&                                             _LineGap      = 0.f,
-                const unsigned int&                                      _UnicodeMin   = 0,
-                const unsigned int&                                      _UnicodeMax   = 0,
+                const int                                                _SizeInPixels = 0,
+                const float                                              _Ascent       = 0.f,
+                const float                                              _Descent      = 0.f,
+                const float                                              _LineGap      = 0.f,
+                const unsigned int                                       _UnicodeMin   = 0,
+                const unsigned int                                       _UnicodeMax   = 0,
                 const std::shared_ptr<ApplicationRenderingBackendGlyph>& _Glyphs       = nullptr,
-                const ApplicationRenderingBackendTexture&                _AtlasTexture = ApplicationRenderingBackendTexture()) :
-                    SizeInPixels(_SizeInPixels),
-                    Ascent(_Ascent),
-                    Descent(_Descent),
-                    LineGap(_LineGap),
-                    UnicodeMin(_UnicodeMin),
-                    UnicodeMax(_UnicodeMax),
-                    Glyphs(_Glyphs),
-                    AtlasTexture(_AtlasTexture){}
+                const ApplicationRenderingBackendTexture&                _AtlasTexture = ApplicationRenderingBackendTexture());
 
             /**
              * @brief Calculates font scale relative to font size in pixels.
              * @param _Size size in pixels for which we want calculate scale relative to font size in pixels.
              * @return returns font scale relative to font size in pixels.
              */
-            float get_scale(const float& _Size) const
-            {
-                return _Size / (float)SizeInPixels;
-            }
+            float get_scale(const float _Size) const;
 
             /**
              * @brief Calculates text starting offset.
@@ -263,49 +259,36 @@ namespace Frenchie
              * @param _Size size in pixels for which we want calculate text starting offset.
              * @return returns text starting offset.
              */
-            float get_offset(const float& _Size) const
-            {
-                return (Ascent + Descent + LineGap) * get_scale(_Size);
-            }
+            float get_offset(const float _Size) const;
             
-            /**
-             * @brief Checks whether font has been instantiated
-             * @return returns true if font has been instantiated
-             */
-            bool is_null() const
-            {
-                return Glyphs == nullptr || AtlasTexture.is_null();
-            }
-
-            bool is_not_null() const
-            {
-                return !is_null();
-            }
-
-            bool operator==(const ApplicationRenderingBackendFont& _Other) const {return _Other.AtlasTexture.Ptr == AtlasTexture.Ptr;}
-            bool operator!=(const ApplicationRenderingBackendFont& _Other) const {return _Other.AtlasTexture.Ptr != AtlasTexture.Ptr;}
-
             /**
              * @brief Checks whether font contains some Unicode symbol.
              * @param _UTF8Codepoint input UTF-8 character
              * @return returns true if font contains some Unicode symbol.
              */
-            bool contains_glyph(const unsigned int& _UTF8Codepoint) const
-            {
-                return !is_null()                   &&
-                       _UTF8Codepoint >= UnicodeMin &&
-                       _UTF8Codepoint <= UnicodeMax;
-            }
+            bool contains_glyph(const unsigned int _UTF8Codepoint) const;
 
             /**
              * @brief Extracts glyph for a given unicode code point.
              * @param _UTF8Codepoint unciode code point. 
              * @return returns glyph for a given unicode code point.
              */
-            ApplicationRenderingBackendGlyph retrieve_glyph(const unsigned int& _UTF8Codepoint) const
-            {
-                return Glyphs.get()[_UTF8Codepoint - UnicodeMin];
-            }
+            ApplicationRenderingBackendGlyph retrieve_glyph(const unsigned int _UTF8Codepoint) const;
+
+            /**
+             * @brief Checks whether font is null
+             * @return returns true if font is null
+             */
+            bool is_null() const;
+
+            /**
+             * @brief Checks whether font is not null
+             * @return returns true if font is not null
+             */
+            bool is_not_null() const;
+
+            bool operator==(const ApplicationRenderingBackendFont& _Other) const;
+            bool operator!=(const ApplicationRenderingBackendFont& _Other) const;
 
             int                                               SizeInPixels{0  };                                  ///< font size in pixels
             float                                             Ascent      {0.f};                                  ///< font ascent
@@ -336,9 +319,101 @@ namespace Frenchie
             ApplicationRenderingBackendGraphicsApi(){}
             virtual ~ApplicationRenderingBackendGraphicsApi(){}
 
-            mutable std::optional<ApplicationRenderingBackendFont>    m_DefaultFont     {std::optional<ApplicationRenderingBackendFont>()};    ///< default font
-            mutable std::optional<ApplicationRenderingBackendTexture> m_DefaultTexture  {std::optional<ApplicationRenderingBackendTexture>()}; ///< default texture
-            mutable ApplicationRenderingBackendRenderingTarget*       m_RenderingTarget {nullptr};                                             ///< rendering target
+        protected:
+            friend class ApplicationRenderingBackend;
+
+            std::optional<ApplicationRenderingBackendFont>    m_DefaultFont     {std::optional<ApplicationRenderingBackendFont>()};    ///< default font
+            std::optional<ApplicationRenderingBackendTexture> m_DefaultTexture  {std::optional<ApplicationRenderingBackendTexture>()}; ///< default texture
+            ApplicationRenderingBackendRenderingTarget*       m_RenderingTarget {nullptr};                                             ///< rendering target
+
+            struct
+            {
+                class Slot final
+                {
+                public:
+                    Slot(ApplicationRenderingBackendHandle::Index _Version, ApplicationRenderingBackendHandle::Index _Next, ApplicationRenderingBackendHandle::Native _Pointer) : Meta((static_cast<uint64_t>(_Version) << 32) | _Next), Pointer(_Pointer){}
+                    ApplicationRenderingBackendHandle::Index  version() const { return static_cast<ApplicationRenderingBackendHandle::Index>(Meta >> 32); }
+                    ApplicationRenderingBackendHandle::Index  next()    const { return static_cast<ApplicationRenderingBackendHandle::Index>(Meta);       }
+                    ApplicationRenderingBackendHandle::Native pointer() const { return Pointer;                                                           }
+                    bool   alive()   const { return pointer() != 0;                                                                                       }
+                private:
+                    ApplicationRenderingBackendHandle::Packed Meta   {0};
+                    ApplicationRenderingBackendHandle::Native Pointer{0};
+                };
+
+                bool is_null(const ApplicationRenderingBackendHandle& _Entity) const
+                {
+                    return !is_not_null(_Entity);
+                }
+
+                bool is_not_null(const ApplicationRenderingBackendHandle& _Entity) const
+                {
+                    const ApplicationRenderingBackendHandle::Index id = static_cast<ApplicationRenderingBackendHandle::Index>(_Entity);
+                    return id < m_Slots.size() && m_Slots[id].alive() && m_Slots[id].version() == _Entity.version();
+                }
+
+                template<typename Type>
+                ApplicationRenderingBackendHandle create(Type* _Pointer)
+                {
+                    if (_Pointer == nullptr)
+                        return ApplicationRenderingBackendHandle();
+
+                    if(m_Next == ApplicationRenderingBackendHandle::null())
+                    {
+                        if(m_Slots.size() >= std::numeric_limits<ApplicationRenderingBackendHandle::Index>::max())
+                            return ApplicationRenderingBackendHandle();
+                        m_Slots.push_back(Slot(0, m_Next, reinterpret_cast<ApplicationRenderingBackendHandle::Native>(_Pointer)));
+                        return ApplicationRenderingBackendHandle(m_Slots.back().version(), m_Slots.size() - 1);
+                    }
+
+                    ApplicationRenderingBackendHandle::Index index = m_Next;
+                    m_Next = m_Slots[index].next();
+                    m_Slots[index] = Slot(m_Slots[index].version(), ApplicationRenderingBackendHandle::null(), reinterpret_cast<ApplicationRenderingBackendHandle::Native>(_Pointer));
+                    
+                    return ApplicationRenderingBackendHandle(m_Slots[index].version(), index);
+                }
+
+                void remove(const ApplicationRenderingBackendHandle& _Entity)
+                {
+                    if(is_null(_Entity)) return;
+
+                    const ApplicationRenderingBackendHandle::Index id = static_cast<ApplicationRenderingBackendHandle::Index>(_Entity);
+                    const ApplicationRenderingBackendHandle::Index version = m_Slots[id].version();
+                    m_Slots[id] = Slot(
+                        version == std::numeric_limits<ApplicationRenderingBackendHandle::Index>::max() ? 0 : version + 1,
+                        m_Next,
+                        0);
+                    m_Next = id;
+                }
+
+                template<typename Type>
+                Type* cast(const ApplicationRenderingBackendHandle& _Entity) const
+                {
+                    return
+                        is_not_null(_Entity) ?
+                            reinterpret_cast<Type*>(m_Slots[static_cast<ApplicationRenderingBackendHandle::Index>(_Entity)].pointer()) :
+                                nullptr;
+                }
+
+                template<typename Callback>
+                void each(const Callback& _Callback)
+                {
+                    for (size_t i = 0; i < m_Slots.size(); i++)
+                    {
+                        if(auto& slot = m_Slots[i]; slot.alive())
+                        {
+                            _Callback(ApplicationRenderingBackendHandle(slot.version(), i));
+                        }
+                        else
+                        {
+                        }
+                    }
+                }
+
+            private:
+                std::vector<Slot>                        m_Slots;
+                ApplicationRenderingBackendHandle::Index m_Next {ApplicationRenderingBackendHandle::null()};
+            } m_Registry;
         };
 
         class ApplicationRenderingBackend
@@ -444,10 +519,9 @@ namespace Frenchie
              */
             static ApplicationRenderingBackendTexture construct_texture(
                 const char*                                        _FilePath,
-                const ApplicationRenderingBackendTextureFormat&    _Format     = ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
-                const ApplicationRenderingBackendTextureWrapMode&  _Wrap       = ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_Repeat,
-                const ApplicationRenderingBackendTextureFilter&    _Filter     = ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear,
-                const int&                                         _Attributes = 0);
+                const ApplicationRenderingBackendTextureFormat     _Format = ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
+                const ApplicationRenderingBackendTextureWrapMode   _Wrap   = ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_Repeat,
+                const ApplicationRenderingBackendTextureFilter     _Filter = ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear);
 
             /**
              * @brief This function constructs texture
@@ -460,13 +534,12 @@ namespace Frenchie
              * @return returns constructed texture object.
              */
             static ApplicationRenderingBackendTexture construct_texture(
-                const unsigned char*                               _RawBuffer,
-                const int&                                         _Width,
-                const int&                                         _Height,
-                const ApplicationRenderingBackendTextureFormat&    _Format     = ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
-                const ApplicationRenderingBackendTextureWrapMode&  _Wrap       = ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_Repeat,
-                const ApplicationRenderingBackendTextureFilter&    _Filter     = ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear,
-                const int&                                         _Attributes = 0);
+                const unsigned char*                             _RawBuffer,
+                const int                                        _Width,
+                const int                                        _Height,
+                const ApplicationRenderingBackendTextureFormat   _Format = ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA,
+                const ApplicationRenderingBackendTextureWrapMode _Wrap   = ApplicationRenderingBackendTextureWrapMode_::ApplicationRenderingBackendTextureWrapMode_Repeat,
+                const ApplicationRenderingBackendTextureFilter   _Filter = ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear);
 
             /**
              * @brief This function destorys texture on GPU.
@@ -496,9 +569,9 @@ namespace Frenchie
              */
             static bool load_mesh(
                 const ApplicationRenderingBackendMeshVertex*      _Vertexes,
-                const ApplicationRenderingBackendMeshVertexIndex& _VertexesCount,
+                const ApplicationRenderingBackendMeshVertexIndex  _VertexesCount,
                 const ApplicationRenderingBackendMeshVertexIndex* _Indexes,
-                const ApplicationRenderingBackendMeshVertexIndex& _IndexesCount);
+                const ApplicationRenderingBackendMeshVertexIndex  _IndexesCount);
 
             /**
              * @brief This function renders indexed mesh
@@ -510,8 +583,8 @@ namespace Frenchie
              * @param _Projection world projection matrix
              */
             static void render_mesh(
-                const ApplicationRenderingBackendMeshVertexIndex& _SourceMeshVertex,
-                const ApplicationRenderingBackendMeshVertexIndex& _TargetMeshVertex,
+                const ApplicationRenderingBackendMeshVertexIndex  _SourceMeshVertex,
+                const ApplicationRenderingBackendMeshVertexIndex  _TargetMeshVertex,
                 const ApplicationRenderingBackendTexture&         _Texture,
                 const gs_mat4f&                                   _Model,
                 const gs_mat4f&                                   _View,
@@ -522,7 +595,7 @@ namespace Frenchie
              * @brief This function calculates 2D orthographics camera projection and view matrixes
              * @param _CameraWorldPosition camera position in world space
              * @param _CameraResolution camera resolution
-             * @param _CameraRotationAngle camera rotation angle
+             * @param _CameraRotationAngle camera rotation angle in degrees
              * @param _CameraNearPlanePosition camera near plane position
              * @param _CameraFarPlanePosition camera far plane position
              * @return returns resulting camera view and orthogonal projection matrixes 
@@ -530,16 +603,16 @@ namespace Frenchie
             static Projections calculate_2d_camera_view_and_projection(
                 const gs_vec2f& _CameraWorldPosition,
                 const gs_vec2f& _CameraResolution,
-                const float&    _CameraRotationAngle,
-                const float&    _CameraNearPlanePosition,
-                const float&    _CameraFarPlanePosition);
+                const float     _CameraRotationAngle,
+                const float     _CameraNearPlanePosition,
+                const float     _CameraFarPlanePosition);
 
             /**
              * @brief This function calculates object depth.
              * @param _Depth input depth
              * @return returns object depth
              */
-            static float calculate_object_depth(const float& _Depth);
+            static float calculate_object_depth(const float _Depth);
 
             /**
              * @brief This function compares two objects depths.
@@ -547,13 +620,13 @@ namespace Frenchie
              * @param _B second object depth
              * @return returns true if first obkject depth is less than second object depth
              */
-            static bool compare_objects_depths(const float& _A, const float& _B);
+            static bool compare_objects_depths(const float _A, const float _B);
 
             /**
              * @brief This function sets renderer clear color 
              * @param _Color wanted clear color
              */
-            static void clear_color(const gs_color& _Color);
+            static void clear_color(const gs_color _Color);
 
             /**
              * @brief This function sets renderer scissor box
@@ -565,7 +638,7 @@ namespace Frenchie
              * @brief This function sets renderer mesh rendering hints
              * @param _Hints renderer mesh rendering hints
              */
-            static void mesh_rendering_hints(const ApplicationRenderingBackendMeshRenderingHints& _Hints);
+            static void mesh_rendering_hints(const ApplicationRenderingBackendMeshRenderingHints _Hints);
 
             // other API
 
@@ -588,6 +661,16 @@ namespace Frenchie
             static std::shared_ptr<T> graphics_api()
             {
                 return std::dynamic_pointer_cast<T>(m_Api);
+            }
+
+            static bool is_null(const ApplicationRenderingBackendHandle& _Entity)
+            {
+                return graphics_api() && graphics_api()->m_Registry.is_null(_Entity);
+            }
+
+            static bool is_not_null(const ApplicationRenderingBackendHandle& _Entity)
+            {
+                return graphics_api() && graphics_api()->m_Registry.is_not_null(_Entity);
             }
 
         private:

@@ -128,6 +128,106 @@ namespace Frenchie
     }
 }
 
+// ApplicationRenderingBackendTexture
+ApplicationRenderingBackendTexture::ApplicationRenderingBackendTexture(
+    const ApplicationRenderingBackendHandle&         _Ptr,
+    const int                                        _Width,
+    const int                                        _Height,
+    const gs_color                                   _Color,
+    const ApplicationRenderingBackendTextureFormat   _Format,
+    const ApplicationRenderingBackendTextureWrapMode _Wrap,
+    const ApplicationRenderingBackendTextureFilter   _Filter) :
+    Ptr(_Ptr), Width(_Width), Height(_Height), Color(_Color), Format(_Format), Wrap(_Wrap), Filter(_Filter){}
+
+bool ApplicationRenderingBackendTexture::is_null() const
+{
+    return ApplicationRenderingBackend::is_null(Ptr);
+}
+
+bool ApplicationRenderingBackendTexture::is_not_null() const
+{
+    return ApplicationRenderingBackend::is_not_null(Ptr);
+}
+
+bool ApplicationRenderingBackendTexture::operator==(const ApplicationRenderingBackendTexture& _Other) const {return _Other.Ptr == Ptr;}
+bool ApplicationRenderingBackendTexture::operator!=(const ApplicationRenderingBackendTexture& _Other) const {return _Other.Ptr != Ptr;}
+
+// ApplicationRenderingBackendMeshVertex
+ApplicationRenderingBackendMeshVertex::ApplicationRenderingBackendMeshVertex(const gs_vec3f& _Position, const gs_vec2f& _UV, const gs_color _Color)
+{
+    Position[0] = _Position.x;
+    Position[1] = _Position.y;
+    Position[2] = _Position.z;
+
+    UV      [0] = _UV.x;
+    UV      [1] = _UV.y;
+
+    Color = _Color;
+}
+
+// ApplicationRenderingBackendGlyph
+ApplicationRenderingBackendGlyph::ApplicationRenderingBackendGlyph(
+    const gs_2d_boxf& _Box,
+    const gs_vec2f&   _MinUV,
+    const gs_vec2f&   _MaxUV,
+    const gs_vec2f&   _Bearing,
+    const float       _Advance) : Box(_Box), MinUV(_MinUV), MaxUV(_MaxUV), Bearing(_Bearing), Advance(_Advance){}
+
+// ApplicationRenderingBackendFont
+ApplicationRenderingBackendFont::ApplicationRenderingBackendFont(
+    const int                                                _SizeInPixels,
+    const float                                              _Ascent,
+    const float                                              _Descent,
+    const float                                              _LineGap,
+    const unsigned int                                       _UnicodeMin,
+    const unsigned int                                       _UnicodeMax,
+    const std::shared_ptr<ApplicationRenderingBackendGlyph>& _Glyphs,
+    const ApplicationRenderingBackendTexture&                _AtlasTexture) :
+        SizeInPixels(_SizeInPixels),
+        Ascent(_Ascent),
+        Descent(_Descent),
+        LineGap(_LineGap),
+        UnicodeMin(_UnicodeMin),
+        UnicodeMax(_UnicodeMax),
+        Glyphs(_Glyphs),
+        AtlasTexture(_AtlasTexture){}
+
+float ApplicationRenderingBackendFont::get_scale(const float _Size) const
+{
+    return _Size / (float)SizeInPixels;
+}
+
+float ApplicationRenderingBackendFont::get_offset(const float _Size) const
+{
+    return (Ascent + Descent + LineGap) * get_scale(_Size);
+}
+
+bool ApplicationRenderingBackendFont::is_null() const
+{
+    return Glyphs == nullptr || AtlasTexture.is_null();
+}
+
+bool ApplicationRenderingBackendFont::is_not_null() const
+{
+    return !is_null();
+}
+
+bool ApplicationRenderingBackendFont::contains_glyph(const unsigned int _UTF8Codepoint) const
+{
+    return !is_null()                    &&
+            _UTF8Codepoint >= UnicodeMin &&
+            _UTF8Codepoint <= UnicodeMax;
+}
+
+ApplicationRenderingBackendGlyph ApplicationRenderingBackendFont::retrieve_glyph(const unsigned int _UTF8Codepoint) const
+{
+    return Glyphs.get()[_UTF8Codepoint - UnicodeMin];
+}
+
+bool ApplicationRenderingBackendFont::operator==(const ApplicationRenderingBackendFont& _Other) const {return _Other.AtlasTexture.Ptr == AtlasTexture.Ptr;}
+bool ApplicationRenderingBackendFont::operator!=(const ApplicationRenderingBackendFont& _Other) const {return _Other.AtlasTexture.Ptr != AtlasTexture.Ptr;}
+
+// ApplicationRenderingBackend
 std::shared_ptr<ApplicationRenderingBackendGraphicsApi> ApplicationRenderingBackend::m_Api = nullptr;
 
 ApplicationRenderingBackendFont ApplicationRenderingBackend::get_default_font()
@@ -135,8 +235,13 @@ ApplicationRenderingBackendFont ApplicationRenderingBackend::get_default_font()
     if(m_Api == nullptr)
         return ApplicationRenderingBackendFont();
 
-    if(!m_Api->m_DefaultFont.has_value())
-        m_Api->m_DefaultFont = construct_font(ApplicationRenderingBackendDefaultFont::BUFFER, ApplicationRenderingBackendDefaultFont::COMPRESSED_SIZE, 32);
+    if(!m_Api->m_DefaultFont.has_value() || m_Api->m_DefaultFont.value().is_null())
+    {
+        m_Api->m_DefaultFont =
+            construct_font(
+                ApplicationRenderingBackendDefaultFont::BUFFER,
+                ApplicationRenderingBackendDefaultFont::COMPRESSED_SIZE, 32);
+    }
 
     return m_Api->m_DefaultFont.value();
 }
@@ -146,7 +251,7 @@ ApplicationRenderingBackendTexture ApplicationRenderingBackend::get_default_text
     if(m_Api == nullptr)
         return ApplicationRenderingBackendTexture();
 
-    if(!m_Api->m_DefaultTexture.has_value())
+    if(!m_Api->m_DefaultTexture.has_value() || m_Api->m_DefaultTexture.value().is_null())
     {
         const int    height   = 4;
         const int    width    = 4;
@@ -160,48 +265,31 @@ ApplicationRenderingBackendTexture ApplicationRenderingBackend::get_default_text
             }
         }
 
-        m_Api->m_DefaultTexture = ApplicationRenderingBackend::construct_texture(reinterpret_cast<unsigned char*>(image), width, height);
+        m_Api->m_DefaultTexture =
+            ApplicationRenderingBackend::construct_texture(
+                reinterpret_cast<unsigned char*>(image), width, height);
     }
 
     return m_Api->m_DefaultTexture.value();
 }
 
 ApplicationRenderingBackendTexture ApplicationRenderingBackend::construct_texture(
-    const char*                                       _FilePath,
-    const ApplicationRenderingBackendTextureFormat&   _Format,
-    const ApplicationRenderingBackendTextureWrapMode& _Wrap,
-    const ApplicationRenderingBackendTextureFilter&   _Filter,
-    const int&                                        _Payloads)
+    const char*                                      _FilePath,
+    const ApplicationRenderingBackendTextureFormat   _Format,
+    const ApplicationRenderingBackendTextureWrapMode _Wrap,
+    const ApplicationRenderingBackendTextureFilter   _Filter)
 {
-    // auxiliary lambdas
-    auto formatToRequestdChannels = [](ApplicationRenderingBackendTextureFormat _Format)->int
-    {
-        switch (_Format)
-        {
-        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGBA:
-            return 4;
-        
-        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_RGB:
-            return 3;
-
-        case ApplicationRenderingBackendTextureFormat_::ApplicationRenderingBackendTextureFormat_ALPHA:
-            return 1;
-        }
-
-        return 0; // extract everything by default
-    };
-
     int width   {0};
     int height  {0};
     int channels{0};
 
-    stbi_uc* buffer = stbi_load(_FilePath, &width, &height, &channels, formatToRequestdChannels(_Format));
+    stbi_uc* buffer = stbi_load(_FilePath, &width, &height, &channels, _Format);
 
     if(buffer == nullptr)
         return ApplicationRenderingBackendTexture();
 
     // construct image
-    auto image = ApplicationRenderingBackend::construct_texture(buffer, width, height, _Format, _Wrap, _Filter, _Payloads);
+    ApplicationRenderingBackendTexture image = ApplicationRenderingBackend::construct_texture(buffer, width, height, _Format, _Wrap, _Filter);
 
     // clear raw image buffer
     stbi_image_free(buffer);

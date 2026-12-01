@@ -237,7 +237,8 @@ void FrenchieApplicationGLFWInputHandler::window_iconify_callback(GLFWwindow* _W
     if(!glfw_boolean_to_application_boolean(_Iconified))
     {
         glfwFocusWindow(_Window);
-        glfwMakeContextCurrent(_Window);
+        if(glfwGetWindowAttrib(_Window, GLFW_CLIENT_API) != GLFW_NO_API)
+            glfwMakeContextCurrent(_Window);
     }
 }
 
@@ -269,7 +270,11 @@ void ApplicationPlatformBackend::set_clipboard_text(const std::string& _Value)
 
 void ApplicationPlatformBackend::frame_start()
 {
-    if(ApplicationPlatformBackend::is_window_iconified())
+    GLFWwindow* window = reinterpret_cast<GLFWwindow*>(m_Api->Window);
+    const bool iconified = glfwGetWindowAttrib(window, GLFW_ICONIFIED) == GLFW_TRUE;
+    m_Api->Input.Window.Iconified = iconified;
+
+    if(iconified)
     {
         glfwWaitEventsTimeout(0.1);
         return;
@@ -278,20 +283,21 @@ void ApplicationPlatformBackend::frame_start()
     // retrieve frame buffer size
     int x = 0;
     int y = 0;
-    glfwGetFramebufferSize(reinterpret_cast<GLFWwindow*>(m_Api->Window), &x, &y);
+    glfwGetFramebufferSize(window, &x, &y);
     m_Api->Input.FrameBufferSize = gs_vec2f(x, y);
 
     // retrieve window size
-    glfwGetWindowSize(reinterpret_cast<GLFWwindow*>(m_Api->Window), &x, &y);
+    glfwGetWindowSize(window, &x, &y);
     m_Api->Input.WindowSize = gs_vec2f(x, y);
 
     // retrieve window position
-    glfwGetWindowPos(reinterpret_cast<GLFWwindow*>(m_Api->Window), &x, &y);
+    glfwGetWindowPos(window, &x, &y);
     m_Api->Input.WindowPosition = gs_vec2f(x, y);
 
     // execute backend
     glfwPollEvents();
-    glfwSwapInterval(1);
+    if(glfwGetWindowAttrib(window, GLFW_CLIENT_API) != GLFW_NO_API)
+        glfwSwapInterval(1);
 
     // collect input
     ApplicationPlatformBackend::collect_input();
@@ -301,11 +307,15 @@ void ApplicationPlatformBackend::frame_update(){}
 
 void ApplicationPlatformBackend::frame_finish()
 {
-    if(ApplicationPlatformBackend::is_window_iconified())
+    GLFWwindow* window = reinterpret_cast<GLFWwindow*>(m_Api->Window);
+    const bool iconified = glfwGetWindowAttrib(window, GLFW_ICONIFIED) == GLFW_TRUE;
+    m_Api->Input.Window.Iconified = iconified;
+
+    if(iconified)
         return;
 
-    // swap frame buffers
-    glfwSwapBuffers(reinterpret_cast<GLFWwindow*>(m_Api->Window));
+    if(glfwGetWindowAttrib(window, GLFW_CLIENT_API) != GLFW_NO_API)
+        glfwSwapBuffers(window);
 
     ApplicationPlatformBackend::restore_input();
 }

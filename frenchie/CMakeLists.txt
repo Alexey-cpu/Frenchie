@@ -5,7 +5,7 @@ project(Frenchie VERSION 1.0.0 LANGUAGES C CXX)
 # project options
 #--------------------------------------------------------------
 set(FRENCHIE_BUILD_STATIC_LIBRARY ON           CACHE BOOL   "Builds static library")
-set(FRENCHIE_PLATFORM_BACKEND     "SDL3"       CACHE STRING "Use GLFW as platform backend")
+set(FRENCHIE_PLATFORM_BACKEND     "GLFW"       CACHE STRING "Use GLFW as platform backend")
 set(FRENCHIE_GRAPHICS_BACKEND     "OPENGL_3_3" CACHE STRING "Use OpenGL as rendering backend")
 
 set(FRENCHIE_PLATFORM_BACKEND_GLFW_GIT_REPO_LINK "https://github.com/Alexey-cpu/glfw.git" CACHE STRING "The link to GLFW library repo. By default my own fork is used.")
@@ -15,7 +15,7 @@ set(FRENCHIE_PLATFORM_BACKEND_SDL3_GIT_REPO_LINK "https://github.com/Alexey-cpu/
 set(FRENCHIE_PLATFORM_BACKEND_SDL3_GIT_REPO_BRANCH "origin/release-3.4.x" CACHE STRING "The name of branch of GLFW library repo which is used.")
 
 if(FRENCHIE_PLATFORM_BACKEND STREQUAL "")
-	set(FRENCHIE_PLATFORM_BACKEND "SDL3" CACHE STRING "" FORCE)
+	set(FRENCHIE_PLATFORM_BACKEND "GLFW" CACHE STRING "" FORCE)
 endif()
 
 if(FRENCHIE_GRAPHICS_BACKEND STREQUAL "")
@@ -103,6 +103,14 @@ elseif(FRENCHIE_GRAPHICS_BACKEND MATCHES "^DIRECTX_([0-9]+)$")
 
 # Metal
 elseif(FRENCHIE_GRAPHICS_BACKEND STREQUAL "METAL")
+    if(NOT APPLE)
+        message(FATAL_ERROR "The Metal rendering backend is only supported on Apple platforms.")
+    endif()
+
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+
     list(APPEND KERNEL "source/backends/rendering/Metal")
     if(FRENCHIE_PLATFORM_BACKEND STREQUAL "GLFW")
         list(APPEND KERNEL "source/backends/platform/GLFW/FrenchieApplicationPlatformBackendGLFWMetal.cpp")
@@ -172,6 +180,7 @@ elseif(FRENCHIE_GRAPHICS_BACKEND MATCHES "^DIRECTX_([0-9]+)$")
 # Metal
 elseif(FRENCHIE_GRAPHICS_BACKEND STREQUAL "METAL")
 
+    find_library(APPLE_FWK_APPKIT AppKit REQUIRED)
     find_library(APPLE_FWK_FOUNDATION Foundation REQUIRED)
     find_library(APPLE_FWK_QUARTZ_CORE QuartzCore REQUIRED)
     find_library(APPLE_FWK_METAL Metal REQUIRED)
@@ -179,8 +188,9 @@ elseif(FRENCHIE_GRAPHICS_BACKEND STREQUAL "METAL")
     target_link_libraries(
         ${PROJECT_NAME}
         PUBLIC
+        ${APPLE_FWK_APPKIT}
         ${APPLE_FWK_FOUNDATION}
-        ${QUARTZAPPLE_FWK_QUARTZ_CORECORE_LIB}
+        ${APPLE_FWK_QUARTZ_CORE}
         ${APPLE_FWK_METAL})
 endif()
 
