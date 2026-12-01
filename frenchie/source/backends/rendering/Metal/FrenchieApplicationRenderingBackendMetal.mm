@@ -128,10 +128,10 @@ bool ApplicationRenderingBackend::awake(const std::any& _Stuff)
     Metal->ClientWindowViewport.layer      = Metal->ClientWindowViewportLayer;
     Metal->ClientWindowViewport.wantsLayer = YES;
 
-    if([Metal->Device supportsTextureSampleCount:8])
-        Metal->RendererSamplesCount = 8;
-    else if([Metal->Device supportsTextureSampleCount:4])
+    if([Metal->Device supportsTextureSampleCount:4])
         Metal->RendererSamplesCount = 4;
+    else if([Metal->Device supportsTextureSampleCount:2])
+        Metal->RendererSamplesCount = 2;
     else
         Metal->RendererSamplesCount = 1;
 
