@@ -16,7 +16,7 @@ namespace Frenchie
             virtual ~FrenchieApplicationPlatformSDL3(){}
 
             SDL_Event     Event;
-            SDL_GLContext Context;
+            SDL_GLContext Context = nullptr;
         };
     }
 }

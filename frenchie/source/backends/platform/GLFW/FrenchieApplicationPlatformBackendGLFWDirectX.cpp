@@ -42,8 +42,7 @@ bool ApplicationPlatformBackend::awake()
         return false;
     }
 
-    // configure context
-    glfwMakeContextCurrent(reinterpret_cast<GLFWwindow*>(m_Api->Window));
+    // configure window
     glfwSetWindowSizeCallback(reinterpret_cast<GLFWwindow*>(m_Api->Window), FrenchieApplicationGLFWInputHandler::glfw_on_window_resize_callback);
     glfwSetFramebufferSizeCallback(reinterpret_cast<GLFWwindow*>(m_Api->Window), FrenchieApplicationGLFWInputHandler::glfw_on_window_resize_callback);
     glfwSetWindowMaximizeCallback(reinterpret_cast<GLFWwindow*>(m_Api->Window), FrenchieApplicationGLFWInputHandler::glfw_on_window_maximized_callback);
