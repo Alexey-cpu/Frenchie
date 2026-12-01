@@ -237,7 +237,8 @@ void ApplicationPlatformBackend::frame_start()
     // poll events
     SDL_StartTextInput(reinterpret_cast<SDL_Window*>(SDL3->Window));
     SDL_PollEvent(&SDL3->Event);
-    SDL_GL_SetSwapInterval(1);
+    if(SDL_GL_GetCurrentContext() != nullptr)
+        SDL_GL_SetSwapInterval(1);
 
     // handle events
     switch (SDL3->Event.type)
@@ -369,8 +370,8 @@ void ApplicationPlatformBackend::frame_finish()
     if(SDL3 == nullptr)
         return;
 
-    // swap frame buffers
-    SDL_GL_SwapWindow(reinterpret_cast<SDL_Window*>(SDL3->Window));
+    if(SDL_GL_GetCurrentContext() != nullptr)
+        SDL_GL_SwapWindow(reinterpret_cast<SDL_Window*>(SDL3->Window));
 
     // restore input
     ApplicationPlatformBackend::restore_input();

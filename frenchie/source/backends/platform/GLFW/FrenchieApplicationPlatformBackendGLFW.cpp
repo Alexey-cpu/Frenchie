@@ -237,7 +237,8 @@ void FrenchieApplicationGLFWInputHandler::window_iconify_callback(GLFWwindow* _W
     if(!glfw_boolean_to_application_boolean(_Iconified))
     {
         glfwFocusWindow(_Window);
-        glfwMakeContextCurrent(_Window);
+        if(glfwGetWindowAttrib(_Window, GLFW_CLIENT_API) != GLFW_NO_API)
+            glfwMakeContextCurrent(_Window);
     }
 }
 
@@ -291,7 +292,8 @@ void ApplicationPlatformBackend::frame_start()
 
     // execute backend
     glfwPollEvents();
-    glfwSwapInterval(1);
+    if(glfwGetWindowAttrib(reinterpret_cast<GLFWwindow*>(m_Api->Window), GLFW_CLIENT_API) != GLFW_NO_API)
+        glfwSwapInterval(1);
 
     // collect input
     ApplicationPlatformBackend::collect_input();
@@ -304,8 +306,9 @@ void ApplicationPlatformBackend::frame_finish()
     if(ApplicationPlatformBackend::is_window_iconified())
         return;
 
-    // swap frame buffers
-    glfwSwapBuffers(reinterpret_cast<GLFWwindow*>(m_Api->Window));
+    GLFWwindow* window = reinterpret_cast<GLFWwindow*>(m_Api->Window);
+    if(glfwGetWindowAttrib(window, GLFW_CLIENT_API) != GLFW_NO_API)
+        glfwSwapBuffers(window);
 
     ApplicationPlatformBackend::restore_input();
 }
