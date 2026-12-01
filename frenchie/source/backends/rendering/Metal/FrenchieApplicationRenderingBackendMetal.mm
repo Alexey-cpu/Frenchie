@@ -21,8 +21,17 @@ namespace Frenchie
             matrix_float4x4 Projection;
         };
 
-        struct ApplicationRenderingBackendMetalTextureData
+        struct ApplicationRenderingBackendMetalResource
         {
+            ApplicationRenderingBackendMetalResource(){}
+            virtual ~ApplicationRenderingBackendMetalResource(){}
+        };
+
+        struct ApplicationRenderingBackendMetalTexture : public ApplicationRenderingBackendMetalResource
+        {
+            ApplicationRenderingBackendMetalTexture(){}
+            virtual ~ApplicationRenderingBackendMetalTexture(){}
+
             id<MTLTexture>      Texture      = nil;
             id<MTLSamplerState> SamplerState = nil;
         };
@@ -62,6 +71,12 @@ namespace Frenchie
             std::optional<gs_2d_boxf>           Viewport;
             std::optional<gs_2d_boxf>           ClippingRect;
             MTLPrimitiveType                    PrimitiveType = MTLPrimitiveTypeTriangle;
+
+            template<typename Type>
+            Type* cast_to(const ApplicationRenderingBackendHandle& _Resource)
+            {
+                return dynamic_cast<Type*>(m_Registry.cast<ApplicationRenderingBackendMetalResource>(_Resource));
+            }
         };
     }
 }
@@ -279,6 +294,9 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
     if(Metal == nullptr)
         return;
 
+    dispatch_semaphore_wait(Metal->FrameSynchronizationSemaphore, DISPATCH_TIME_FOREVER);
+    Metal->CurrentFrameIndex = (Metal->CurrentFrameIndex + 1) % Metal->MaximumFramesCount;
+
     // create render pass descriptor
     MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
 
@@ -288,7 +306,9 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
     // if we are rendering to a texture, then we create and reuse framebuffer texture
     if((Metal->m_RenderingTarget = _Target) != nullptr)
     {
-        if(!Metal->m_RenderingTarget->FrameBufferTexture.has_value())
+        if(
+            !Metal->m_RenderingTarget->FrameBufferTexture.has_value() ||
+             Metal->m_RenderingTarget->FrameBufferTexture.value().is_null())
         {
             Metal->m_RenderingTarget->FrameBufferTexture =
                 Frenchie::Application::ApplicationRenderingBackend::construct_texture(
@@ -300,10 +320,11 @@ void ApplicationRenderingBackend::begin_render(ApplicationRenderingBackendRender
                     ApplicationRenderingBackendTextureFilter_::ApplicationRenderingBackendTextureFilter_Linear);
         }
 
-        ApplicationRenderingBackendMetalTextureData* textureData =
-            reinterpret_cast<ApplicationRenderingBackendMetalTextureData*>(Metal->m_RenderingTarget->FrameBufferTexture.value().Ptr);
-
-        framebufferTexture = textureData->Texture;
+        if(ApplicationRenderingBackendMetalTexture* texture =
+            Metal->m_Registry.cast<ApplicationRenderingBackendMetalTexture>(Metal->m_RenderingTarget->FrameBufferTexture.value().Ptr); texture != nullptr)
+        {
+            framebufferTexture = texture->Texture;
+        }
     }
 
     // if we draw to screen, then we request framebuffer texture from drawable
@@ -458,7 +479,8 @@ void ApplicationRenderingBackend::quit()
     if(Metal == nullptr)
         return;
 
-    dispatch_semaphore_wait(Metal->FrameSynchronizationSemaphore, DISPATCH_TIME_FOREVER);
+    for(NSUInteger i = 0; i < Metal->MaximumFramesCount; ++i)
+        dispatch_semaphore_wait(Metal->FrameSynchronizationSemaphore, DISPATCH_TIME_FOREVER);
 
     if(Metal->m_DefaultFont.has_value())
         destroy_font(Metal->m_DefaultFont.value());
@@ -537,13 +559,12 @@ void ApplicationRenderingBackend::quit()
 }
 
 ApplicationRenderingBackendTexture ApplicationRenderingBackend::construct_texture(
-    const unsigned char*                              _RawBuffer,
-    const int&                                        _Width,
-    const int&                                        _Height,
-    const ApplicationRenderingBackendTextureFormat&   _Format,
-    const ApplicationRenderingBackendTextureWrapMode& _Wrap,
-    const ApplicationRenderingBackendTextureFilter&   _Filter,
-    const int&                                        _Attributes)
+    const unsigned char*                             _RawBuffer,
+    const int                                        _Width,
+    const int                                        _Height,
+    const ApplicationRenderingBackendTextureFormat   _Format,
+    const ApplicationRenderingBackendTextureWrapMode _Wrap,
+    const ApplicationRenderingBackendTextureFilter   _Filter)
 {
     std::shared_ptr<ApplicationRenderingBackendMetal> Metal = graphics_api<ApplicationRenderingBackendMetal>();
 
@@ -616,57 +637,54 @@ ApplicationRenderingBackendTexture ApplicationRenderingBackend::construct_textur
     // clean-up
     [textureDescriptor release];
 
-    ApplicationRenderingBackendMetalTextureData* textureData =
-        new ApplicationRenderingBackendMetalTextureData();
+    ApplicationRenderingBackendMetalTexture* textureData =
+        new ApplicationRenderingBackendMetalTexture();
 
     textureData->Texture      = texture;
     textureData->SamplerState = samplerState;
 
     return ApplicationRenderingBackendTexture(
-        reinterpret_cast<uintptr_t>(textureData),
+        Metal->m_Registry.create(textureData),
         _Width,
         _Height,
         gs_color_rgba(255, 255, 255, 255),
         _Format,
         _Wrap,
-        _Filter,
-        _Attributes);
+        _Filter);
 }
 
 void ApplicationRenderingBackend::destroy_texture(const ApplicationRenderingBackendTexture& _Texture)
 {
-    ApplicationRenderingBackendMetalTextureData* textureData =
-        !_Texture.is_null() ?
-            reinterpret_cast<ApplicationRenderingBackendMetalTextureData*>(_Texture.Ptr) :
-                nil;
+    std::shared_ptr<ApplicationRenderingBackendMetal> Metal = graphics_api<ApplicationRenderingBackendMetal>();
 
-    if(textureData == nullptr)
+    if(Metal == nullptr || _Texture.is_null())
         return;
 
-    if(textureData->Texture != nil)
-        [textureData->Texture release];
-    
-    if(textureData->SamplerState != nil)
-        [textureData->SamplerState release];
-    
-    delete textureData;
+    if(ApplicationRenderingBackendMetalTexture* texture =
+        Metal->m_Registry.cast<ApplicationRenderingBackendMetalTexture>(_Texture.Ptr); texture != nullptr)
+    {
+        if(texture->Texture != nil)
+            [texture->Texture release];
+        
+        if(texture->SamplerState != nil)
+            [texture->SamplerState release];
+
+        delete texture;
+    }
+
+    Metal->m_Registry.remove(_Texture.Ptr);
 }
 
 bool ApplicationRenderingBackend::load_mesh(
     const ApplicationRenderingBackendMeshVertex*      _Vertexes,
-    const ApplicationRenderingBackendMeshVertexIndex& _VertexesCount,
+    const ApplicationRenderingBackendMeshVertexIndex  _VertexesCount,
     const ApplicationRenderingBackendMeshVertexIndex* _Indexes,
-    const ApplicationRenderingBackendMeshVertexIndex& _IndexesCount)
+    const ApplicationRenderingBackendMeshVertexIndex  _IndexesCount)
 {
     std::shared_ptr<ApplicationRenderingBackendMetal> Metal = graphics_api<ApplicationRenderingBackendMetal>();
 
     if(Metal == nullptr || _Vertexes == nullptr || _Indexes == nullptr || _VertexesCount <= 0 || _IndexesCount <= 0)
         return false;
-
-    dispatch_semaphore_wait(Metal->FrameSynchronizationSemaphore, DISPATCH_TIME_FOREVER);
-
-    // update current buffer index
-    Metal->CurrentFrameIndex = (Metal->CurrentFrameIndex + 1) % Metal->MaximumFramesCount;
 
     // manage buffers
     if(
@@ -726,12 +744,12 @@ bool ApplicationRenderingBackend::load_mesh(
 }
 
 void ApplicationRenderingBackend::render_mesh(
-    const ApplicationRenderingBackendMeshVertexIndex& _SourceMeshVertex,
-    const ApplicationRenderingBackendMeshVertexIndex& _TargetMeshVertex,
-    const ApplicationRenderingBackendTexture&         _Texture,
-    const gs_mat4f&                                   _Model,
-    const gs_mat4f&                                   _View,
-    const gs_mat4f&                                   _Projection)
+    const ApplicationRenderingBackendMeshVertexIndex _SourceMeshVertex,
+    const ApplicationRenderingBackendMeshVertexIndex _TargetMeshVertex,
+    const ApplicationRenderingBackendTexture&        _Texture,
+    const gs_mat4f&                                  _Model,
+    const gs_mat4f&                                  _View,
+    const gs_mat4f&                                  _Projection)
 {
     std::shared_ptr<ApplicationRenderingBackendMetal> Metal = graphics_api<ApplicationRenderingBackendMetal>();
 
@@ -759,16 +777,13 @@ void ApplicationRenderingBackend::render_mesh(
     }
 
     // bind texture
+    if(ApplicationRenderingBackendMetalTexture* texture =
+        Metal->m_Registry.cast<ApplicationRenderingBackendMetalTexture>(_Texture.Ptr); texture != nullptr)
     {
-        ApplicationRenderingBackendMetalTextureData* textureData =
-            !_Texture.is_null() ?
-                reinterpret_cast<ApplicationRenderingBackendMetalTextureData*>(_Texture.Ptr) : 
-                    nullptr;
-
-        if(textureData != nullptr)
+        if(texture->Texture != nil && texture->SamplerState != nil)
         {
-            [Metal->CommandEncoder setFragmentTexture:textureData->Texture atIndex:0];
-            [Metal->CommandEncoder setFragmentSamplerState:textureData->SamplerState atIndex:0];
+            [Metal->CommandEncoder setFragmentTexture:texture->Texture atIndex:0];
+            [Metal->CommandEncoder setFragmentSamplerState:texture->SamplerState atIndex:0];
         }
     }
 
@@ -812,7 +827,7 @@ void ApplicationRenderingBackend::set_viewport(const gs_vec2f& _Position, const 
         Metal->Viewport = gs_2d_boxf(_Position, _Size);
 }
 
-void ApplicationRenderingBackend::clear_color(const gs_color& _Color)
+void ApplicationRenderingBackend::clear_color(const gs_color _Color)
 {
     std::shared_ptr<ApplicationRenderingBackendMetal> Metal = graphics_api<ApplicationRenderingBackendMetal>();
 
@@ -828,7 +843,7 @@ void ApplicationRenderingBackend::scissor_box(const gs_2d_boxf& _ClippingRect)
         Metal->ClippingRect = _ClippingRect;
 }
 
-void ApplicationRenderingBackend::mesh_rendering_hints(const ApplicationRenderingBackendMeshRenderingHints& _Hints)
+void ApplicationRenderingBackend::mesh_rendering_hints(const ApplicationRenderingBackendMeshRenderingHints _Hints)
 {
     std::shared_ptr<ApplicationRenderingBackendMetal> Metal = graphics_api<ApplicationRenderingBackendMetal>();
 
@@ -845,50 +860,44 @@ void ApplicationRenderingBackend::mesh_rendering_hints(const ApplicationRenderin
 ApplicationRenderingBackend::Projections ApplicationRenderingBackend::calculate_2d_camera_view_and_projection(
     const gs_vec2f& _CameraWorldPosition,
     const gs_vec2f& _CameraResolution,
-    const float&    _CameraRotationAngle,
-    const float&    _CameraNearPlanePosition,
-    const float&    _CameraFarPlanePosition)
+    const float     _CameraRotationAngle,
+    const float     _CameraNearPlanePosition,
+    const float     _CameraFarPlanePosition)
 {
-    // compute projection matrix
-    float left   = -_CameraResolution.x * 0.5f + _CameraWorldPosition.x;
-    float right  = +_CameraResolution.x * 0.5f + _CameraWorldPosition.x;
-    float bottom = +_CameraResolution.y * 0.5f + _CameraWorldPosition.y;
-    float top    = -_CameraResolution.y * 0.5f + _CameraWorldPosition.y;
+    const gs_vec3f cameraWorldUpAxisDirection    = gs_vec3f(0.f, 1.f, 0.f);
+    const gs_vec3f cameraWorldFrontAxisDirection = gs_vec3f(0.f, 0.f, +1.f);
+    const gs_vec3f cameraLocalFrontAxisDirection = gs_vector_normalize(cameraWorldFrontAxisDirection);
+    const gs_vec3f cameraLocalRightAxisDirection = gs_vector_normalize(gs_vector_cross(cameraLocalFrontAxisDirection, cameraWorldUpAxisDirection));
+    const gs_vec3f cameraLocalUpAxisDirection    = gs_vector_normalize(
+        gs_matrix_rotate(gs_mat4f(1.f), gs_to_radians(_CameraRotationAngle), gs_vec3f(0.f, 0.f, 1.f)) * 
+        gs_vec4f(gs_vector_cross(cameraLocalRightAxisDirection, cameraLocalFrontAxisDirection), 1.f));
 
-    // camera orientation
-    gs_vec3f cameraWorldUpAxisDirection    = gs_vec3f(0.f, 1.f, 0.f);
-    gs_vec3f cameraWorldFrontAxisDirection = gs_vec3f(0.f, 0.f, +1.f);
-    gs_vec3f cameraLocalFrontAxisDirection = gs_vector_normalize(cameraWorldFrontAxisDirection);
-    gs_vec3f cameraLocalRightAxisDirection = gs_vector_normalize(gs_vector_cross(cameraLocalFrontAxisDirection, cameraWorldUpAxisDirection));
-    gs_vec3f cameraLocalUpAxisDirection    = gs_vector_normalize(gs_vector_cross(cameraLocalRightAxisDirection, cameraLocalFrontAxisDirection));
-
-    gs_mat4f cameraview =
+    const gs_mat4f cameraview =
         gs_matrix_look_at(
-            gs_vec3f(0.f, 0.f, 1),
-            gs_vec3f(0.f, 0.f, 1) + cameraLocalFrontAxisDirection,
+            gs_vec3f(_CameraWorldPosition, 1),
+            gs_vec3f(_CameraWorldPosition, 1) + cameraLocalFrontAxisDirection,
             cameraLocalUpAxisDirection,
             false);
-    
-    gs_mat4f projection =
-        gs_matrix_ortho(
-            left,
-            right,
-            bottom,
-            top,
-            _CameraNearPlanePosition,
-            _CameraFarPlanePosition,
-            false,
-            false) * gs_matrix_rotate(gs_mat4f(1.f), gs_to_radians(_CameraRotationAngle), gs_vec3f(0.f, 0.f, 1.f));
 
-    return {cameraview, projection};
+    const gs_mat4f projection = gs_matrix_ortho(
+        -_CameraResolution.x * 0.5f,
+         _CameraResolution.x * 0.5f,
+         _CameraResolution.y * 0.5f,
+        -_CameraResolution.y * 0.5f,
+        _CameraNearPlanePosition,
+        _CameraFarPlanePosition,
+        false,
+        false);
+
+    return{cameraview, projection};
 }
 
-float ApplicationRenderingBackend::calculate_object_depth(const float& _Depth)
+float ApplicationRenderingBackend::calculate_object_depth(const float _Depth)
 {
     return -_Depth;
 }
 
-bool ApplicationRenderingBackend::compare_objects_depths(const float& _A, const float& _B)
+bool ApplicationRenderingBackend::compare_objects_depths(const float _A, const float _B)
 {
     return _A > _B;
 }

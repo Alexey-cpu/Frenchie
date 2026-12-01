@@ -103,6 +103,14 @@ elseif(FRENCHIE_GRAPHICS_BACKEND MATCHES "^DIRECTX_([0-9]+)$")
 
 # Metal
 elseif(FRENCHIE_GRAPHICS_BACKEND STREQUAL "METAL")
+    if(NOT APPLE)
+        message(FATAL_ERROR "The Metal rendering backend is only supported on Apple platforms.")
+    endif()
+
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+
     list(APPEND KERNEL "source/backends/rendering/Metal")
     if(FRENCHIE_PLATFORM_BACKEND STREQUAL "GLFW")
         list(APPEND KERNEL "source/backends/platform/GLFW/FrenchieApplicationPlatformBackendGLFWMetal.cpp")
@@ -172,6 +180,7 @@ elseif(FRENCHIE_GRAPHICS_BACKEND MATCHES "^DIRECTX_([0-9]+)$")
 # Metal
 elseif(FRENCHIE_GRAPHICS_BACKEND STREQUAL "METAL")
 
+    find_library(APPLE_FWK_APPKIT AppKit REQUIRED)
     find_library(APPLE_FWK_FOUNDATION Foundation REQUIRED)
     find_library(APPLE_FWK_QUARTZ_CORE QuartzCore REQUIRED)
     find_library(APPLE_FWK_METAL Metal REQUIRED)
@@ -179,8 +188,9 @@ elseif(FRENCHIE_GRAPHICS_BACKEND STREQUAL "METAL")
     target_link_libraries(
         ${PROJECT_NAME}
         PUBLIC
+        ${APPLE_FWK_APPKIT}
         ${APPLE_FWK_FOUNDATION}
-        ${QUARTZAPPLE_FWK_QUARTZ_CORECORE_LIB}
+        ${APPLE_FWK_QUARTZ_CORE}
         ${APPLE_FWK_METAL})
 endif()
 
