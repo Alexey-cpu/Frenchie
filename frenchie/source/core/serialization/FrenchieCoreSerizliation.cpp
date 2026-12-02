@@ -14,6 +14,20 @@ namespace Frenchie
             {
             public:
 
+                static bool is_attachable(ElementRef* _Node, ElementRef* _Parent)
+                {
+                    if (_Node == nullptr || _Parent == nullptr || _Node == _Parent)
+                        return false;
+
+                    for (auto ancestor = _Parent; ancestor != nullptr; ancestor = ancestor->m_Parent)
+                    {
+                        if (ancestor == _Node)
+                            return false;
+                    }
+
+                    return true;
+                }
+
                 // tree nodes
                 static void detach_child(ElementRef* _This)
                 {
@@ -53,11 +67,11 @@ namespace Frenchie
 
                 static bool attach_child_to_end(ElementRef* _Node, ElementRef* _Parent)
                 {
-                    if(_Node == nullptr || _Parent == nullptr || _Node->m_Document != _Parent->m_Document)
+                    if(_Node == nullptr || _Parent == nullptr || _Node->m_Document != _Parent->m_Document || !is_attachable(_Node, _Parent))
                         return false;
 
                     if(_Node->m_Parent != nullptr)
-                        Helpers::detach_child(_Node);
+                        detach_child(_Node);
                     _Node->m_Parent = _Parent;
 
                     if(_Parent->m_FirstChild == nullptr)
@@ -84,11 +98,11 @@ namespace Frenchie
 
                 static bool attach_child_to_front(ElementRef* _Node, ElementRef* _Parent)
                 {
-                    if(_Node == nullptr || _Parent == nullptr || _Node->m_Document != _Parent->m_Document)
+                    if(_Node == nullptr || _Parent == nullptr || _Node->m_Document != _Parent->m_Document || !is_attachable(_Node, _Parent))
                         return false;
 
                     if(_Node->m_Parent != nullptr)
-                        Helpers::detach_child(_Node);
+                        detach_child(_Node);
                     _Node->m_Parent = _Parent;
 
                     if(_Parent->m_FirstChild == nullptr)
@@ -115,17 +129,18 @@ namespace Frenchie
 
                 static bool attach_child_before(ElementRef* _Node, ElementRef* _Before)
                 {
-                    if(_Node == nullptr || _Before == nullptr || _Before->m_Parent == nullptr || _Node->m_Document != _Before->m_Document)
+                    if(_Node == nullptr || _Before == nullptr || _Before->m_Parent == nullptr || _Node == _Before || _Node->m_Document != _Before->m_Document)
+                        return false;
+
+                    auto parent = _Before->m_Parent;
+                    if(parent->m_FirstChild == nullptr || parent->m_LastChild == nullptr || !is_attachable(_Node, parent))
                         return false;
 
                     if(_Node->m_Parent != nullptr)
-                        Helpers::detach_child(_Node);
-                    _Node->m_Parent = _Before->m_Parent;
+                        detach_child(_Node);
+                    _Node->m_Parent = parent;
 
-                    if(_Before->m_Parent->m_FirstChild == nullptr && _Before->m_Parent->m_LastChild == nullptr)
-                        return Helpers::attach_child_to_front(_Node, _Before);
-
-                    ElementRef* prevOfBefore = _Before->m_PrevSibling;
+                    auto prevOfBefore = _Before->m_PrevSibling;
 
                     if(prevOfBefore != nullptr)
                         prevOfBefore->m_NextSibling = _Node;
@@ -134,43 +149,44 @@ namespace Frenchie
                     _Before->m_PrevSibling = _Node;
                     _Node->m_NextSibling = _Before;
 
-                    ElementRef* prev = _Before->m_Parent->m_FirstChild->m_PrevSibling;
+                    auto prev = parent->m_FirstChild->m_PrevSibling;
 
                     while (prev)
                     {
-                        _Before->m_Parent->m_FirstChild = prev;
+                        parent->m_FirstChild = prev;
                         prev = prev->m_PrevSibling;
                     }
 
                     return true;
                 }
 
-                static bool attach_child_after(ElementRef* _Who, ElementRef* _After)
+                static bool attach_child_after(ElementRef* _Node, ElementRef* _After)
                 {
-                    if(_Who == nullptr || _After == nullptr || _After->m_Parent == nullptr || _Who->m_Document != _After->m_Document)
+                    if(_Node == nullptr || _After == nullptr || _After->m_Parent == nullptr || _Node->m_Document != _After->m_Document || _Node == _After)
                         return false;
 
-                    if(_Who->m_Parent != nullptr)
-                        Helpers::detach_child(_Who);
-                    _Who->m_Parent = _After->m_Parent;
+                    auto parent = _After->m_Parent;
+                    if(parent->m_FirstChild == nullptr || parent->m_LastChild == nullptr || !is_attachable(_Node, parent))
+                        return false;
 
-                    if(_After->m_Parent->m_FirstChild == nullptr && _After->m_Parent->m_LastChild == nullptr)
-                        return Helpers::attach_child_to_end(_Who, _After);
+                    if(_Node->m_Parent != nullptr)
+                        detach_child(_Node);
+                    _Node->m_Parent = parent;
 
-                    ElementRef* nextOfAfter = _After->m_NextSibling;
+                    auto nextOfAfter = _After->m_NextSibling;
 
                     if(nextOfAfter != nullptr)
-                        nextOfAfter->m_PrevSibling = _Who;
-                    _Who->m_NextSibling = nextOfAfter;
+                        nextOfAfter->m_PrevSibling = _Node;
+                    _Node->m_NextSibling = nextOfAfter;
 
-                    _After->m_NextSibling = _Who;
-                    _Who->m_PrevSibling = _After;
+                    _After->m_NextSibling = _Node;
+                    _Node->m_PrevSibling = _After;
 
-                    ElementRef* next = _After->m_Parent->m_LastChild->m_NextSibling;
+                    auto next = parent->m_LastChild->m_NextSibling;
 
                     while (next)
                     {
-                        _After->m_Parent->m_LastChild = next;
+                        parent->m_LastChild = next;
                         next = next->m_NextSibling;
                     }
 
