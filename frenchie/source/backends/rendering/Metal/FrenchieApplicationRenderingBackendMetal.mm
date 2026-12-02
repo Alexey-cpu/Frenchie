@@ -484,7 +484,7 @@ void ApplicationRenderingBackend::quit()
     // destroy resources
     // all destroy functions release resources and remove their opaque handles out-of registry
     // opaque handles removal does not change internal registry buffers, so, it's safe
-    DirectX->m_Registry.each(
+    Metal->m_Registry.each(
         [](const auto& _Resource)
         {
             destroy_texture(_Resource);
