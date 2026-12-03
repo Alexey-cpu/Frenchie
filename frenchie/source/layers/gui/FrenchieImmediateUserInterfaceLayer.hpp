@@ -1745,6 +1745,18 @@ namespace Frenchie
              */
             gs_vec4f get_content_default_margin();
 
+            // style API
+            /**
+             * @brief This function forces next node style
+             * @param _Style next node style
+             */
+            void push_style(const ImmediateUserInterfaceStyle& _Style);
+            
+            /**
+             * @brief This functon pops style
+             */
+            void pop_style();
+
             // next node API
 
             /**
@@ -1755,13 +1767,6 @@ namespace Frenchie
              * @return returns widget ID
              */
             std::string next_id(std::string_view _Name, std::string_view _Hash = std::string_view());
-
-            /**
-             * @brief This function forces next node style
-             * @param _Style next node style
-             */
-            void push_style(const ImmediateUserInterfaceStyle& _Style);
-            void pop_style();
 
             /**
              * @brief This function sets next node rendering order. The value is set every frame

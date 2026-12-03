@@ -10111,11 +10111,14 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
             // make this node hovered
             hoveredNode->State.MouseHover |= ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered;
 
-            // the only one node can be hovered
+            // the only one node can be hovered or selected
             for (auto& node : _Context->rendering_list())
             {
                 if(node != hoveredNode)
+                {
                     node->State.MouseHover = ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_None;
+                    node->State.Selected   = false;
+                }
             }
 
             // select this node on mouse click
@@ -13090,6 +13093,18 @@ gs_vec4f ImmediateUserInterface::get_content_default_margin()
         0.f);
 }
 
+void ImmediateUserInterface::push_style(const ImmediateUserInterfaceStyle& _Style)
+{
+    m_StyleRef = m_Styles.size();
+    m_Styles.push_back(_Style);
+}
+
+void ImmediateUserInterface::pop_style()
+{
+    if(m_StyleRef > 0)
+        m_StyleRef--;
+}
+
 std::string ImmediateUserInterface::next_id(std::string_view _Name, std::string_view _Hash)
 {
     ImmediateUserInterfaceNode* top = get_rendering_stack_top();
@@ -13103,18 +13118,6 @@ std::string ImmediateUserInterface::next_id(std::string_view _Name, std::string_
     return !_Hash.empty() ?
                 std::string(_Name).append("###").append(top->Hash).append("/").append(_Hash) :
                     std::string(top->Hash).append("/").append(_Name);
-}
-
-void ImmediateUserInterface::push_style(const ImmediateUserInterfaceStyle& _Style)
-{
-    m_StyleRef = m_Styles.size();
-    m_Styles.push_back(_Style);
-}
-
-void ImmediateUserInterface::pop_style()
-{
-    if(m_StyleRef > 0)
-        m_StyleRef--;
 }
 
 void ImmediateUserInterface::next_rendering_order(const ImmediateUserInterfaceRenderingOrder& _Order)
