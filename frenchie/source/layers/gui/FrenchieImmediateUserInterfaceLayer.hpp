@@ -1027,26 +1027,19 @@ namespace Frenchie
             template<typename Type>
             void end_node()
             {
-                // restore created node
+                if(ImmediateUserInterfaceNode* node = get_rendering_stack_top(); node != nullptr)
+                {
+                    GS_ASSERT((dynamic_cast<Type*>(node) != nullptr));
+
+                    if(!m_IniFile.empty())
+                        node->load_state(this);
+
+                    m_Renderer->pop_clip_box();
+                    m_NodesRenderingStack.pop_back();
+                    m_NodesRenderedStack.push_back(node);
+                }
+
                 end_creating_node();
-
-                // clean up rendering stack and fill rendered nodes stack
-                if(m_NodesRenderingStack.empty())
-                    return;
-
-                ImmediateUserInterfaceNode* node =
-                    m_NodesRenderingStack[m_NodesRenderingStack.size() - 1];
-
-                // as the node can contain nested items and store pointers to them
-                // we need to load state when the node finishes it's hierarchy
-                if(!m_IniFile.empty())
-                    node->load_state(this);
-
-                GS_ASSERT((dynamic_cast<Type*>(node) != nullptr));
-                m_Renderer->pop_clip_box();
-
-                m_NodesRenderedStack.push_back(node);
-                m_NodesRenderingStack.pop_back();
             }
 
             /**
@@ -2182,10 +2175,10 @@ namespace Frenchie
                 
             // info
             mutable std::map<std::string, std::unique_ptr<ImmediateUserInterfaceNode>> m_Cache;
-            std::vector<std::unique_ptr<ImmediateUserInterfaceController>>      m_Controllers;
+            std::vector<std::unique_ptr<ImmediateUserInterfaceController>>             m_Controllers;
             std::string                                                                m_CurrentHash;
             std::string                                                                m_CurrentName;
-            std::u32string                                                             m_IniFilePath           {U"Frenchie.ini"};
+            std::u32string                                                             m_IniFilePath{U"Frenchie.ini"};
 
             void save_state_ini_file();
             void load_state_ini_file();
