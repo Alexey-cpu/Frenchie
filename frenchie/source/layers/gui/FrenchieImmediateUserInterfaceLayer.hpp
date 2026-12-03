@@ -1406,7 +1406,7 @@ namespace Frenchie
 
                         if(node->ReadyToRender)
                         {
-                            if((node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) || node->State.Selected)
+                            if(is_current_node_mouse_hovered(node) || is_current_node_selected(node))
                                 _Events(this, node);
                             
                             _Render(this, node);
