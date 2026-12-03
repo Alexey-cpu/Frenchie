@@ -1295,8 +1295,10 @@ namespace Frenchie
             ImmediateUserInterfaceInputController();
             virtual ~ImmediateUserInterfaceInputController();
             virtual void frame_input(ImmediateUserInterface* _Context) override;
+            virtual void clear_cache(ImmediateUserInterface*) override;
 
-            bool IsCatchingEvent = false;
+            bool                              IsCatchingEvent {false};
+            const ImmediateUserInterfaceNode* NextSelectedNode{nullptr};
         };
 
         class ImmediateUserInterfaceDepthTestingController : public ImmediateUserInterfaceController
@@ -2317,8 +2319,13 @@ namespace Frenchie
                         _Format,
                         modified);
  
-                    panel->State.Selected = _Context->get_rendered_stack_top()->State.Selected;
-                    _Context->get_rendered_stack_top()->State.Selected = false;
+                    if(_Context->is_current_node_selected(_Context->get_rendered_stack_top()))
+                        _Context->select_node(panel);
+                    else
+                        _Context->deselect_node(panel);
+
+                    _Context->deselect_node(_Context->get_rendered_stack_top());
+
                     _Context->end_node<ImmediateUserInterfaceInputScalarPanel>();
                     return modified;
                 }
@@ -7776,6 +7783,9 @@ ImmediateUserInterfaceNode* ImmediateUserInterfaceInputString::get_selected_pare
     {
         if(_Context->is_current_node_selected(parent))
         {
+            _Context->select_node(this);
+
+
             State.Selected         = true;
             parent->State.Selected = false;
             break;
@@ -8097,7 +8107,7 @@ void ImmediateUserInterfaceInputString::events(
             ((_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_ReturnTrueOnEnter) && _Context->input().is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter)) ||
             ((_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_StopEditOnEscape) && _Context->input().is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Escape)))
         {
-            State.Selected = false;
+            _Context->deselect_node(this);
             smthHappened = true;
         }
 
@@ -10111,14 +10121,11 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
             // make this node hovered
             hoveredNode->State.MouseHover |= ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered;
 
-            // the only one node can be hovered or selected
+            // the only one node can be hovered
             for (auto& node : _Context->rendering_list())
             {
                 if(node != hoveredNode)
-                {
                     node->State.MouseHover = ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_None;
-                    node->State.Selected   = false;
-                }
             }
 
             // select this node on mouse click
@@ -10133,6 +10140,14 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
                     hoveredNode->State.Selected = true;
             }
         }
+    }
+
+    if(NextSelectedNode != nullptr)
+    {
+        for (auto& node : _Context->rendering_list())
+            node->State.Selected = false;
+        NextSelectedNode->State.Selected = true;
+        NextSelectedNode = nullptr;
     }
 
     // catch events
@@ -10175,6 +10190,11 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
              _Context->input().is_key_pressed()          ||
              _Context->input().is_key_down());
     }
+}
+
+void ImmediateUserInterfaceInputController::clear_cache(ImmediateUserInterface*)
+{
+    NextSelectedNode = nullptr;
 }
 
 // ImmediateUserInterfaceDepthTestingController
@@ -13300,6 +13320,31 @@ void ImmediateUserInterface::next_scroll_offset(const gs_vec2f& _Value)
 
     if(controller != nullptr)
         controller->NextScrollOffset = _Value;
+}
+
+void ImmediateUserInterface::select_node(const ImmediateUserInterfaceNode* _Node) const
+{
+    ImmediateUserInterfaceInputController* controller =
+        get_controller<ImmediateUserInterfaceInputController>();
+
+    if(controller != nullptr)
+        controller->NextSelectedNode = _Node != nullptr ? _Node : get_rendering_stack_top();
+}
+
+void ImmediateUserInterface::deselect_node(const ImmediateUserInterfaceNode* _Node) const
+{
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
+
+    if(node == nullptr)
+        return;
+
+    ImmediateUserInterfaceInputController* controller =
+        get_controller<ImmediateUserInterfaceInputController>();
+
+    if(controller != nullptr && controller->NextSelectedNode == node)
+        controller->NextSelectedNode = nullptr;
+
+    node->State.Selected = false;
 }
 
 gs_2d_boxf ImmediateUserInterface::current_bounding_box(const ImmediateUserInterfaceNode* _Node) const

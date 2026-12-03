@@ -1883,6 +1883,18 @@ namespace Frenchie
              */
             void next_scroll_offset(const gs_vec2f& _Value);
 
+            /**
+             * @brief This function selects the node
+             * @param _Node selected node, if null currently rendering node is set as selected
+             */
+            void select_node(const ImmediateUserInterfaceNode* _Node = nullptr) const;
+
+            /**
+             * @brief This function deselects the node
+             * @param _Node deselected node, if null currently rendering node is set as selected
+             */
+            void deselect_node(const ImmediateUserInterfaceNode* _Node = nullptr) const;
+
             // current node API
 
             /**
