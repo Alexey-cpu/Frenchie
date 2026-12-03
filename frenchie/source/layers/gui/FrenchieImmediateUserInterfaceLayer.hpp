@@ -5,15 +5,10 @@
 #include <FrenchieRenderingQueue2DLayer.hpp>
 
 // STL
-#include <type_traits>
 #include <functional>
-#include <stdarg.h>
 #include <memory>
-#include <chrono>
 #include <array>
-#include <stack>
 #include <map>
-#include <set>
 
 /*! \defgroup <ApplicationLayers> (Application layers)
 *  @brief The module contains main application layers.
