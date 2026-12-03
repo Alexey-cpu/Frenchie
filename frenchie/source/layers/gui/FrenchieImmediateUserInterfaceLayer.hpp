@@ -1939,6 +1939,13 @@ namespace Frenchie
             ImmediateUserInterfaceHorizontalClipper current_horizontal_clipper(const ImmediateUserInterfaceNode* _Node = nullptr) const;
 
             /**
+             * @brief This function checks if currently rendered node is being selected
+             * @param _Node node retrieved from rendering queue by get_rendering_stack_top() or get_rendered_stack_top() functions
+             * @return returns true if _Node is selected
+             */
+            bool is_current_node_selected(const ImmediateUserInterfaceNode* _Node = nullptr) const;
+
+            /**
              * @brief This function checks if currently rendered node is being hovered by a mouse cursor
              * @param _Node node retrieved from rendering queue by get_rendering_stack_top() or get_rendered_stack_top() functions
              * @return returns true if _Node is hovered by mouse cursor

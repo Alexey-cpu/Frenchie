@@ -2129,7 +2129,7 @@ namespace Frenchie
 
                     if(node->ReadyToRender)
                     {
-                        if(_Context->is_current_node_mouse_hovered(node) || node->State.Selected)
+                        if(_Context->is_current_node_mouse_hovered(node) || _Context->is_current_node_selected(node))
                             node->events(_Context, std::forward<Args>(_Args)...);
                         
                         node->render(_Context, std::forward<Args>(_Args)...);
@@ -2198,7 +2198,7 @@ namespace Frenchie
 
                 bool is_edited(ImmediateUserInterface* _Context, const ImmediateUserInterfaceNode* _Node)
                 {
-                    if(_Node != nullptr && _Node->State.Selected)
+                    if(_Node != nullptr && _Context->is_current_node_selected(_Node))
                         return true;
 
                     for (auto it = _Context->hierarchy().begin(_Node); it != _Context->hierarchy().end(_Node); it++)
@@ -6234,8 +6234,8 @@ bool ImmediateUserInterfaceWindowFrameButton::events(ImmediateUserInterface* _Co
     // relocate window
     _Context->drag(
         this,
-        [_Context](const std::any&, const gs_2d_boxf& _Box, const int& _Depth){},
-        Window->Docker != nullptr && State.Selected && gs_abs(_Context->input().get_cusor_drag_delta().x) > gs_abs(_Context->input().get_cusor_drag_delta().y)
+        [_Context](const std::any&, const gs_2d_boxf&, const int&){},
+        Window->Docker != nullptr && _Context->is_current_node_selected(this) && gs_abs(_Context->input().get_cusor_drag_delta().x) > gs_abs(_Context->input().get_cusor_drag_delta().y)
     );
 
     if(_Context->dragging())
@@ -7774,7 +7774,7 @@ ImmediateUserInterfaceNode* ImmediateUserInterfaceInputString::get_selected_pare
 
     while (parent != nullptr)
     {
-        if(parent->State.Selected)
+        if(_Context->is_current_node_selected(parent))
         {
             State.Selected         = true;
             parent->State.Selected = false;
@@ -7956,7 +7956,7 @@ void ImmediateUserInterfaceInputString::render(
     }
 
     // render cursor
-    if(State.Selected && !(_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_NoInput))
+    if(_Context->is_current_node_selected(this) && !(_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_NoInput))
     {
         if(CursorAnimtionTimer == Frenchie::Core::Clock::TimePoint())
             CursorAnimtionTimer = Frenchie::Core::Clock::tic();
@@ -8021,7 +8021,7 @@ void ImmediateUserInterfaceInputString::layout(
 }
 
 void ImmediateUserInterfaceInputString::events(
-    ImmediateUserInterface*                _Context,
+    ImmediateUserInterface*                            _Context,
     std::string&                                       _Text,
     bool&                                              _Edited,
     const ImmediateUserInterfaceInputStringSettings&   _InputSettings,
@@ -8036,7 +8036,7 @@ void ImmediateUserInterfaceInputString::events(
 
     get_selected_parent(_Context);
 
-    if(State.Selected)
+    if(_Context->is_current_node_selected(this))
     {
         const int cursorMovementInterval = 80; // TODO: this MUST BE a setting !!!
 
@@ -8340,7 +8340,7 @@ void ImmediateUserInterfaceInputString::events(
     }
 
     // adjust scrollbar
-    if(State.Selected && _Context->input().is_mouse_button_hold() && !_Context->input().is_mouse_button_pressed())
+    if(_Context->is_current_node_selected(this) && _Context->input().is_mouse_button_hold() && !_Context->input().is_mouse_button_pressed())
     {
         if(scrollArea != nullptr && _Context->is_current_node_mouse_hovered(this))
             scrollArea->set_horizontal_scroll_offset(gs_vector_normalize(_Context->input().get_cusor_drag_delta()));
@@ -8377,7 +8377,7 @@ void ImmediateUserInterfaceInputString::events(
         }
     }
 
-    if(!Cache.Selected)
+    if(!_Context->is_current_node_selected(this))
         return;
 
     if(_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_ReturnTrueOnEdit)
@@ -8385,7 +8385,9 @@ void ImmediateUserInterfaceInputString::events(
 
     if( _Context->input().is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter) &&
         (_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_ReturnTrueOnEnter))
+    {
         _Edited = true;
+    }
 }
 
 int ImmediateUserInterfaceInputString::move_cursor_left(const int& _Cursor, std::string& _Text)
@@ -13378,6 +13380,13 @@ bool ImmediateUserInterface::does_current_node_has_modifier(const ApplicationPla
     return is_current_node_mouse_hovered(node) && input().has_modifier(_Modifier);
 }
 
+bool ImmediateUserInterface::is_current_node_selected(const ImmediateUserInterfaceNode* _Node) const
+{
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
+
+    return node != nullptr && node->Cache.Selected;
+}
+
 bool ImmediateUserInterface::is_current_node_mouse_hovered(const ImmediateUserInterfaceNode* _Node) const
 {
     const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
@@ -13387,8 +13396,7 @@ bool ImmediateUserInterface::is_current_node_mouse_hovered(const ImmediateUserIn
 
 bool ImmediateUserInterface::is_current_node_mouse_down(const ApplicationPlatformBackendMouseButton::Button& _Button, const ImmediateUserInterfaceNode* _Node) const
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
     return is_current_node_mouse_hovered(node) && input().is_mouse_button_down(_Button);
 }
