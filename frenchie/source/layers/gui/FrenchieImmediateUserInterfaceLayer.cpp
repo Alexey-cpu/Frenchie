@@ -1297,8 +1297,8 @@ namespace Frenchie
             virtual void frame_input(ImmediateUserInterface* _Context) override;
             virtual void clear_cache(ImmediateUserInterface*) override;
 
-            bool                              IsCatchingEvent {false};
-            const ImmediateUserInterfaceNode* NextSelectedNode{nullptr};
+            bool                              m_IsCatchingEvent {false};
+            const ImmediateUserInterfaceNode* m_NextSelectedNode{nullptr};
         };
 
         class ImmediateUserInterfaceDepthTestingController : public ImmediateUserInterfaceController
@@ -4062,7 +4062,7 @@ void ImmediateUserInterfaceScrollArea::layout(ImmediateUserInterface* _Context)
         ImmediateUserInterfaceInputController* controller =
             _Context->get_controller<ImmediateUserInterfaceInputController>();
 
-        bool somethingIsChanging  = controller != nullptr && controller->IsCatchingEvent;
+        bool somethingIsChanging  = controller != nullptr && controller->m_IsCatchingEvent;
 
         // calculate horizontal scrollbar
         {
@@ -10128,12 +10128,12 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
         }
     }
 
-    if(NextSelectedNode != nullptr)
+    if(m_NextSelectedNode != nullptr)
     {
         for (auto& node : _Context->rendering_list())
             node->State.Selected = false;
-        NextSelectedNode->State.Selected = true;
-        NextSelectedNode = nullptr;
+        m_NextSelectedNode->State.Selected = true;
+        m_NextSelectedNode = nullptr;
     }
 
     // catch events
@@ -10169,7 +10169,7 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
                 focused->set_rendering_order(ImmediateUserInterfaceRenderingOrder_::ImmediateUserInterfaceRenderingOrder_Focus);
         }
 
-        IsCatchingEvent =
+        m_IsCatchingEvent =
             eventCatcher != nullptr &&
             (_Context->input().is_mouse_button_pressed() ||
              _Context->input().is_mouse_button_down()    ||
@@ -10180,7 +10180,7 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
 
 void ImmediateUserInterfaceInputController::clear_cache(ImmediateUserInterface*)
 {
-    NextSelectedNode = nullptr;
+    m_NextSelectedNode = nullptr;
 }
 
 // ImmediateUserInterfaceDepthTestingController
@@ -13314,7 +13314,7 @@ void ImmediateUserInterface::select_node(const ImmediateUserInterfaceNode* _Node
         get_controller<ImmediateUserInterfaceInputController>();
 
     if(controller != nullptr)
-        controller->NextSelectedNode = _Node != nullptr ? _Node : get_rendering_stack_top();
+        controller->m_NextSelectedNode = _Node != nullptr ? _Node : get_rendering_stack_top();
 }
 
 void ImmediateUserInterface::deselect_node(const ImmediateUserInterfaceNode* _Node) const
@@ -13327,8 +13327,8 @@ void ImmediateUserInterface::deselect_node(const ImmediateUserInterfaceNode* _No
     ImmediateUserInterfaceInputController* controller =
         get_controller<ImmediateUserInterfaceInputController>();
 
-    if(controller != nullptr && controller->NextSelectedNode == node)
-        controller->NextSelectedNode = nullptr;
+    if(controller != nullptr && controller->m_NextSelectedNode == node)
+        controller->m_NextSelectedNode = nullptr;
 
     node->State.Selected = false;
 }
