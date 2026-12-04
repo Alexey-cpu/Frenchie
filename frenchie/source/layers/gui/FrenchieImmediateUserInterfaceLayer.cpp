@@ -1113,7 +1113,7 @@ namespace Frenchie
             virtual ~ImmediateUserInterfaceInputString();
 
             void render(
-                ImmediateUserInterface*              _Context,
+                ImmediateUserInterface*                          _Context,
                 std::string&                                     _Text,
                 bool&                                            _Edited,
                 const ImmediateUserInterfaceInputStringSettings& _InputSettings,
@@ -1122,7 +1122,7 @@ namespace Frenchie
                 bool                                           (*_InputTextCallback)(const std::string&));
 
             void layout(
-                ImmediateUserInterface*                _Context,
+                ImmediateUserInterface*                            _Context,
                 std::string&                                       _Text,
                 bool&                                              _Edited,
                 const ImmediateUserInterfaceInputStringSettings&   _InputSettings,
@@ -1131,9 +1131,9 @@ namespace Frenchie
                 bool                                             (*_InputTextCallback)(const std::string&));
 
             void events(
-                ImmediateUserInterface*                _Context,
+                ImmediateUserInterface*                            _Context,
                 std::string&                                       _Text,
-                bool&                                              edited,
+                bool&                                              _Edited,
                 const ImmediateUserInterfaceInputStringSettings&   _InputSettings,
                 const ImmediateUserInterfaceInputString::Settings& _InternalSettings,
                 bool                                             (*_InputTextFilter)(const std::string&),
@@ -1149,7 +1149,7 @@ namespace Frenchie
             RenderingData                    StringRenderingData    {RenderingData()};
 
             // service methods
-            ImmediateUserInterfaceNode* get_selected_parent(ImmediateUserInterface* _Context) const;
+            void select_self_if_parent_selected(ImmediateUserInterface* _Context) const;
 
             static int move_cursor_left(const int& _Cursor, std::string& _Text);
             static int move_cursor_right(const int& _Cursor, std::string& _Text);
@@ -2321,10 +2321,6 @@ namespace Frenchie
  
                     if(_Context->is_current_node_selected(_Context->get_rendered_stack_top()))
                         _Context->select_node(panel);
-                    else
-                        _Context->deselect_node(panel);
-
-                    _Context->deselect_node(_Context->get_rendered_stack_top());
 
                     _Context->end_node<ImmediateUserInterfaceInputScalarPanel>();
                     return modified;
@@ -7772,29 +7768,19 @@ ImmediateUserInterfaceInputString::ImmediateUserInterfaceInputString(const std::
 
 ImmediateUserInterfaceInputString::~ImmediateUserInterfaceInputString(){}
 
-ImmediateUserInterfaceNode* ImmediateUserInterfaceInputString::get_selected_parent(ImmediateUserInterface* _Context) const
+void ImmediateUserInterfaceInputString::select_self_if_parent_selected(ImmediateUserInterface* _Context) const
 {
     if(_Context == nullptr)
-        return nullptr;
+        return;
 
-    ImmediateUserInterfaceNode* parent = _Context->hierarchy().get_parent(this);
-
-    while (parent != nullptr)
+    for (ImmediateUserInterfaceNode* parent = _Context->hierarchy().get_parent(this); parent != nullptr; parent = _Context->hierarchy().get_parent(parent))
     {
         if(_Context->is_current_node_selected(parent))
         {
             _Context->select_node(this);
-
-
-            State.Selected         = true;
-            parent->State.Selected = false;
             break;
         }
-
-        parent = _Context->hierarchy().get_parent(parent);
     }
-
-    return parent;
 }
 
 void ImmediateUserInterfaceInputString::render(
@@ -7831,7 +7817,7 @@ void ImmediateUserInterfaceInputString::render(
     float scale  = _Context->style().get_current_font().get_scale(_Context->style().get_font_size());
     float offset = _Context->style().get_current_font().get_offset(_Context->style().get_font_size());
 
-    get_selected_parent(_Context);
+    select_self_if_parent_selected(_Context);
 
     // render background and outline
     {
@@ -8044,7 +8030,7 @@ void ImmediateUserInterfaceInputString::events(
     bool edited       = false;
     bool smthHappened = false;
 
-    get_selected_parent(_Context);
+    select_self_if_parent_selected(_Context);
 
     if(_Context->is_current_node_selected(this))
     {
