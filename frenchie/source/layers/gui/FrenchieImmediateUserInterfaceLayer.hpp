@@ -5,15 +5,10 @@
 #include <FrenchieRenderingQueue2DLayer.hpp>
 
 // STL
-#include <type_traits>
 #include <functional>
-#include <stdarg.h>
 #include <memory>
-#include <chrono>
 #include <array>
-#include <stack>
 #include <map>
-#include <set>
 
 /*! \defgroup <ApplicationLayers> (Application layers)
 *  @brief The module contains main application layers.
@@ -1032,26 +1027,19 @@ namespace Frenchie
             template<typename Type>
             void end_node()
             {
-                // restore created node
+                if(ImmediateUserInterfaceNode* node = get_rendering_stack_top(); node != nullptr)
+                {
+                    GS_ASSERT((dynamic_cast<Type*>(node) != nullptr));
+
+                    if(!m_IniFile.empty())
+                        node->load_state(this);
+
+                    m_Renderer->pop_clip_box();
+                    m_NodesRenderingStack.pop_back();
+                    m_NodesRenderedStack.push_back(node);
+                }
+
                 end_creating_node();
-
-                // clean up rendering stack and fill rendered nodes stack
-                if(m_NodesRenderingStack.empty())
-                    return;
-
-                ImmediateUserInterfaceNode* node =
-                    m_NodesRenderingStack[m_NodesRenderingStack.size() - 1];
-
-                // as the node can contain nested items and store pointers to them
-                // we need to load state when the node finishes it's hierarchy
-                if(!m_IniFile.empty())
-                    node->load_state(this);
-
-                GS_ASSERT((dynamic_cast<Type*>(node) != nullptr));
-                m_Renderer->pop_clip_box();
-
-                m_NodesRenderedStack.push_back(node);
-                m_NodesRenderingStack.pop_back();
             }
 
             /**
@@ -1418,7 +1406,7 @@ namespace Frenchie
 
                         if(node->ReadyToRender)
                         {
-                            if((node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) || node->State.Selected)
+                            if(is_current_node_mouse_hovered(node) || is_current_node_selected(node))
                                 _Events(this, node);
                             
                             _Render(this, node);
@@ -1757,6 +1745,18 @@ namespace Frenchie
              */
             gs_vec4f get_content_default_margin();
 
+            // style API
+            /**
+             * @brief This function forces next node style
+             * @param _Style next node style
+             */
+            void push_style(const ImmediateUserInterfaceStyle& _Style);
+            
+            /**
+             * @brief This functon pops style
+             */
+            void pop_style();
+
             // next node API
 
             /**
@@ -1767,13 +1767,6 @@ namespace Frenchie
              * @return returns widget ID
              */
             std::string next_id(std::string_view _Name, std::string_view _Hash = std::string_view());
-
-            /**
-             * @brief This function forces next node style
-             * @param _Style next node style
-             */
-            void push_style(const ImmediateUserInterfaceStyle& _Style);
-            void pop_style();
 
             /**
              * @brief This function sets next node rendering order. The value is set every frame
@@ -1890,6 +1883,18 @@ namespace Frenchie
              */
             void next_scroll_offset(const gs_vec2f& _Value);
 
+            /**
+             * @brief This function selects the node
+             * @param _Node selected node, if null currently rendering node is set as selected
+             */
+            void select_node(const ImmediateUserInterfaceNode* _Node = nullptr) const;
+
+            /**
+             * @brief This function deselects the node
+             * @param _Node deselected node, if null currently rendering node is set as selected
+             */
+            void deselect_node(const ImmediateUserInterfaceNode* _Node = nullptr) const;
+
             // current node API
 
             /**
@@ -1949,6 +1954,13 @@ namespace Frenchie
              * @return returns current horizontal clipper if it exists
              */
             ImmediateUserInterfaceHorizontalClipper current_horizontal_clipper(const ImmediateUserInterfaceNode* _Node = nullptr) const;
+
+            /**
+             * @brief This function checks if currently rendered node is being selected
+             * @param _Node node retrieved from rendering queue by get_rendering_stack_top() or get_rendered_stack_top() functions
+             * @return returns true if _Node is selected
+             */
+            bool is_current_node_selected(const ImmediateUserInterfaceNode* _Node = nullptr) const;
 
             /**
              * @brief This function checks if currently rendered node is being hovered by a mouse cursor
@@ -2187,10 +2199,10 @@ namespace Frenchie
                 
             // info
             mutable std::map<std::string, std::unique_ptr<ImmediateUserInterfaceNode>> m_Cache;
-            std::vector<std::unique_ptr<ImmediateUserInterfaceController>>      m_Controllers;
+            std::vector<std::unique_ptr<ImmediateUserInterfaceController>>             m_Controllers;
             std::string                                                                m_CurrentHash;
             std::string                                                                m_CurrentName;
-            std::u32string                                                             m_IniFilePath           {U"Frenchie.ini"};
+            std::u32string                                                             m_IniFilePath{U"Frenchie.ini"};
 
             void save_state_ini_file();
             void load_state_ini_file();

@@ -443,7 +443,7 @@ namespace Frenchie
             virtual void attach_child(ImmediateUserInterfaceNode*   _Child) override;
 
             virtual bool create_contents(
-                ImmediateUserInterface*       _Context, 
+                ImmediateUserInterface*                   _Context, 
                 std::string_view                          _ID,
                 const ImmediateUserInterfaceNodeSettings& _Settings,
                 bool*                                     _Render = nullptr) override;
@@ -883,8 +883,7 @@ namespace Frenchie
                 }
                 else if((boundingBox.contains(_Context->input().get_cusor_position()) && _Context->input().is_mouse_button_pressed()) || Edited)
                 {
-                    if(_Context->input().is_mouse_button_pressed() &&
-                        (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+                    if(_Context->is_current_node_mouse_pressed(this))
                     {
                         SliderPosition         = gs_clamp(ceilf(((_Context->input().get_cusor_position() - boundingBox.Min) / (boundingBox.size() - sliderBox.size())).x * 100.f / (float)_Delta), 1.f / (float)_Delta, 100.f) * (float)_Delta / 100.f;
                         SliderPreviousPosition = SliderPosition;
@@ -1114,7 +1113,7 @@ namespace Frenchie
             virtual ~ImmediateUserInterfaceInputString();
 
             void render(
-                ImmediateUserInterface*              _Context,
+                ImmediateUserInterface*                          _Context,
                 std::string&                                     _Text,
                 bool&                                            _Edited,
                 const ImmediateUserInterfaceInputStringSettings& _InputSettings,
@@ -1123,7 +1122,7 @@ namespace Frenchie
                 bool                                           (*_InputTextCallback)(const std::string&));
 
             void layout(
-                ImmediateUserInterface*                _Context,
+                ImmediateUserInterface*                            _Context,
                 std::string&                                       _Text,
                 bool&                                              _Edited,
                 const ImmediateUserInterfaceInputStringSettings&   _InputSettings,
@@ -1132,9 +1131,9 @@ namespace Frenchie
                 bool                                             (*_InputTextCallback)(const std::string&));
 
             void events(
-                ImmediateUserInterface*                _Context,
+                ImmediateUserInterface*                            _Context,
                 std::string&                                       _Text,
-                bool&                                              edited,
+                bool&                                              _Edited,
                 const ImmediateUserInterfaceInputStringSettings&   _InputSettings,
                 const ImmediateUserInterfaceInputString::Settings& _InternalSettings,
                 bool                                             (*_InputTextFilter)(const std::string&),
@@ -1150,7 +1149,7 @@ namespace Frenchie
             RenderingData                    StringRenderingData    {RenderingData()};
 
             // service methods
-            ImmediateUserInterfaceNode* get_selected_parent(ImmediateUserInterface* _Context) const;
+            void select_self_if_parent_selected(ImmediateUserInterface* _Context) const;
 
             static int move_cursor_left(const int& _Cursor, std::string& _Text);
             static int move_cursor_right(const int& _Cursor, std::string& _Text);
@@ -1296,8 +1295,10 @@ namespace Frenchie
             ImmediateUserInterfaceInputController();
             virtual ~ImmediateUserInterfaceInputController();
             virtual void frame_input(ImmediateUserInterface* _Context) override;
+            virtual void clear_cache(ImmediateUserInterface*) override;
 
-            bool IsCatchingEvent = false;
+            bool                              m_IsCatchingEvent {false};
+            const ImmediateUserInterfaceNode* m_NextSelectedNode{nullptr};
         };
 
         class ImmediateUserInterfaceDepthTestingController : public ImmediateUserInterfaceController
@@ -1355,24 +1356,24 @@ namespace Frenchie
             void reset();
 
             // info
-            mutable std::optional<int>                         NextLine;
-            mutable std::optional<float>                       NextIndent;
-            mutable std::optional<gs_vec2f>                    NextPosition;
-            mutable std::optional<float>                       NextWidth;
-            mutable std::optional<float>                       NextHeight;
+            mutable std::optional<int>      NextLine;
+            mutable std::optional<float>    NextIndent;
+            mutable std::optional<gs_vec2f> NextPosition;
+            mutable std::optional<float>    NextWidth;
+            mutable std::optional<float>    NextHeight;
 
-            mutable std::optional<float>                       NextMaximumWidth;
-            mutable std::optional<float>                       NextMaximumHeight;
-            mutable std::optional<float>                       NextMinimumWidth;
-            mutable std::optional<float>                       NextMinimumHeight;
+            mutable std::optional<float>    NextMaximumWidth;
+            mutable std::optional<float>    NextMaximumHeight;
+            mutable std::optional<float>    NextMinimumWidth;
+            mutable std::optional<float>    NextMinimumHeight;
 
-            mutable std::optional<gs_vec4f>                    NextContentMargin;
-            mutable std::optional<gs_vec4f>                    NextContentPadding;
-            mutable std::optional<gs_vec2f>                    NextScrollOffset;
+            mutable std::optional<gs_vec4f> NextContentMargin;
+            mutable std::optional<gs_vec4f> NextContentPadding;
+            mutable std::optional<gs_vec2f> NextScrollOffset;
 
-            mutable std::optional<int>                         NextRenderingOrder;
-            mutable std::optional<gs_vec2f>                    NextAxisScale;
-            mutable std::optional<gs_vec2f>                    NextAxisOffset;
+            mutable std::optional<int>      NextRenderingOrder;
+            mutable std::optional<gs_vec2f> NextAxisScale;
+            mutable std::optional<gs_vec2f> NextAxisOffset;
         };
 
         class ImmediateUserInterfaceScrollBarsController : public ImmediateUserInterfaceController
@@ -2130,7 +2131,7 @@ namespace Frenchie
 
                     if(node->ReadyToRender)
                     {
-                        if((node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) || node->State.Selected)
+                        if(_Context->is_current_node_mouse_hovered(node) || _Context->is_current_node_selected(node))
                             node->events(_Context, std::forward<Args>(_Args)...);
                         
                         node->render(_Context, std::forward<Args>(_Args)...);
@@ -2199,7 +2200,7 @@ namespace Frenchie
 
                 bool is_edited(ImmediateUserInterface* _Context, const ImmediateUserInterfaceNode* _Node)
                 {
-                    if(_Node != nullptr && _Node->State.Selected)
+                    if(_Node != nullptr && _Context->is_current_node_selected(_Node))
                         return true;
 
                     for (auto it = _Context->hierarchy().begin(_Node); it != _Context->hierarchy().end(_Node); it++)
@@ -2318,8 +2319,9 @@ namespace Frenchie
                         _Format,
                         modified);
  
-                    panel->State.Selected = _Context->get_rendered_stack_top()->State.Selected;
-                    _Context->get_rendered_stack_top()->State.Selected = false;
+                    if(_Context->is_current_node_selected(_Context->get_rendered_stack_top()))
+                        _Context->select_node(panel);
+
                     _Context->end_node<ImmediateUserInterfaceInputScalarPanel>();
                     return modified;
                 }
@@ -4060,7 +4062,7 @@ void ImmediateUserInterfaceScrollArea::layout(ImmediateUserInterface* _Context)
         ImmediateUserInterfaceInputController* controller =
             _Context->get_controller<ImmediateUserInterfaceInputController>();
 
-        bool somethingIsChanging  = controller != nullptr && controller->IsCatchingEvent;
+        bool somethingIsChanging  = controller != nullptr && controller->m_IsCatchingEvent;
 
         // calculate horizontal scrollbar
         {
@@ -4659,7 +4661,7 @@ void ImmediateUserInterfaceMenuAction::render(ImmediateUserInterface* _Context)
     if(_Context == nullptr || _Context->renderer() == nullptr) return;
 
     // background
-    if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_down())
+    if(_Context->is_current_node_mouse_down(this))
     {
         _Context->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + _Context->style().get_frames_width(),
@@ -4673,7 +4675,7 @@ void ImmediateUserInterfaceMenuAction::render(ImmediateUserInterface* _Context)
         _Context->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + _Context->style().get_frames_width(),
             State.BoundingBox.Max - _Context->style().get_frames_width(),
-            (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ?
+            _Context->is_current_node_mouse_hovered(this) ?
                 _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_MenuActionBackgroundHovered) :
                     _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_MenuActionBackground),
             _Context->renderer()->calculate_transform_matrix((float)place_in_follow()),
@@ -4703,7 +4705,7 @@ void ImmediateUserInterfaceMenuItem::render(ImmediateUserInterface* _Context)
     if(_Context == nullptr || _Context->renderer() == nullptr) return;
 
     // background
-    if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_down())
+    if(_Context->is_current_node_mouse_down(this))
     {
         _Context->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + _Context->style().get_frames_width(),
@@ -4717,7 +4719,7 @@ void ImmediateUserInterfaceMenuItem::render(ImmediateUserInterface* _Context)
         _Context->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + _Context->style().get_frames_width(),
             State.BoundingBox.Max - _Context->style().get_frames_width(),
-            (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ?
+            _Context->is_current_node_mouse_hovered(this) ?
                 _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_MenuActionBackgroundHovered) :
                     _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_MenuActionBackground),
             _Context->renderer()->calculate_transform_matrix((float)place_in_follow()),
@@ -4938,7 +4940,7 @@ void ImmediateUserInterfaceComboboxItem::render(ImmediateUserInterface* _Context
     if(_Context == nullptr || _Context->renderer() == nullptr) return;
 
     // background
-    if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_down())
+    if(_Context->is_current_node_mouse_down(this))
     {
         _Context->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + _Context->style().get_frames_width(),
@@ -4952,7 +4954,7 @@ void ImmediateUserInterfaceComboboxItem::render(ImmediateUserInterface* _Context
         _Context->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + _Context->style().get_frames_width(),
             State.BoundingBox.Max - _Context->style().get_frames_width(),
-            (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ?
+            _Context->is_current_node_mouse_hovered(this) ?
                 _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_ButtonBackgroundPressed) :
                     _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_ButtonBackground),
             _Context->renderer()->calculate_transform_matrix((float)place_in_follow()),
@@ -4983,8 +4985,7 @@ void ImmediateUserInterfaceTreeNode::render(ImmediateUserInterface* _Context)
         return;
     
     // background
-    if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        TitleBox.contains(_Context->input().get_cusor_position()))
+    if(_Context->is_current_node_mouse_hovered(this) && TitleBox.contains(_Context->input().get_cusor_position()))
     {
         _Context->renderer()->push_rectangle_filled(
             TitleBox.Min,
@@ -6186,7 +6187,7 @@ void ImmediateUserInterfaceWindowFrameButton::render(ImmediateUserInterface* _Co
     }
     else
     {
-        if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_MouseHovered) && (Window->Docker != nullptr || !centralDockers.empty()))
+        if(_Context->is_current_node_mouse_hovered(this) && (Window->Docker != nullptr || !centralDockers.empty()))
         {
             _Context->renderer()->push_rectangle_filled(
                 State.BoundingBox.Min + gs_vec2f(0.f, _Context->style().get_frames_width() * 2.f),
@@ -6236,8 +6237,8 @@ bool ImmediateUserInterfaceWindowFrameButton::events(ImmediateUserInterface* _Co
     // relocate window
     _Context->drag(
         this,
-        [_Context](const std::any&, const gs_2d_boxf& _Box, const int& _Depth){},
-        Window->Docker != nullptr && State.Selected && gs_abs(_Context->input().get_cusor_drag_delta().x) > gs_abs(_Context->input().get_cusor_drag_delta().y)
+        [_Context](const std::any&, const gs_2d_boxf&, const int&){},
+        Window->Docker != nullptr && _Context->is_current_node_selected(this) && gs_abs(_Context->input().get_cusor_drag_delta().x) > gs_abs(_Context->input().get_cusor_drag_delta().y)
     );
 
     if(_Context->dragging())
@@ -6412,7 +6413,7 @@ void ImmediateUserInterfaceDialogContent::render(ImmediateUserInterface* _Contex
         ImmediateUserInterfaceDialog* dialog =
             _Context->hierarchy().get_parent<ImmediateUserInterfaceDialog>(this);
         
-        if(dialog != nullptr && dialog->Opened != nullptr && State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered)
+        if(dialog != nullptr && dialog->Opened != nullptr && _Context->is_current_node_mouse_hovered(this))
             *dialog->Opened = !(closeButtonBox.contains(_Context->input().get_cusor_position()) && _Context->input().is_mouse_button_clicked());
 
         // title
@@ -6642,7 +6643,7 @@ void ImmediateUserInterfaceTabWidgetFrameButton::render(ImmediateUserInterface* 
     }
     else
     {
-        if(State.MouseHover & ImmediateUserInterfaceNodeMouseHover_MouseHovered)
+        if(_Context->is_current_node_mouse_hovered(this))
         {
             _Context->renderer()->push_rectangle_filled(
                 State.BoundingBox.Min + gs_vec2f(0.f, _Context->style().get_frames_width() * 2.f),
@@ -7396,7 +7397,7 @@ ImmediateUserInterfacePushButton::~ImmediateUserInterfacePushButton(){}
 
 void ImmediateUserInterfacePushButton::events(ImmediateUserInterface* _Context, bool& _Clicked)
 {
-    _Clicked = _Context != nullptr && (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_clicked();
+    _Clicked = _Context != nullptr && _Context->is_current_node_mouse_clicked(this);
 }
 
 void ImmediateUserInterfacePushButton::render(ImmediateUserInterface* _Context, bool& _Clicked)
@@ -7413,7 +7414,7 @@ void ImmediateUserInterfacePushButton::render(ImmediateUserInterface* _Context, 
         _Context->renderer()->calculate_transform_matrix((float)place_in_follow()),
         _Context->style().get_frames_radius());
 
-    if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_down())
+    if(_Context->is_current_node_mouse_down(this))
     {
         _Context->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + _Context->style().get_frames_width() * 2.f,
@@ -7427,7 +7428,7 @@ void ImmediateUserInterfacePushButton::render(ImmediateUserInterface* _Context, 
         _Context->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + _Context->style().get_frames_width() * 2.f,
             State.BoundingBox.Max - _Context->style().get_frames_width() * 2.f,
-            (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ?
+            _Context->is_current_node_mouse_hovered(this) ?
                 _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_ButtonBackgroundHovered) :
                     _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_ButtonBackground),
             _Context->renderer()->calculate_transform_matrix((float)place_in_follow()),
@@ -7470,7 +7471,7 @@ ImmediateUserInterfaceImageButton::~ImmediateUserInterfaceImageButton(){}
 
 void ImmediateUserInterfaceImageButton::events(ImmediateUserInterface* _Context, bool& _Clicked, const gs_color&, const ApplicationRenderingBackendTexture&)
 {
-    _Clicked = _Context != nullptr && (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_clicked();
+    _Clicked = _Context != nullptr && _Context->is_current_node_mouse_clicked(this);
 }
 
 void ImmediateUserInterfaceImageButton::render(ImmediateUserInterface* _Context, bool&, const gs_color& _Color, const ApplicationRenderingBackendTexture& _Texture)
@@ -7480,7 +7481,7 @@ void ImmediateUserInterfaceImageButton::render(ImmediateUserInterface* _Context,
     _Context->renderer()->push_rectangle_filled(
         State.BoundingBox.Min,
         State.BoundingBox.Max,
-        (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_down() ?
+        _Context->is_current_node_mouse_down(this) ?
             gs_color_rgb(gs_color_rgba_get_r(_Color) / 2, gs_color_rgba_get_g(_Color) / 2, gs_color_rgba_get_b(_Color) / 2) :
             _Color,
         _Context->renderer()->calculate_transform_matrix((float)place_in_follow()),
@@ -7498,9 +7499,7 @@ void ImmediateUserInterfaceCheckButton::events(ImmediateUserInterface* _Context,
 {
     if(_Context == nullptr) return;
 
-    if( (_Settings & ImmediateUserInterfaceCheckButtonSettings_::ImmediateUserInterfaceCheckButtonSettings_Checkable) &&
-        (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        _Context->input().is_mouse_button_clicked())
+    if((_Settings & ImmediateUserInterfaceCheckButtonSettings_::ImmediateUserInterfaceCheckButtonSettings_Checkable) && _Context->is_current_node_mouse_clicked(this))
     {
         _Checked = !_Checked;
     }
@@ -7524,7 +7523,7 @@ void ImmediateUserInterfaceCheckButton::render(ImmediateUserInterface* _Context,
             _Context->style().get_frames_radius());
 
         // background
-        if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_down())
+        if(_Context->is_current_node_mouse_down(this))
         {
             _Context->renderer()->push_rectangle_filled(
                 boundingBox.Min + _Context->style().get_frames_width() * 2.f,
@@ -7538,7 +7537,7 @@ void ImmediateUserInterfaceCheckButton::render(ImmediateUserInterface* _Context,
             _Context->renderer()->push_rectangle_filled(
                 boundingBox.Min + _Context->style().get_frames_width() * 2.f,
                 boundingBox.Max - _Context->style().get_frames_width() * 2.f,
-                (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ?
+                _Context->is_current_node_mouse_hovered(this) ?
                     _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_ButtonBackgroundHovered) :
                     _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_ButtonBackground),
                 _Context->renderer()->calculate_transform_matrix((float)place_in_follow()),
@@ -7587,7 +7586,7 @@ void ImmediateUserInterfaceCheckButton::render(ImmediateUserInterface* _Context,
             _Context->style().get_frames_radius());
 
         // background
-        if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && _Context->input().is_mouse_button_down())
+        if(_Context->is_current_node_mouse_down(this))
         {
             _Context->renderer()->push_rectangle_filled(
                 boundingBox.Min + _Context->style().get_frames_width() * 2.f,
@@ -7601,7 +7600,7 @@ void ImmediateUserInterfaceCheckButton::render(ImmediateUserInterface* _Context,
             _Context->renderer()->push_rectangle_filled(
                 boundingBox.Min + _Context->style().get_frames_width() * 2.f,
                 boundingBox.Max - _Context->style().get_frames_width() * 2.f,
-                (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ?
+                _Context->is_current_node_mouse_hovered(this) ?
                     _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_ButtonBackgroundHovered) :
                     _Context->style().get_color(ImmediateUserInterfaceNodeColors_::ImmediateUserInterfaceNodeColors_ButtonBackground),
                 _Context->renderer()->calculate_transform_matrix((float)place_in_follow()),
@@ -7769,26 +7768,19 @@ ImmediateUserInterfaceInputString::ImmediateUserInterfaceInputString(const std::
 
 ImmediateUserInterfaceInputString::~ImmediateUserInterfaceInputString(){}
 
-ImmediateUserInterfaceNode* ImmediateUserInterfaceInputString::get_selected_parent(ImmediateUserInterface* _Context) const
+void ImmediateUserInterfaceInputString::select_self_if_parent_selected(ImmediateUserInterface* _Context) const
 {
     if(_Context == nullptr)
-        return nullptr;
+        return;
 
-    ImmediateUserInterfaceNode* parent = _Context->hierarchy().get_parent(this);
-
-    while (parent != nullptr)
+    for (ImmediateUserInterfaceNode* parent = _Context->hierarchy().get_parent(this); parent != nullptr; parent = _Context->hierarchy().get_parent(parent))
     {
-        if(parent->State.Selected)
+        if(_Context->is_current_node_selected(parent))
         {
-            State.Selected         = true;
-            parent->State.Selected = false;
+            _Context->select_node(this);
             break;
         }
-
-        parent = _Context->hierarchy().get_parent(parent);
     }
-
-    return parent;
 }
 
 void ImmediateUserInterfaceInputString::render(
@@ -7825,7 +7817,7 @@ void ImmediateUserInterfaceInputString::render(
     float scale  = _Context->style().get_current_font().get_scale(_Context->style().get_font_size());
     float offset = _Context->style().get_current_font().get_offset(_Context->style().get_font_size());
 
-    get_selected_parent(_Context);
+    select_self_if_parent_selected(_Context);
 
     // render background and outline
     {
@@ -7946,7 +7938,7 @@ void ImmediateUserInterfaceInputString::render(
     }
 
     // render hovered symbol bounding box
-    if((State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) && StringRenderingData.HoveredSymbolBoundingBox.has_value())
+    if(_Context->is_current_node_mouse_hovered(this) && StringRenderingData.HoveredSymbolBoundingBox.has_value())
     {
         _Context->renderer()->push_rectangle_filled(
             StringRenderingData.HoveredSymbolBoundingBox.value().Min,
@@ -7960,7 +7952,7 @@ void ImmediateUserInterfaceInputString::render(
     }
 
     // render cursor
-    if(State.Selected && !(_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_NoInput))
+    if(_Context->is_current_node_selected(this) && !(_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_NoInput))
     {
         if(CursorAnimtionTimer == Frenchie::Core::Clock::TimePoint())
             CursorAnimtionTimer = Frenchie::Core::Clock::tic();
@@ -8025,7 +8017,7 @@ void ImmediateUserInterfaceInputString::layout(
 }
 
 void ImmediateUserInterfaceInputString::events(
-    ImmediateUserInterface*                _Context,
+    ImmediateUserInterface*                            _Context,
     std::string&                                       _Text,
     bool&                                              _Edited,
     const ImmediateUserInterfaceInputStringSettings&   _InputSettings,
@@ -8038,9 +8030,9 @@ void ImmediateUserInterfaceInputString::events(
     bool edited       = false;
     bool smthHappened = false;
 
-    get_selected_parent(_Context);
+    select_self_if_parent_selected(_Context);
 
-    if(State.Selected)
+    if(_Context->is_current_node_selected(this))
     {
         const int cursorMovementInterval = 80; // TODO: this MUST BE a setting !!!
 
@@ -8101,7 +8093,7 @@ void ImmediateUserInterfaceInputString::events(
             ((_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_ReturnTrueOnEnter) && _Context->input().is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter)) ||
             ((_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_StopEditOnEscape) && _Context->input().is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Escape)))
         {
-            State.Selected = false;
+            _Context->deselect_node(this);
             smthHappened = true;
         }
 
@@ -8344,11 +8336,11 @@ void ImmediateUserInterfaceInputString::events(
     }
 
     // adjust scrollbar
-    if(State.Selected && _Context->input().is_mouse_button_hold() && !_Context->input().is_mouse_button_pressed())
+    if(_Context->is_current_node_selected(this) && _Context->input().is_mouse_button_hold() && !_Context->input().is_mouse_button_pressed())
     {
-        if(scrollArea != nullptr && (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+        if(scrollArea != nullptr && _Context->is_current_node_mouse_hovered(this))
             scrollArea->set_horizontal_scroll_offset(gs_vector_normalize(_Context->input().get_cusor_drag_delta()));
-        if(scrollArea != nullptr && (State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+        if(scrollArea != nullptr && _Context->is_current_node_mouse_hovered(this))
             scrollArea->set_vertical_scroll_offset(gs_vector_normalize(_Context->input().get_cusor_drag_delta()));
     }
     else if(edited || smthHappened)
@@ -8381,7 +8373,7 @@ void ImmediateUserInterfaceInputString::events(
         }
     }
 
-    if(!Cache.Selected)
+    if(!_Context->is_current_node_selected(this))
         return;
 
     if(_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_ReturnTrueOnEdit)
@@ -8389,7 +8381,9 @@ void ImmediateUserInterfaceInputString::events(
 
     if( _Context->input().is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter) &&
         (_InputSettings & ImmediateUserInterfaceInputStringSettings_::ImmediateUserInterfaceInputStringSettings_ReturnTrueOnEnter))
+    {
         _Edited = true;
+    }
 }
 
 int ImmediateUserInterfaceInputString::move_cursor_left(const int& _Cursor, std::string& _Text)
@@ -10134,6 +10128,14 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
         }
     }
 
+    if(m_NextSelectedNode != nullptr)
+    {
+        for (auto& node : _Context->rendering_list())
+            node->State.Selected = false;
+        m_NextSelectedNode->State.Selected = true;
+        m_NextSelectedNode = nullptr;
+    }
+
     // catch events
     ImmediateUserInterfaceNode* eventCatcher = eventNode != nullptr ? eventNode : hoveredNode;
 
@@ -10167,13 +10169,18 @@ void ImmediateUserInterfaceInputController::frame_input(ImmediateUserInterface* 
                 focused->set_rendering_order(ImmediateUserInterfaceRenderingOrder_::ImmediateUserInterfaceRenderingOrder_Focus);
         }
 
-        IsCatchingEvent =
+        m_IsCatchingEvent =
             eventCatcher != nullptr &&
             (_Context->input().is_mouse_button_pressed() ||
              _Context->input().is_mouse_button_down()    ||
              _Context->input().is_key_pressed()          ||
              _Context->input().is_key_down());
     }
+}
+
+void ImmediateUserInterfaceInputController::clear_cache(ImmediateUserInterface*)
+{
+    m_NextSelectedNode = nullptr;
 }
 
 // ImmediateUserInterfaceDepthTestingController
@@ -10296,7 +10303,7 @@ void ImmediateUserInterfaceMenusAndPopupsController::frame_finish(ImmediateUserI
         }
 
         // collect active menus
-        if((node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+        if(_Context->is_current_node_mouse_hovered(node))
         {
             ImmediateUserInterfaceNode* relative = node;
 
@@ -10520,7 +10527,7 @@ void ImmediateUserInterfacePlotsController::frame_input(ImmediateUserInterface* 
     for(auto renderedNode : _Context->rendering_list())
     {
         if(
-            (renderedNode->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
+            _Context->is_current_node_mouse_hovered(renderedNode) &&
             dynamic_cast<const ImmediateUserInterfacePlot*>(renderedNode) == nullptr &&
             dynamic_cast<const ImmediateUserInterfacePlotView*>(renderedNode) == nullptr)
         {
@@ -11820,9 +11827,7 @@ std::optional<gs_vec4f> ImmediateUserInterface::plot_line(
                 if(_Settings & ImmediateUserInterfacePlotLineSettings_::ImmediateUserInterfacePlotLineSettings_RenderAsLines)
                 {
                     // highlight
-                    if(
-                        (widget->XAxis->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ||
-                        (widget->YAxis->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+                    if(is_current_node_mouse_hovered(widget->XAxis) || is_current_node_mouse_hovered(widget->YAxis))
                     {
                         renderer()->push_line(
                             source,
@@ -11845,9 +11850,7 @@ std::optional<gs_vec4f> ImmediateUserInterface::plot_line(
                 else if(_Settings & ImmediateUserInterfacePlotLineSettings_::ImmediateUserInterfacePlotLineSettings_RenderAsStems)
                 {
                     // highlight
-                    if(
-                        (widget->XAxis->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ||
-                        (widget->YAxis->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+                    if(is_current_node_mouse_hovered(widget->XAxis) || is_current_node_mouse_hovered(widget->YAxis))
                     {
                         renderer()->push_line(
                             gs_vec2f(source.x, offsetY),
@@ -11885,9 +11888,7 @@ std::optional<gs_vec4f> ImmediateUserInterface::plot_line(
                 else if(_Settings & ImmediateUserInterfacePlotLineSettings_::ImmediateUserInterfacePlotLineSettings_RenderAsPoints)
                 {
                     // highlight
-                    if(
-                        (widget->XAxis->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ||
-                        (widget->YAxis->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+                    if(is_current_node_mouse_hovered(widget->XAxis) || is_current_node_mouse_hovered(widget->YAxis))
                     {
                         renderer()->push_arc_filled(
                             source,
@@ -11911,9 +11912,7 @@ std::optional<gs_vec4f> ImmediateUserInterface::plot_line(
                 else if(_Settings & ImmediateUserInterfacePlotLineSettings_::ImmediateUserInterfacePlotLineSettings_RenderAsRectangles)
                 {
                     // highlight
-                    if(
-                        (widget->XAxis->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) ||
-                        (widget->YAxis->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+                    if(is_current_node_mouse_hovered(widget->XAxis) || is_current_node_mouse_hovered(widget->YAxis))
                     {
                         renderer()->push_rectangle_filled(
                             source - gs_vec2f(1.f, 1.f),
@@ -12633,7 +12632,7 @@ bool ImmediateUserInterface::begin_combobox(std::string_view _ID, std::string_vi
         }
 
         // activate
-        if((widget->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered))
+        if(is_current_node_mouse_hovered(widget))
         {
             widget->HoverTime = Frenchie::Core::Clock::tic();
         }
@@ -12934,7 +12933,7 @@ bool ImmediateUserInterface::begin_menu(std::string_view _ID)
                     ImmediateUserInterfaceNodeSettings_::ImmediateUserInterfaceNodeSettings_None))
                 {
                     menuItem  = get_rendering_stack_top<ImmediateUserInterfaceMenuItem>();
-                    isHovered = (menuItem->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered);
+                    isHovered = is_current_node_mouse_hovered(menuItem);
                     end_node<ImmediateUserInterfaceMenuItem>();
                 }
             }
@@ -12963,7 +12962,7 @@ bool ImmediateUserInterface::begin_menu(std::string_view _ID)
                     | ImmediateUserInterfaceNodeSettings_::ImmediateUserInterfaceNodeSettings_ResizeToContentsHorizontally))
                 {
                     menu->ExternalScrollArea = get_rendering_stack_top<ImmediateUserInterfaceScrollArea>();
-                    menu->ExternalScrollArea->State.MouseHover |= ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered;
+                    menu->ExternalScrollArea->State.MouseHover = ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered;
 
                     // calculate rect
                     gs_2d_boxf box = menuItem->get_visible_rect(this);
@@ -13100,6 +13099,18 @@ gs_vec4f ImmediateUserInterface::get_content_default_margin()
         0.f);
 }
 
+void ImmediateUserInterface::push_style(const ImmediateUserInterfaceStyle& _Style)
+{
+    m_StyleRef = m_Styles.size();
+    m_Styles.push_back(_Style);
+}
+
+void ImmediateUserInterface::pop_style()
+{
+    if(m_StyleRef > 0)
+        m_StyleRef--;
+}
+
 std::string ImmediateUserInterface::next_id(std::string_view _Name, std::string_view _Hash)
 {
     ImmediateUserInterfaceNode* top = get_rendering_stack_top();
@@ -13113,18 +13124,6 @@ std::string ImmediateUserInterface::next_id(std::string_view _Name, std::string_
     return !_Hash.empty() ?
                 std::string(_Name).append("###").append(top->Hash).append("/").append(_Hash) :
                     std::string(top->Hash).append("/").append(_Name);
-}
-
-void ImmediateUserInterface::push_style(const ImmediateUserInterfaceStyle& _Style)
-{
-    m_StyleRef = m_Styles.size();
-    m_Styles.push_back(_Style);
-}
-
-void ImmediateUserInterface::pop_style()
-{
-    if(m_StyleRef > 0)
-        m_StyleRef--;
 }
 
 void ImmediateUserInterface::next_rendering_order(const ImmediateUserInterfaceRenderingOrder& _Order)
@@ -13309,6 +13308,31 @@ void ImmediateUserInterface::next_scroll_offset(const gs_vec2f& _Value)
         controller->NextScrollOffset = _Value;
 }
 
+void ImmediateUserInterface::select_node(const ImmediateUserInterfaceNode* _Node) const
+{
+    ImmediateUserInterfaceInputController* controller =
+        get_controller<ImmediateUserInterfaceInputController>();
+
+    if(controller != nullptr)
+        controller->m_NextSelectedNode = _Node != nullptr ? _Node : get_rendering_stack_top();
+}
+
+void ImmediateUserInterface::deselect_node(const ImmediateUserInterfaceNode* _Node) const
+{
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
+
+    if(node == nullptr)
+        return;
+
+    ImmediateUserInterfaceInputController* controller =
+        get_controller<ImmediateUserInterfaceInputController>();
+
+    if(controller != nullptr && controller->m_NextSelectedNode == node)
+        controller->m_NextSelectedNode = nullptr;
+
+    node->State.Selected = false;
+}
+
 gs_2d_boxf ImmediateUserInterface::current_bounding_box(const ImmediateUserInterfaceNode* _Node) const
 {
     const ImmediateUserInterfaceNode* node =
@@ -13387,29 +13411,28 @@ bool ImmediateUserInterface::does_current_node_has_modifier(const ApplicationPla
     const ImmediateUserInterfaceNode* node =
         _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-        node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().has_modifier(_Modifier);
+    return is_current_node_mouse_hovered(node) && input().has_modifier(_Modifier);
+}
+
+bool ImmediateUserInterface::is_current_node_selected(const ImmediateUserInterfaceNode* _Node) const
+{
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
+
+    return node != nullptr && node->Cache.Selected;
 }
 
 bool ImmediateUserInterface::is_current_node_mouse_hovered(const ImmediateUserInterfaceNode* _Node) const
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
     return node != nullptr && (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered);
 }
 
 bool ImmediateUserInterface::is_current_node_mouse_down(const ApplicationPlatformBackendMouseButton::Button& _Button, const ImmediateUserInterfaceNode* _Node) const
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-         node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().is_mouse_button_down(_Button);
+    return is_current_node_mouse_hovered(node) && input().is_mouse_button_down(_Button);
 }
 
 bool ImmediateUserInterface::is_current_node_mouse_down(const ImmediateUserInterfaceNode* _Node) const
@@ -13434,10 +13457,7 @@ bool ImmediateUserInterface::is_current_node_mouse_pressed(const ApplicationPlat
     const ImmediateUserInterfaceNode* node =
         _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-         node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().is_mouse_button_pressed(_Button);
+    return is_current_node_mouse_hovered(node) && input().is_mouse_button_pressed(_Button);
 }
 
 bool ImmediateUserInterface::is_current_node_mouse_pressed(const ImmediateUserInterfaceNode* _Node) const
@@ -13459,19 +13479,14 @@ bool ImmediateUserInterface::is_current_node_mouse_pressed(const ImmediateUserIn
 
 bool ImmediateUserInterface::is_current_node_mouse_released(const ApplicationPlatformBackendMouseButton::Button& _Button, const ImmediateUserInterfaceNode* _Node) const
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-         node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().is_mouse_button_released(_Button);
+    return is_current_node_mouse_hovered(node) && input().is_mouse_button_released(_Button);
 }
 
 bool ImmediateUserInterface::is_current_node_mouse_released(const ImmediateUserInterfaceNode* _Node) const
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
     for (
         size_t i = ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonBegin;
@@ -13487,13 +13502,9 @@ bool ImmediateUserInterface::is_current_node_mouse_released(const ImmediateUserI
 
 bool ImmediateUserInterface::is_current_node_mouse_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const ImmediateUserInterfaceNode* _Node) const
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-         node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().is_mouse_button_clicked(_Button);
+    return is_current_node_mouse_hovered(node) && input().is_mouse_button_clicked(_Button);
 }
 
 bool ImmediateUserInterface::is_current_node_mouse_clicked(const ImmediateUserInterfaceNode* _Node) const
@@ -13515,13 +13526,9 @@ bool ImmediateUserInterface::is_current_node_mouse_clicked(const ImmediateUserIn
 
 bool ImmediateUserInterface::is_current_node_mouse_double_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const ImmediateUserInterfaceNode* _Node) const
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-         node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().is_mouse_button_double_clicked(_Button);
+    return is_current_node_mouse_hovered(node) && input().is_mouse_button_double_clicked(_Button);
 }
 
 bool ImmediateUserInterface::is_current_node_mouse_double_clicked(const ImmediateUserInterfaceNode* _Node) const
@@ -13543,13 +13550,9 @@ bool ImmediateUserInterface::is_current_node_mouse_double_clicked(const Immediat
 
 bool ImmediateUserInterface::is_current_node_key_pressed(const ApplicationPlatformBackendKey::Key& _Key, const ImmediateUserInterfaceNode* _Node)
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-         node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().is_key_pressed(_Key);
+    return is_current_node_mouse_hovered(node) && input().is_key_pressed(_Key);
 }
 
 bool ImmediateUserInterface::is_current_node_key_pressed(const ImmediateUserInterfaceNode* _Node)
@@ -13571,13 +13574,9 @@ bool ImmediateUserInterface::is_current_node_key_pressed(const ImmediateUserInte
 
 bool ImmediateUserInterface::is_current_node_key_clicked(const ApplicationPlatformBackendKey::Key& _Key, const ImmediateUserInterfaceNode* _Node)
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-         node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().is_key_clicked(_Key);
+    return is_current_node_mouse_hovered(node) && input().is_key_clicked(_Key);
 }
 
 bool ImmediateUserInterface::is_current_node_key_clicked(const ImmediateUserInterfaceNode* _Node)
@@ -13599,19 +13598,14 @@ bool ImmediateUserInterface::is_current_node_key_clicked(const ImmediateUserInte
 
 bool ImmediateUserInterface::is_current_node_key_down(const ApplicationPlatformBackendKey::Key& _Key, const ImmediateUserInterfaceNode* _Node)
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
-    return
-         node != nullptr &&
-        (node->State.MouseHover & ImmediateUserInterfaceNodeMouseHover_::ImmediateUserInterfaceNodeMouseHover_MouseHovered) &&
-        input().is_key_down(_Key);
+    return node != nullptr && is_current_node_mouse_hovered(node) && input().is_key_down(_Key);
 }
 
 bool ImmediateUserInterface::is_current_node_key_down(const ImmediateUserInterfaceNode* _Node)
 {
-    const ImmediateUserInterfaceNode* node =
-        _Node != nullptr ? _Node : get_rendering_stack_top();
+    const ImmediateUserInterfaceNode* node = _Node != nullptr ? _Node : get_rendering_stack_top();
 
     for (
         size_t i = ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_BEGIN;
