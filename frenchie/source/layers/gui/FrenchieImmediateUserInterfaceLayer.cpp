@@ -443,7 +443,7 @@ namespace Frenchie
             virtual void attach_child(ImmediateUserInterfaceNode*   _Child) override;
 
             virtual bool create_contents(
-                ImmediateUserInterface*       _Context, 
+                ImmediateUserInterface*                   _Context, 
                 std::string_view                          _ID,
                 const ImmediateUserInterfaceNodeSettings& _Settings,
                 bool*                                     _Render = nullptr) override;
