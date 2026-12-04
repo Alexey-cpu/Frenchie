@@ -1356,24 +1356,24 @@ namespace Frenchie
             void reset();
 
             // info
-            mutable std::optional<int>                         NextLine;
-            mutable std::optional<float>                       NextIndent;
-            mutable std::optional<gs_vec2f>                    NextPosition;
-            mutable std::optional<float>                       NextWidth;
-            mutable std::optional<float>                       NextHeight;
+            mutable std::optional<int>      NextLine;
+            mutable std::optional<float>    NextIndent;
+            mutable std::optional<gs_vec2f> NextPosition;
+            mutable std::optional<float>    NextWidth;
+            mutable std::optional<float>    NextHeight;
 
-            mutable std::optional<float>                       NextMaximumWidth;
-            mutable std::optional<float>                       NextMaximumHeight;
-            mutable std::optional<float>                       NextMinimumWidth;
-            mutable std::optional<float>                       NextMinimumHeight;
+            mutable std::optional<float>    NextMaximumWidth;
+            mutable std::optional<float>    NextMaximumHeight;
+            mutable std::optional<float>    NextMinimumWidth;
+            mutable std::optional<float>    NextMinimumHeight;
 
-            mutable std::optional<gs_vec4f>                    NextContentMargin;
-            mutable std::optional<gs_vec4f>                    NextContentPadding;
-            mutable std::optional<gs_vec2f>                    NextScrollOffset;
+            mutable std::optional<gs_vec4f> NextContentMargin;
+            mutable std::optional<gs_vec4f> NextContentPadding;
+            mutable std::optional<gs_vec2f> NextScrollOffset;
 
-            mutable std::optional<int>                         NextRenderingOrder;
-            mutable std::optional<gs_vec2f>                    NextAxisScale;
-            mutable std::optional<gs_vec2f>                    NextAxisOffset;
+            mutable std::optional<int>      NextRenderingOrder;
+            mutable std::optional<gs_vec2f> NextAxisScale;
+            mutable std::optional<gs_vec2f> NextAxisOffset;
         };
 
         class ImmediateUserInterfaceScrollBarsController : public ImmediateUserInterfaceController
