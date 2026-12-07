@@ -1,0 +1,400 @@
+#pragma once
+
+// Application
+#include <FrenchieApplication.hpp>
+#include <FrenchieRenderingQueue2DLayer.hpp>
+
+// STL
+#include <iostream>
+#include <algorithm>
+#include <memory>
+#include <map>
+
+namespace Frenchie
+{
+    namespace Application
+    {
+        namespace UserInterface
+        {
+            class UINode;
+            class UISystem;
+            class UIController;
+
+            class UINode
+            {
+            public:
+                enum Settings_ : int
+                {
+                    Movable    = 1 << 0,
+                    Resizable  = 1 << 1,
+                    Singletone = 1 << 2,
+
+                    Defaults   = Movable | Resizable
+                };
+
+                enum HorizontalAlignment_ : int
+                {
+                    HorizontalAlignment_Left,
+                    HorizontalAlignment_Center,
+                    HorizontalAlignment_Right
+                };
+
+                enum VerticalAlignment_ : int
+                {
+                    VerticalAlignment_Top,
+                    VerticalAlignment_Center,
+                    VerticalAlignment_Bottom
+                };
+
+                enum Events_ : int
+                {
+                    None               = 0,
+                    Moved              = 1 << 0,
+                    ResizedTopLeft     = 1 << 1,
+                    ResizedTopRight    = 1 << 2,
+                    ResizedBottomLeft  = 1 << 3,
+                    ResizedBottomRight = 1 << 4,
+                };
+
+                struct Data final
+                {
+                    gs_2d_boxf BoundingBox{gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(512.f, 512.f))};
+                    int        Depth      {0};
+                    int        Thickness  {0};
+                };
+
+                struct StyleInfo final
+                {
+                    struct FillInfo final
+                    {
+                    public:
+                        FillInfo(
+                            gs_color                           _Color   = gs_color_rgb(128, 128, 128),
+                            ApplicationRenderingBackendTexture _Texture = ApplicationRenderingBackendTexture()) :
+                            Color(_Color),
+                            Texture(_Texture){}
+                        ~FillInfo(){}
+                        gs_color                           color()   const{ return Color;   }
+                        ApplicationRenderingBackendTexture texture() const{ return Texture; }
+
+                    private:
+                        gs_color                           Color   {gs_color_rgb(128, 128, 128)};
+                        ApplicationRenderingBackendTexture Texture {ApplicationRenderingBackendTexture()};
+                    } Fill;
+
+                    struct BorderInfo final
+                    {
+                        BorderInfo(
+                            float    _Width = 4.f,
+                            float    _Radius = 16.f,
+                            gs_color _Color = gs_color_rgb(32, 32, 32)) :
+                                Width (_Width),
+                                Radius(_Radius),
+                                Color (_Color){}
+                        ~BorderInfo(){}
+
+                        float    width () const { return gs_clamp(Width, 4.f, 16.f); }
+                        float    radius() const { return gs_clamp(Radius, 4.f, 32.f);}
+                        gs_color color () const { return Color; };
+
+                    private:
+                        float    Width {8.f};
+                        float    Radius{0.f};
+                        gs_color Color {gs_color_rgb(32, 32, 32)};
+                    } Border;
+
+                    struct FontInfo final
+                    {
+                    public:
+                        FontInfo(
+                            gs_color                        _Color   = gs_color_rgb(255, 255, 255),
+                            float                           _Height  = 32.f,
+                            ApplicationRenderingBackendFont _FontRef = ApplicationRenderingBackendFont()) :
+                            Color(_Color),
+                            Height(_Height),
+                            FontRef(_FontRef){}
+                        ~FontInfo(){}
+
+                        gs_color                        color()  const { return Color; }
+                        float                           height() const { return gs_clamp(Height, 16.f, 64.f);}
+                        ApplicationRenderingBackendFont font()   const { return FontRef;}
+
+                    private:
+                        gs_color                        Color  {gs_color_rgb(255, 255, 255)};
+                        float                           Height {32.f};
+                        ApplicationRenderingBackendFont FontRef{ApplicationRenderingBackendFont()};
+                    } Font;
+
+                    StyleInfo(
+                        const FillInfo&   _Fill   = FillInfo(),
+                        const BorderInfo& _Border = BorderInfo(),
+                        const FontInfo&   _Font   = FontInfo()) :
+                            Fill(_Fill),
+                            Border(_Border),
+                            Font(_Font){}
+                    ~StyleInfo(){}
+                };
+
+                UINode(std::string_view _ID);
+                ~UINode();
+
+                // API
+                virtual void measure(UIController*);
+                virtual void layout (UIController*);
+                virtual void render (UIController*);
+                virtual void gizmos (UIController*);
+                virtual void events (UIController*);
+                
+                int  depth() const;
+                void enable();
+                void disable();
+                bool enabled() const;
+
+                gs_2d_boxf clipping_box(UIController* _Context) const;
+                gs_2d_boxf visible_box(UIController* _Context) const;
+
+                // info
+                mutable Data       State;
+                mutable Data       Cache;
+                mutable StyleInfo  NormalStyle;
+                mutable StyleInfo  HoveredStyle;
+                mutable StyleInfo  PressedStyle;
+                mutable StyleInfo  DisabledStyle;
+                mutable UINode*    Parent              {nullptr};
+                mutable int        Settings            {Settings_::Defaults};
+                mutable int        Events              {Events_::None};
+                mutable int        HorizontalAlignment {HorizontalAlignment_::HorizontalAlignment_Left};
+                mutable int        VerticalAlignment   {VerticalAlignment_::VerticalAlignment_Top};
+                mutable int        Order               {0};
+                mutable gs_2d_boxf ContentBox          {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
+                mutable gs_vec2f   MinimumSize         {gs_vec2f(4.f, 4.f)};
+                mutable gs_vec2f   MaximumSize         {gs_vec2f(512.f, 512.f)};
+                mutable gs_vec4f   Padding             {gs_vec4f(0.f)};
+                mutable gs_vec4f   Margin              {gs_vec4f(0.f)};
+
+            //private:
+                mutable std::string ID;
+                mutable bool        Enabled{true};
+            };
+
+            class UISystem
+            {
+            public:
+                UISystem(){}
+                virtual ~UISystem(){}
+                virtual void execute(UIController*){}
+            };
+
+            class UIController : public Frenchie::Application::Layer
+            {
+            public:
+                UIController();
+                virtual ~UIController();
+                virtual bool awake() override;
+                virtual bool allows_multiple_instances() const override;
+
+                auto begin_nodes_of(const UINode* _Node) const
+                {
+                    return std::lower_bound(
+                        m_Tree.begin(),
+                        m_Tree.end(),
+                        _Node,
+                        [this](const UINode* _Item, const UINode* _Parent)
+                        {
+                            return std::less<const UINode*>()(_Item->Parent, _Parent);
+                        });
+                }
+                
+                auto end_nodes_of(const UINode* _Node) const
+                {
+                    return std::upper_bound(
+                        m_Tree.begin(),
+                        m_Tree.end(),
+                        _Node,
+                        [this](const UINode* _Parent, const UINode* _Item)
+                        {
+                            return std::less<const UINode*>()(_Parent, _Item->Parent);
+                        });
+                }
+
+                template<typename Callback>
+                void foreach_node(const Callback& _Callback)
+                {
+                    for(auto node : m_Tree)
+                    {
+                        if(node != nullptr && node->enabled())
+                            _Callback(node);
+                    }
+                }
+
+                template<typename Callback>
+                void foreach_node_of(const UINode* _Node, const Callback& _Callback) const
+                {
+                    auto begin = begin_nodes_of(_Node);
+                    auto end = end_nodes_of(_Node);
+
+                    // auto begin = std::lower_bound(
+                    //     m_Tree.begin(),
+                    //     m_Tree.end(),
+                    //     _Node,
+                    //     [this](const UINode* _Item, const UINode* _Parent)
+                    //     {
+                    //         return std::less<const UINode*>()(_Item->Parent, _Parent);
+                    //     });
+
+                    // auto end = std::upper_bound(
+                    //     m_Tree.begin(),
+                    //     m_Tree.end(),
+                    //     _Node,
+                    //     [this](const UINode* _Parent, const UINode* _Item)
+                    //     {
+                    //         return std::less<const UINode*>()(_Parent, _Item->Parent);
+                    //     });
+
+                    for(auto it = begin; it != end; ++it)
+                    {
+                        if((*it) != nullptr && (*it)->enabled())
+                            _Callback(*it);
+                    }
+                }
+
+                size_t count_children_of(const UINode* _Node)
+                {
+                    size_t count = 0;
+                    foreach_node_of(_Node, [&count](const UINode*){++count;});
+                    return count;
+                }
+
+                template<typename Callback>
+                void submit(const Callback& _Callback)
+                {
+                    // clean-up
+                    m_Stack.clear();
+                    m_Tree.clear();
+
+                    // build UI
+                    _Callback(this);
+
+                    // build hierarchy
+                    std::stable_sort(
+                        m_Tree.begin(),
+                        m_Tree.end(),
+                        [this](const UINode* _Left, const UINode* _Right)
+                        {
+                            return std::less<const UINode*>()(_Left->Parent, _Right->Parent);
+                        });
+
+                    // process different UI systems
+                    for(auto system : m_Systems)
+                    {
+                        if(system != nullptr)
+                            system->execute(this);
+                    }
+                }
+
+                void setup_node(UINode*);
+
+                template<typename Type>
+                bool begin_node(std::string_view _ID)
+                {
+                    auto request_node = [this](std::string_view _ID)->Type*
+                    {
+                        if(auto found = m_Cache.find(std::string(_ID)); found != m_Cache.end())
+                            return dynamic_cast<Type*>(found->second.get());
+                        return dynamic_cast<Type*>((m_Cache[std::string(_ID)] = std::make_shared<Type>(_ID)).get());
+                    };
+
+                    if(UINode* node = request_node(_ID); node != nullptr)
+                    {
+                        node->Parent = !m_Stack.empty() && !(node->Settings & UINode::Settings_::Singletone) ? m_Stack.back() : nullptr;
+                        setup_node(node);
+                        m_Stack.push_back(node);
+                        m_Tree.push_back(node);
+                        return true;
+                    }
+
+                    return false;
+                }
+
+                template<typename Type>
+                void end_node()
+                {
+                    if(!m_Stack.empty())
+                        m_Stack.pop_back();
+                }
+
+                template<typename Type, typename ...Args>
+                void push_system(Args... _Args)
+                {
+                    if(auto found = std::find_if(
+                        m_Systems.begin(),
+                        m_Systems.end(),
+                        [](const std::shared_ptr<UISystem>& _System)->bool{return std::dynamic_pointer_cast<Type>(_System) != nullptr;}); found == m_Systems.end())
+                    {
+                        m_Systems.push_back(std::make_shared<Type>(_Args...));
+                    }
+                }
+
+                template<typename Type>
+                Type* find_system()
+                {
+                    if(auto found = std::find_if(
+                        m_Systems.begin(),
+                        m_Systems.end(),
+                        [](const std::shared_ptr<UISystem>& _System)->bool{return std::dynamic_pointer_cast<Type>(_System) != nullptr;}); found != m_Systems.end())
+                    {
+                        return dynamic_cast<Type*>((*found).get());
+                    }
+
+                    return nullptr;
+                }
+
+                //------------------------------------------------------------------------------------------------------
+                // nodes API
+                //------------------------------------------------------------------------------------------------------
+                void next_normal_style(const UINode::StyleInfo&);
+                void next_hovered_style(const UINode::StyleInfo&);
+                void next_pressed_style(const UINode::StyleInfo&);
+                void next_disabled_style(const UINode::StyleInfo&);
+
+                //------------------------------------------------------------------------------------------------------
+                // nodes API
+                //------------------------------------------------------------------------------------------------------
+                
+                // layouts
+                bool begin_panel(std::string_view _ID);
+                bool begin_scroll_area(std::string_view _ID);
+                bool begin_vertical_stack(std::string_view _ID);
+                bool begin_horizontal_stack(std::string_view _ID);
+
+                void end_panel();
+                void end_scroll_area();
+                void end_vertical_stack();
+                void end_horizontal_stack();
+
+                // widgets
+                bool push_button(std::string_view _ID);
+                bool check_button(std::string_view _ID);
+                bool radio_button(std::string_view _ID);
+                bool slider_button(std::string_view _ID);
+
+                mutable std::map<std::string, std::shared_ptr<UINode>> m_Cache;
+                mutable std::vector<UINode*>                           m_Stack;
+                mutable std::vector<UINode*>                           m_Tree;
+                mutable std::vector<std::shared_ptr<UISystem>>         m_Systems;
+                mutable std::shared_ptr<RenderingQueue2D>              m_Renderer;
+            };
+        }
+
+        class AppUI final
+        {
+        public:
+
+            template<typename Callback>
+            AppUI(const Callback& _Callback)
+            {
+                Frenchie::Application::App::push_layer<UserInterface::UIController>()->submit(_Callback);
+            }
+        };
+    }
+}
