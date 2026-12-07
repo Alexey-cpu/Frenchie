@@ -71,9 +71,35 @@ bool ApplicationPlatformBackend::is_mouse_button_down(const ApplicationPlatformB
     return m_Api->Input.MouseButtons[_Button].Down;
 }
 
+bool ApplicationPlatformBackend::is_mouse_button_down()
+{
+    for(int i = ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonBegin;
+            i < ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonEnd;
+            ++i)
+    {
+        if(ApplicationPlatformBackend::is_mouse_button_down((ApplicationPlatformBackendMouseButton::Button)i))
+            return true;
+    }
+
+    return false;
+}
+
 bool ApplicationPlatformBackend::is_mouse_button_hold(const ApplicationPlatformBackendMouseButton::Button& _Button)
 {
     return m_Api->Input.MouseButtons[_Button].Hold;
+}
+
+bool ApplicationPlatformBackend::is_mouse_button_hold()
+{
+    for(int i = ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonBegin;
+            i < ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonEnd;
+            ++i)
+    {
+        if(ApplicationPlatformBackend::is_mouse_button_hold((ApplicationPlatformBackendMouseButton::Button)i))
+            return true;
+    }
+
+    return false;
 }
 
 bool ApplicationPlatformBackend::is_mouse_button_pressed(const ApplicationPlatformBackendMouseButton::Button& _Button)
@@ -81,9 +107,35 @@ bool ApplicationPlatformBackend::is_mouse_button_pressed(const ApplicationPlatfo
     return m_Api->Input.MouseButtons[_Button].Pressed;
 }
 
+bool ApplicationPlatformBackend::is_mouse_button_pressed()
+{
+    for(int i = ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonBegin;
+            i < ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonEnd;
+            ++i)
+    {
+        if(ApplicationPlatformBackend::is_mouse_button_pressed((ApplicationPlatformBackendMouseButton::Button)i))
+            return true;
+    }
+
+    return false;
+}
+
 bool ApplicationPlatformBackend::is_mouse_button_released(const ApplicationPlatformBackendMouseButton::Button& _Button)
 {
     return m_Api->Input.MouseButtons[_Button].Released;
+}
+
+bool ApplicationPlatformBackend::is_mouse_button_released()
+{
+    for(int i = ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonBegin;
+            i < ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonEnd;
+            ++i)
+    {
+        if(ApplicationPlatformBackend::is_mouse_button_released((ApplicationPlatformBackendMouseButton::Button)i))
+            return true;
+    }
+
+    return false;
 }
 
 bool ApplicationPlatformBackend::is_mouse_button_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button)
@@ -91,9 +143,35 @@ bool ApplicationPlatformBackend::is_mouse_button_clicked(const ApplicationPlatfo
     return m_Api->Input.MouseButtons[_Button].Clicked;
 }
 
+bool ApplicationPlatformBackend::is_mouse_button_clicked()
+{
+    for(int i = ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonBegin;
+            i < ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonEnd;
+            ++i)
+    {
+        if(ApplicationPlatformBackend::is_mouse_button_clicked((ApplicationPlatformBackendMouseButton::Button)i))
+            return true;
+    }
+
+    return false;
+}
+
 bool ApplicationPlatformBackend::is_mouse_button_double_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button)
 {
     return m_Api->Input.MouseButtons[_Button].DoubleClicked;
+}
+
+bool ApplicationPlatformBackend::is_mouse_button_double_clicked()
+{
+    for(int i = ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonBegin;
+            i < ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonEnd;
+            ++i)
+    {
+        if(ApplicationPlatformBackend::is_mouse_button_double_clicked((ApplicationPlatformBackendMouseButton::Button)i))
+            return true;
+    }
+
+    return false;
 }
 
 int ApplicationPlatformBackend::mouse_button_clicks_count(const ApplicationPlatformBackendMouseButton::Button& _Button)
@@ -106,9 +184,35 @@ bool ApplicationPlatformBackend::is_key_down(const ApplicationPlatformBackendKey
     return m_Api->Input.Keys[_Key].Down;
 }
 
+bool ApplicationPlatformBackend::is_key_down()
+{
+    for(int key = ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_BEGIN;
+            key < ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_END;
+            ++key)
+    {
+        if(ApplicationPlatformBackend::is_key_down((ApplicationPlatformBackendKey::Key)key))
+            return true;
+    }
+
+    return false;
+}
+
 bool ApplicationPlatformBackend::is_key_hold(const ApplicationPlatformBackendKey::Key& _Key)
 {
     return m_Api->Input.Keys[_Key].Hold;
+}
+
+bool ApplicationPlatformBackend::is_key_hold()
+{
+    for(int key = ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_BEGIN;
+            key < ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_END;
+            ++key)
+    {
+        if(ApplicationPlatformBackend::is_key_hold((ApplicationPlatformBackendKey::Key)key))
+            return true;
+    }
+
+    return false;
 }
 
 bool ApplicationPlatformBackend::is_key_pressed(const ApplicationPlatformBackendKey::Key& _Key)
@@ -116,14 +220,53 @@ bool ApplicationPlatformBackend::is_key_pressed(const ApplicationPlatformBackend
     return m_Api->Input.Keys[_Key].Pressed;
 }
 
+bool ApplicationPlatformBackend::is_key_pressed()
+{
+    for(int key = ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_BEGIN;
+            key < ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_END;
+            ++key)
+    {
+        if(ApplicationPlatformBackend::is_key_pressed((ApplicationPlatformBackendKey::Key)key))
+            return true;
+    }
+
+    return false;
+}
+
 bool ApplicationPlatformBackend::is_key_released(const ApplicationPlatformBackendKey::Key& _Key)
 {
     return m_Api->Input.Keys[_Key].Released;
 }
 
+bool ApplicationPlatformBackend::is_key_released()
+{
+    for(int key = ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_BEGIN;
+            key < ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_END;
+            ++key)
+    {
+        if(ApplicationPlatformBackend::is_key_released((ApplicationPlatformBackendKey::Key)key))
+            return true;
+    }
+
+    return false;
+}
+
 bool ApplicationPlatformBackend::is_key_clicked(const ApplicationPlatformBackendKey::Key& _Key)
 {
     return m_Api->Input.Keys[_Key].Clicked;
+}
+
+bool ApplicationPlatformBackend::is_key_clicked()
+{
+    for(int key = ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_BEGIN;
+            key < ApplicationPlatformBackendKey::Key::ApplicationPlatformBackendKey_NamedKey_END;
+            ++key)
+    {
+        if(ApplicationPlatformBackend::is_key_clicked((ApplicationPlatformBackendKey::Key)key))
+            return true;
+    }
+
+    return false;
 }
 
 bool ApplicationPlatformBackend::has_modifier(const ApplicationPlatformBackendKeyModifier::Modifier& _Key)
