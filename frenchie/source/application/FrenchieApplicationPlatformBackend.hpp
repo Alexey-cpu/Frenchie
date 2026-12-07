@@ -578,11 +578,23 @@ namespace Frenchie
             static bool is_mouse_button_down(const ApplicationPlatformBackendMouseButton::Button& _Button);
 
             /**
+             * @brief Checks if any mouse button is down.
+             * @return returns true if any mouse button is down.
+             */
+            static bool is_mouse_button_down();
+
+            /**
              * @brief Checks if mouse button is hold.
              * @param _Button mouse button.
              * @return returns true if mouse button is hold.
              */
             static bool is_mouse_button_hold(const ApplicationPlatformBackendMouseButton::Button& _Button);
+            
+            /**
+             * @brief Checks if any mouse button is hold.
+             * @return returns true if any mouse button is hold.
+             */
+            static bool is_mouse_button_hold();
 
             /**
              * @brief Checks if mouse button has been pressed.
@@ -590,6 +602,12 @@ namespace Frenchie
              * @return returns true if mouse button has been pressed.
              */
             static bool is_mouse_button_pressed(const ApplicationPlatformBackendMouseButton::Button& _Button);
+            
+            /**
+             * @brief Checks if any mouse button is pressed.
+             * @return returns true if any mouse button has been pressed.
+             */
+            static bool is_mouse_button_pressed();
 
             /**
              * @brief Checks if mouse button has been released.
@@ -597,6 +615,12 @@ namespace Frenchie
              * @return returns true if mouse button has been pressed.
              */
             static bool is_mouse_button_released(const ApplicationPlatformBackendMouseButton::Button& _Button);
+            
+            /**
+             * @brief Checks if any mouse button is released
+             * @return returns true if mouse button has been released. 
+             */
+            static bool is_mouse_button_released();
 
             /**
              * @brief Checks if mouse button has been clicked.
@@ -604,6 +628,12 @@ namespace Frenchie
              * @return returns true if mouse button has been clicked.
              */
             static bool is_mouse_button_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button);
+            
+            /**
+             * @brief Checks if any mouse button has been clicked.
+             * @return returns true if any mouse button has been clicked.
+             */
+            static bool is_mouse_button_clicked();
 
             /**
              * @brief Checks if mouse button has been double clicked.
@@ -611,6 +641,12 @@ namespace Frenchie
              * @return returns true if mouse button has been double clicked.
              */
             static bool is_mouse_button_double_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button);
+            
+            /**
+             * @brief  Checks if any mouse button has been double clicked.
+             * @return returns true if any mouse button has been double clicked. 
+             */
+            static bool is_mouse_button_double_clicked();
 
             /**
              * @brief Returns mouse button clicks count.
@@ -627,11 +663,23 @@ namespace Frenchie
             static bool is_key_down(const ApplicationPlatformBackendKey::Key& _Key);
 
             /**
+             * @brief Checks if any keyboard key is down.
+             * @return returns true if any keyboard key is down.
+             */
+            static bool is_key_down();
+
+            /**
              * @brief Checks if keyboard key is hold.
              * @param _Key keyboard key
              * @return returns true if keyboard key is hold.
              */
             static bool is_key_hold(const ApplicationPlatformBackendKey::Key& _Key);
+
+            /**
+             * @brief Checks if any keyboard key is hold.
+             * @return returns true if any keyboard key is hold.
+             */
+            static bool is_key_hold();
 
             /**
              * @brief Checks if keyboard key has been pressed.
@@ -641,6 +689,12 @@ namespace Frenchie
             static bool is_key_pressed(const ApplicationPlatformBackendKey::Key& _Key);
 
             /**
+             * @brief Checks if any keyboard key has been pressed.
+             * @return returns true if any keyboard key has been pressed.
+             */
+            static bool is_key_pressed();
+
+            /**
              * @brief Checks if keyboard key has been released.
              * @param _Key keyboard key
              * @return returns true if keyboard key has been released.
@@ -648,11 +702,23 @@ namespace Frenchie
             static bool is_key_released(const ApplicationPlatformBackendKey::Key& _Key);
 
             /**
+             * @brief Checks if any keyboard key has been released.
+             * @return returns true if any keyboard key has been released.
+             */
+            static bool is_key_released();
+
+            /**
              * @brief Checks if keyboard key has been clicked.
              * @param _Key keyboard key
              * @return returns true if keyboard key has been clicked.
              */
             static bool is_key_clicked(const ApplicationPlatformBackendKey::Key& _Key);
+
+            /**
+             * @brief Checks if any keyboard key has been clicked.
+             * @return returns true if any keyboard key has been clicked.
+             */
+            static bool is_key_clicked();
 
             /**
              * @brief Checks if keyboard key modifier (CRTL, SHIFT e.t.c) has been applied.
