@@ -2991,6 +2991,42 @@ struct gs_2d_box
     }
 
     /**
+     * @brief 2D box top left corner
+     * @return returns 2D box center top left corner coordinate
+     */
+    gs_vector<Type, 2> top_left() const
+    {
+        return gs_vector<Type, 2>(Min.x, Min.y);
+    }
+
+    /**
+     * @brief 2D box top right corner
+     * @return returns 2D box center top right corner coordinate
+     */
+    gs_vector<Type, 2> top_right() const
+    {
+        return gs_vector<Type, 2>(Max.x, Min.y);
+    }
+
+    /**
+     * @brief 2D box bottom left corner
+     * @return returns 2D box center bottom left corner coordinate
+     */
+    gs_vector<Type, 2> bottom_left() const
+    {
+        return gs_vector<Type, 2>(Min.x, Max.y);
+    }
+
+    /**
+     * @brief 2D box bottom right corner
+     * @return returns 2D box center bottom right corner coordinate
+     */
+    gs_vector<Type, 2> bottom_right() const
+    {
+        return gs_vector<Type, 2>(Max.x, Max.y);
+    }
+
+    /**
      * @brief Detects if the point is within 2D box
      * @param _Point input point 
      * @return returns true if point is inside 2D box
