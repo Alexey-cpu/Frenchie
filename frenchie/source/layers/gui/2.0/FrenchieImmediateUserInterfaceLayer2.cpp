@@ -27,11 +27,12 @@ namespace Frenchie
                 static float    gizmo_radius();
                 static gs_color gizmo_color();
 
-                static gs_vec4f compute_default_margin(float _BorderWidth, float _BorderRadius);
-                static gs_vec4f compute_default_padding(float _BorderWidth);
-                static float    compute_text_line_height(float _BorderWidth, float _BorderRadius, float _FontSize);
-                static gs_vec2f compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings);
-            
+                static gs_vec4f   compute_default_margin(float _BorderWidth, float _BorderRadius);
+                static gs_vec4f   compute_default_padding(float _BorderWidth);
+                static float      compute_text_line_height(float _BorderWidth, float _BorderRadius, float _FontSize);
+                static gs_vec2f   compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings);
+                static gs_2d_boxf compute_margin_box(const gs_2d_boxf& _Box, const gs_vec4f& _Margin);
+
                 static UIStyle render_request_node_style(const UIController* _Context, const UINode* _Target);
 
                 static void layout_nodes_as_panel(
@@ -127,6 +128,17 @@ gs_vec2f Helpers::compute_aligned_position(const gs_2d_boxf& _MarginBox, const g
     return gs_vec2f(x, y);
 };
 
+gs_2d_boxf Helpers::compute_margin_box(const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Margin)
+{
+    // extract margin
+    float topMargin     = _Margin.x;
+    float leftMargin    = _Margin.y;
+    float rightMargin   = _Margin.z;
+    float bottomMargin  = _Margin.w;
+
+    return gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
+}
+
 UIStyle Helpers::render_request_node_style(const UIController* _Context, const UINode* _Target)
 {
     if(_Context == nullptr || _Target == nullptr)
@@ -152,21 +164,9 @@ void Helpers::layout_nodes_as_panel(
     if(_Context == nullptr || _Target == nullptr)
         return;
 
-    // extract padding
-    float topPadding    = _Padding.x;
-    float leftPadding   = _Padding.y;
-    float rightPadding  = _Padding.z;
-    float bottomPadding = _Padding.w;
-    
-    // extract margin
-    float topMargin     = _Margin.x;
-    float leftMargin    = _Margin.y;
-    float rightMargin   = _Margin.z;
-    float bottomMargin  = _Margin.w;
-
     // layout children
-    gs_2d_boxf marginBox  = gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
-    gs_2d_boxf paddingBox = gs_2d_boxf(marginBox.Min + gs_vec2f(leftPadding, topPadding), marginBox.Max - gs_vec2f(rightPadding, bottomPadding));
+    gs_2d_boxf marginBox  = compute_margin_box(_BoundingBox, _Margin);
+    gs_2d_boxf paddingBox = compute_margin_box(marginBox, _Padding);
     gs_vec2f   position   = paddingBox.Min;
     gs_2d_boxf contentBox = gs_2d_boxf(position, position);
 
@@ -223,15 +223,9 @@ void Helpers::layout_nodes_as_scroll_area(
     float leftPadding   = _Padding.y;
     float rightPadding  = _Padding.z;
     float bottomPadding = _Padding.w;
-    
-    // extract margin
-    float topMargin     = _Margin.x;
-    float leftMargin    = _Margin.y;
-    float rightMargin   = _Margin.z;
-    float bottomMargin  = _Margin.w;
 
-    gs_2d_boxf marginBox  = gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
-    gs_2d_boxf paddingBox = gs_2d_boxf(marginBox.Min + gs_vec2f(leftPadding, topPadding), marginBox.Max - gs_vec2f(rightPadding, bottomPadding));
+    gs_2d_boxf marginBox  = compute_margin_box(_BoundingBox, _Margin);
+    gs_2d_boxf paddingBox = compute_margin_box(marginBox, _Padding);
     gs_vec2f   origin     = paddingBox.Min + _Offset;
     gs_vec2f   position  = origin;
     float      maxHeight = 0.f;
@@ -271,15 +265,7 @@ void Helpers::layout_nodes_as_vertical_stack(
 
     // extract padding
     float topPadding    = _Padding.x;
-    float leftPadding   = _Padding.y;
-    float rightPadding  = _Padding.z;
     float bottomPadding = _Padding.w;
-    
-    // extract margin
-    float topMargin     = _Margin.x;
-    float leftMargin    = _Margin.y;
-    float rightMargin   = _Margin.z;
-    float bottomMargin  = _Margin.w;
 
     // compute total size
     gs_vec2f totalsize  = gs_vec2f(0.f, 0.f);
@@ -299,8 +285,8 @@ void Helpers::layout_nodes_as_vertical_stack(
     totalsize += gs_vec2f(0.f, (float)(childCount - 1) * (topPadding + bottomPadding) * 0.5f);
 
     // layout children
-    gs_2d_boxf marginBox  = gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
-    gs_2d_boxf paddingBox = gs_2d_boxf(marginBox.Min + gs_vec2f(leftPadding, topPadding), marginBox.Max - gs_vec2f(rightPadding, bottomPadding));
+    gs_2d_boxf marginBox  = compute_margin_box(_BoundingBox, _Margin);
+    gs_2d_boxf paddingBox = compute_margin_box(marginBox, _Padding);
     gs_vec2f   scale      = paddingBox.size() / gs_vec2f(gs_max(totalsize.x, 1.f), gs_max(totalsize.y, 1.f));
     gs_vec2f   position   = paddingBox.Min;
     gs_2d_boxf contentBox = gs_2d_boxf(position, position);
@@ -357,16 +343,8 @@ void Helpers::layout_nodes_as_horizontal_stack(
         return;
 
     // extract padding
-    float topPadding    = _Padding.x;
     float leftPadding   = _Padding.y;
     float rightPadding  = _Padding.z;
-    float bottomPadding = _Padding.w;
-    
-    // extract margin
-    float topMargin     = _Margin.x;
-    float leftMargin    = _Margin.y;
-    float rightMargin   = _Margin.z;
-    float bottomMargin  = _Margin.w;
 
     // compute total size
     gs_vec2f totalsize  = gs_vec2f(0.f, 0.f);
@@ -386,8 +364,8 @@ void Helpers::layout_nodes_as_horizontal_stack(
     totalsize += gs_vec2f((float)(childCount - 1) * (leftPadding + rightPadding) * 0.5f, 0.f);
 
     // layout children
-    gs_2d_boxf marginBox  = gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
-    gs_2d_boxf paddingBox = gs_2d_boxf(marginBox.Min + gs_vec2f(leftPadding, topPadding), marginBox.Max - gs_vec2f(rightPadding, bottomPadding));
+    gs_2d_boxf marginBox  = compute_margin_box(_BoundingBox, _Margin);
+    gs_2d_boxf paddingBox = compute_margin_box(marginBox, _Padding);
     gs_vec2f   scale      = paddingBox.size() / gs_vec2f(gs_max(totalsize.x, 1.f), gs_max(totalsize.y, 1.f));
     gs_vec2f   position   = paddingBox.Min;
     gs_2d_boxf contentBox = gs_2d_boxf(position, position);
@@ -1109,16 +1087,83 @@ public:
 class UIScrollArea : public UIPanel
 {
 public:
+
+    // nested types
+    struct ScrollBar final
+    {
+        void compute(
+            const gs_vec2f& _ScrollbarMinimumValue,
+            const gs_vec2f& _ScrollbarMaximumValue,
+            const gs_vec2f& _TotalContentSize,
+            const gs_vec2f& _ScrollbarMinimumSize)
+        {
+            PositionScale     = calculate_scrollbar_slider_position_scale(_ScrollbarMinimumValue, _ScrollbarMaximumValue, _TotalContentSize);
+            ConstrainedSize   = calculate_scrollbar_length(_ScrollbarMinimumValue, _ScrollbarMaximumValue, _TotalContentSize, _ScrollbarMinimumSize);
+            UnconstrainedSize = calculate_scrollbar_length(_ScrollbarMinimumValue, _ScrollbarMaximumValue, _TotalContentSize, gs_vec2f(0.f, 0.f));
+        }
+
+        void reset()
+        {
+            Position          = gs_vec2f(0.f, 0.f);
+            PositionScale     = gs_vec2f(1.f, 1.f);
+            PreviousPosition  = gs_vec2f(0.f, 0.f);
+            ConstrainedSize   = gs_vec2f(0.f, 0.f);
+            UnconstrainedSize = gs_vec2f(0.f, 0.f);
+        }
+
+        // info
+        gs_vec2f Position          = gs_vec2f(0.f, 0.f);
+        gs_vec2f PositionScale     = gs_vec2f(1.f, 1.f);
+        gs_vec2f PreviousPosition  = gs_vec2f(0.f, 0.f);
+        gs_vec2f ConstrainedSize   = gs_vec2f(0.f, 0.f);
+        gs_vec2f UnconstrainedSize = gs_vec2f(0.f, 0.f);
+
+    private:
+
+        gs_vec2f calculate_scrollbar_length(
+            const gs_vec2f& _ScrollbarMinimumValue,
+            const gs_vec2f& _ScrollbarMaximumValue,
+            const gs_vec2f& _TotalContentSize,
+            const gs_vec2f& _ScrollbarMinimumSize)
+        {
+            gs_vec2f total = gs_vec2f(gs_max(_TotalContentSize.x, 0.01f), gs_max(_TotalContentSize.y, 0.01f));
+            gs_vec2f delta = gs_vec2f(gs_max(gs_abs(_ScrollbarMaximumValue.x - _ScrollbarMinimumValue.x), 0.01f), gs_max(gs_abs(_ScrollbarMaximumValue.y - _ScrollbarMinimumValue.y), 0.01f));
+
+            return gs_vec2f(
+                gs_min(gs_max(delta.x / gs_abs(total.x) * _ScrollbarMaximumValue.x, _ScrollbarMinimumSize.x), _ScrollbarMaximumValue.x),
+                gs_min(gs_max(delta.y / gs_abs(total.y) * _ScrollbarMaximumValue.y, _ScrollbarMinimumSize.y), _ScrollbarMaximumValue.y));
+        };
+
+        gs_vec2f calculate_scrollbar_slider_position_scale(
+            const gs_vec2f& _ScrollbarMinimumValue,
+            const gs_vec2f& _ScrollbarMaximumValue,
+            const gs_vec2f& _TotalContentSize)
+        {
+            gs_vec2f total = gs_vec2f(gs_max(gs_abs(_TotalContentSize.x), 0.01f), gs_max(gs_abs(_TotalContentSize.y), 0.01f));
+            gs_vec2f delta = gs_vec2f(gs_max(gs_abs(_ScrollbarMaximumValue.x - _ScrollbarMinimumValue.x), 0.01f), gs_max(gs_abs(_ScrollbarMaximumValue.y - _ScrollbarMinimumValue.y), 0.01f));
+            gs_vec2f scale = gs_vec2f(total / delta);
+
+            return gs_vec2f(gs_max(scale.x, 1.f), gs_max(scale.y, 1.f));
+        };
+    };
+
+    //
     UIScrollArea(std::string_view _ID) : UIPanel(_ID){}
     virtual ~UIScrollArea(){}
 
     virtual void layout (UIController* _Controller) override
     {
+        ScrollBar.compute(
+            gs_vec2f(0.f, 0.f),
+            State.BoundingBox.size(),
+            ContentBox.size(),
+            gs_vec2f(32.f));
+
         Helpers::layout_nodes_as_scroll_area(
             _Controller,
             this,
             State.BoundingBox,
-            Offset,
+            ScrollBar.Position * ScrollBar.PositionScale,
             gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
             gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
             Settings);
@@ -1126,20 +1171,24 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
-        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed(
-            ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonMiddle))
-        {
-            LastOffset = Offset;
-        }
+        //ScrollBar.UnconstrainedSize
 
-        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down(
-            ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonMiddle))
-        {
-            Offset =
-                LastOffset +
-                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta();
-            return;
-        }
+        // if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed(
+        //     ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonMiddle))
+        // {
+        //     LastOffset = Offset;
+        // }
+
+        // if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down(
+        //     ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonMiddle))
+        // {
+        //     Offset = gs_clamp(
+        //         LastOffset + Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta(),
+        //         ContentBox.size() * (-1.f),
+        //         ContentBox.size() * (+1.f));
+
+        //     return;
+        // }
 
         UIPanel::events(_Controller);
     }
@@ -1151,16 +1200,50 @@ public:
 
         UIPanel::gizmos(_Controller);
 
-        _Controller->m_Renderer->push_rectangle_filled(
-            ContentBox.Min,
-            ContentBox.Max,
-            Helpers::gizmo_color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
-            0.f);
+        UIStyle style = Helpers::render_request_node_style(_Controller, this);
+
+        // process vertical scrollbar
+        if(gs_2d_boxf verticalScrollBar = gs_2d_boxf(
+                gs_vec2f(State.BoundingBox.Max.x - style.Border.radius() * 2.f, State.BoundingBox.Min.y),
+                gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
+                verticalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()))
+        {
+            // scrool area
+            {
+                // fill
+                _Controller->m_Renderer->push_rectangle_filled(
+                    verticalScrollBar.Min,
+                    verticalScrollBar.Max,
+                    style.Border.color(),
+                    _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                    style.Border.radius());  
+
+                // border
+                _Controller->m_Renderer->push_rectangle_filled(
+                    verticalScrollBar.Min + style.Border.width(),
+                    verticalScrollBar.Max - style.Border.width(),
+                    style.Background.color(),
+                    _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                    style.Border.radius()); 
+            }
+
+            // scroll bar
+            {
+                // _Controller->m_Renderer->push_rectangle_filled(
+                //     verticalScrollBar.Min + ScrollBar.Position,
+                //     verticalScrollBar.Max + ScrollBar.Position + ScrollBar.ConstrainedSize,
+                //     style.Background.color(),
+                //     _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                //     style.Border.radius()); 
+            }
+        }
+
+        // // process horizontal scrollbar
     }
 
-    gs_vec2f Offset    {gs_vec2f(0.f, 0.f)};
-    gs_vec2f LastOffset{gs_vec2f(0.f, 0.f)};
+    // gs_vec2f  Offset    {gs_vec2f(0.f, 0.f)};
+    // gs_vec2f  LastOffset{gs_vec2f(0.f, 0.f)};
+    ScrollBar ScrollBar;
 };
 
 // Widgets
