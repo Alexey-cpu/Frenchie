@@ -20,6 +20,115 @@ namespace Frenchie
             class UISystem;
             class UIController;
 
+            struct UIBackgroundStyle final
+            {
+            public:
+                UIBackgroundStyle(
+                    gs_color                           _Color   = gs_color_rgb(128, 128, 128),
+                    ApplicationRenderingBackendTexture _Texture = ApplicationRenderingBackendTexture()) :
+                    Color(_Color),
+                    Texture(_Texture){}
+                ~UIBackgroundStyle(){}
+                gs_color                           color()   const{ return Color;   }
+                ApplicationRenderingBackendTexture texture() const{ return Texture; }
+
+            private:
+                gs_color                           Color   {gs_color_rgb(128, 128, 128)};
+                ApplicationRenderingBackendTexture Texture {ApplicationRenderingBackendTexture()};
+            };
+
+            struct UIBorderStyle final
+            {
+                UIBorderStyle(
+                    float    _Width = 4.f,
+                    float    _Radius = 16.f,
+                    gs_color _Color = gs_color_rgb(32, 32, 32)) :
+                        Width (_Width),
+                        Radius(_Radius),
+                        Color (_Color){}
+                ~UIBorderStyle(){}
+
+                float    width () const { return gs_clamp(Width, 4.f, 16.f); }
+                float    radius() const { return gs_clamp(Radius, 4.f, 32.f);}
+                gs_color color () const { return Color; };
+
+            private:
+                float    Width {8.f};
+                float    Radius{0.f};
+                gs_color Color {gs_color_rgb(32, 32, 32)};
+            };
+
+            struct UIFontStyle final
+            {
+            public:
+                UIFontStyle(
+                    gs_color                        _Color  = gs_color_rgb(255, 255, 255),
+                    float                           _Height = 32.f,
+                    ApplicationRenderingBackendFont _Font   = ApplicationRenderingBackendFont()) :
+                    Color(_Color),
+                    Size(_Height),
+                    Font(_Font){}
+                ~UIFontStyle(){}
+
+                gs_color                        color() const { return Color; }
+                float                           size()  const { return gs_clamp(Size, 16.f, 64.f);}
+                ApplicationRenderingBackendFont font()  const { return Font;}
+
+            private:
+                gs_color                        Color {gs_color_rgb(255, 255, 255)};
+                float                           Size  {32.f};
+                ApplicationRenderingBackendFont Font  {ApplicationRenderingBackendFont()};
+            };
+
+            class UIStyle final
+            {
+            public:
+                UIBackgroundStyle Background;
+                UIBorderStyle     Border;
+                UIFontStyle       Font;
+
+                UIStyle(
+                    const UIBackgroundStyle&   _Background = UIBackgroundStyle(),
+                    const UIBorderStyle& _Border     = UIBorderStyle(),
+                    const UIFontStyle&   _Font       = UIFontStyle()) :
+                        Background(_Background),
+                        Border(_Border),
+                        Font(_Font){}
+                ~UIStyle(){}
+            };
+
+            class UISkin final
+            {
+            public:
+                struct
+                {
+                    mutable UIStyle NormalStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle HoveredStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle PressedStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+
+                } Buttons;
+            };
+
             class UINode
             {
             public:
@@ -59,78 +168,6 @@ namespace Frenchie
                     int        Thickness  {0};
                 };
 
-                struct UIStyleInfo final
-                {
-                    struct FillInfo final
-                    {
-                    public:
-                        FillInfo(
-                            gs_color                           _Color   = gs_color_rgb(128, 128, 128),
-                            ApplicationRenderingBackendTexture _Texture = ApplicationRenderingBackendTexture()) :
-                            Color(_Color),
-                            Texture(_Texture){}
-                        ~FillInfo(){}
-                        gs_color                           color()   const{ return Color;   }
-                        ApplicationRenderingBackendTexture texture() const{ return Texture; }
-
-                    private:
-                        gs_color                           Color   {gs_color_rgb(128, 128, 128)};
-                        ApplicationRenderingBackendTexture Texture {ApplicationRenderingBackendTexture()};
-                    } Background;
-
-                    struct BorderInfo final
-                    {
-                        BorderInfo(
-                            float    _Width = 4.f,
-                            float    _Radius = 16.f,
-                            gs_color _Color = gs_color_rgb(32, 32, 32)) :
-                                Width (_Width),
-                                Radius(_Radius),
-                                Color (_Color){}
-                        ~BorderInfo(){}
-
-                        float    width () const { return gs_clamp(Width, 4.f, 16.f); }
-                        float    radius() const { return gs_clamp(Radius, 4.f, 32.f);}
-                        gs_color color () const { return Color; };
-
-                    private:
-                        float    Width {8.f};
-                        float    Radius{0.f};
-                        gs_color Color {gs_color_rgb(32, 32, 32)};
-                    } Border;
-
-                    struct FontInfo final
-                    {
-                    public:
-                        FontInfo(
-                            gs_color                        _Color   = gs_color_rgb(255, 255, 255),
-                            float                           _Height  = 32.f,
-                            ApplicationRenderingBackendFont _FontRef = ApplicationRenderingBackendFont()) :
-                            Color(_Color),
-                            Height(_Height),
-                            FontRef(_FontRef){}
-                        ~FontInfo(){}
-
-                        gs_color                        color()  const { return Color; }
-                        float                           height() const { return gs_clamp(Height, 16.f, 64.f);}
-                        ApplicationRenderingBackendFont font()   const { return FontRef;}
-
-                    private:
-                        gs_color                        Color  {gs_color_rgb(255, 255, 255)};
-                        float                           Height {32.f};
-                        ApplicationRenderingBackendFont FontRef{ApplicationRenderingBackendFont()};
-                    } Font;
-
-                    UIStyleInfo(
-                        const FillInfo&   _Background = FillInfo(),
-                        const BorderInfo& _Border     = BorderInfo(),
-                        const FontInfo&   _Font       = FontInfo()) :
-                            Background(_Background),
-                            Border(_Border),
-                            Font(_Font){}
-                    ~UIStyleInfo(){}
-                };
-
                 UINode(std::string_view _ID);
                 ~UINode();
 
@@ -162,60 +199,30 @@ namespace Frenchie
 
                 float maximum_font_height() const
                 {
-                    return gs_max(NormalStyle.Font.height(), HoveredStyle.Font.height(), PressedStyle.Font.height());
+                    return gs_max(NormalStyle.Font.size(), HoveredStyle.Font.size(), PressedStyle.Font.size());
                 }
 
                 // info
-                mutable Data         State;
-                mutable Data         Cache;
-                mutable UIStyleInfo  NormalStyle;
-                mutable UIStyleInfo  HoveredStyle;
-                mutable UIStyleInfo  PressedStyle;
-                mutable UINode*      Parent              {nullptr};
-                mutable int          Settings            {Settings_::Defaults};
-                mutable int          Events              {Events_::None};
-                mutable int          Order               {0};
-                mutable gs_2d_boxf   ContentBox          {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
-                mutable gs_vec2f     MinimumSize         {gs_vec2f(4.f, 4.f)};
-                mutable gs_vec2f     MaximumSize         {gs_vec2f(512.f, 512.f)};
-                mutable gs_vec4f     Padding             {gs_vec4f(0.f)};
-                mutable gs_vec4f     Margin              {gs_vec4f(0.f)};
+                mutable Data       State;
+                mutable Data       Cache;
+                mutable UIStyle    NormalStyle;
+                mutable UIStyle    HoveredStyle;
+                mutable UIStyle    PressedStyle;
+                mutable UINode*    Parent         {nullptr};
+                mutable int        Settings       {Settings_::Defaults};
+                mutable int        Events         {Events_::None};
+                mutable int        Order          {0};
+                mutable int        Indent         {0};
+                mutable int        Line           {1};
+                mutable gs_2d_boxf ContentBox     {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
+                mutable gs_vec2f   MinimumSize    {gs_vec2f(4.f, 4.f)};
+                mutable gs_vec2f   MaximumSize    {gs_vec2f(2048.f, 1024.f)};
+                mutable gs_vec4f   Padding        {gs_vec4f(0.f)};
+                mutable gs_vec4f   Margin         {gs_vec4f(0.f)};
 
             //private:
                 mutable std::string ID;
                 mutable bool        Enabled{true};
-            };
-
-            class UITheme final
-            {
-            public:
-                struct
-                {
-                    mutable UINode::UIStyleInfo NormalStyle
-                    {
-                        UINode::UIStyleInfo(
-                            UINode::UIStyleInfo::FillInfo  (gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
-                            UINode::UIStyleInfo::BorderInfo(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UINode::UIStyleInfo::FontInfo  (gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UINode::UIStyleInfo HoveredStyle
-                    {
-                        UINode::UIStyleInfo(
-                            UINode::UIStyleInfo::FillInfo  (gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
-                            UINode::UIStyleInfo::BorderInfo(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UINode::UIStyleInfo::FontInfo  (gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UINode::UIStyleInfo PressedStyle
-                    {
-                        UINode::UIStyleInfo(
-                            UINode::UIStyleInfo::FillInfo  (gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
-                            UINode::UIStyleInfo::BorderInfo(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UINode::UIStyleInfo::FontInfo  (gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
-                    };
-
-                } Buttons;
             };
 
             class UISystem
@@ -372,9 +379,13 @@ namespace Frenchie
                 //------------------------------------------------------------------------------------------------------
                 // nodes API
                 //------------------------------------------------------------------------------------------------------
-                void next_node_normal_style (const UINode::UIStyleInfo&);
-                void next_node_hovered_style(const UINode::UIStyleInfo&);
-                void next_node_pressed_style(const UINode::UIStyleInfo&);
+                void next_node_normal_style (const UIStyle&);
+                void next_node_hovered_style(const UIStyle&);
+                void next_node_pressed_style(const UIStyle&);
+
+                void next_indent(const int = 64);
+                void next_line(const int = 1);
+                void same_line();
 
                 bool is_next_node_normal_style_overriden () const;
                 bool is_next_node_hovered_style_overriden() const;
@@ -388,9 +399,9 @@ namespace Frenchie
                     return dynamic_cast<Type*>(!m_Stack.empty() ? m_Stack[m_Stack.size() - 1] : nullptr);
                 }
 
-                UITheme& theme() const
+                UISkin& skin() const
                 {
-                    return m_Theme;
+                    return m_Skin;
                 }
 
                 //------------------------------------------------------------------------------------------------------
@@ -417,7 +428,7 @@ namespace Frenchie
                 std::string_view absorb_text(const std::string_view _Text);
 
                 mutable std::string                                    m_Text;
-                mutable UITheme                                        m_Theme;
+                mutable UISkin                                         m_Skin;
                 mutable std::map<std::string, std::shared_ptr<UINode>> m_Cache;
                 mutable std::vector<UINode*>                           m_Stack;
                 mutable std::vector<UINode*>                           m_Tree;

@@ -32,12 +32,21 @@ namespace Frenchie
                 static float    compute_text_line_height(float _BorderWidth, float _BorderRadius, float _FontSize);
                 static gs_vec2f compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings);
             
-                static UINode::UIStyleInfo render_request_node_style(const UIController* _Context, const UINode* _Target);
+                static UIStyle render_request_node_style(const UIController* _Context, const UINode* _Target);
 
                 static void layout_nodes_as_panel(
                     const UIController* _Context,
                     const UINode*       _Target,
                     const gs_2d_boxf&   _BoundingBox,
+                    const gs_vec4f&     _Padding,
+                    const gs_vec4f&     _Margin,
+                    const int           _Settings);
+
+                static void layout_nodes_as_scroll_area(
+                    const UIController* _Context,
+                    const UINode*       _Target,
+                    const gs_2d_boxf&   _BoundingBox,
+                    const gs_vec2f&     _Offset,
                     const gs_vec4f&     _Padding,
                     const gs_vec4f&     _Margin,
                     const int           _Settings);
@@ -118,10 +127,10 @@ gs_vec2f Helpers::compute_aligned_position(const gs_2d_boxf& _MarginBox, const g
     return gs_vec2f(x, y);
 };
 
-UINode::UIStyleInfo Helpers::render_request_node_style(const UIController* _Context, const UINode* _Target)
+UIStyle Helpers::render_request_node_style(const UIController* _Context, const UINode* _Target)
 {
     if(_Context == nullptr || _Target == nullptr)
-        return UINode::UIStyleInfo();
+        return UIStyle();
 
     if(!_Target->visible_box(_Context).contains(_Context->m_Renderer->get_cursor_postion()))
         return _Target->NormalStyle;
@@ -195,6 +204,58 @@ void Helpers::layout_nodes_as_panel(
                 position + gs_clamp(paddingBox.size(), _Node->MinimumSize, _Node->MaximumSize));
         }
     );
+}
+
+void Helpers::layout_nodes_as_scroll_area(
+    const UIController* _Context,
+    const UINode*       _Target,
+    const gs_2d_boxf&   _BoundingBox,
+    const gs_vec2f&     _Offset,
+    const gs_vec4f&     _Padding,
+    const gs_vec4f&     _Margin,
+    const int           _Settings)
+{
+    if(_Context == nullptr || _Target == nullptr)
+        return;
+    
+    // extract padding
+    float topPadding    = _Padding.x;
+    float leftPadding   = _Padding.y;
+    float rightPadding  = _Padding.z;
+    float bottomPadding = _Padding.w;
+    
+    // extract margin
+    float topMargin     = _Margin.x;
+    float leftMargin    = _Margin.y;
+    float rightMargin   = _Margin.z;
+    float bottomMargin  = _Margin.w;
+
+    gs_2d_boxf marginBox  = gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
+    gs_2d_boxf paddingBox = gs_2d_boxf(marginBox.Min + gs_vec2f(leftPadding, topPadding), marginBox.Max - gs_vec2f(rightPadding, bottomPadding));
+    gs_vec2f   origin     = paddingBox.Min + _Offset;
+    gs_vec2f   position  = origin;
+    float      maxHeight = 0.f;
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            maxHeight = gs_max(maxHeight, _Node->State.BoundingBox.height());
+
+            _Node->State.BoundingBox = gs_2d_boxf(
+                position,
+                position + gs_clamp(_Node->State.BoundingBox.size(), _Node->MinimumSize, _Node->MaximumSize));
+
+            if(_Node->Line > 0)
+            {
+                position = gs_vec2f(origin.x + _Node->Indent, position.y + maxHeight * _Node->Line + (topPadding - bottomPadding));
+                maxHeight = 0.f;
+            }
+            else
+            {
+                position += gs_vec2f(_Node->State.BoundingBox.size().x + (leftPadding - rightPadding) + _Node->Indent, 0.f);
+            }
+        });
 }
 
 void Helpers::layout_nodes_as_vertical_stack(
@@ -752,9 +813,27 @@ void UINode::measure(UIController* _Controller)
     if(_Controller == nullptr)
         return;
 
+    std::optional<gs_2d_boxf> box;
+
     _Controller->foreach_node_of(
         this,
-        [this, _Controller](UINode* _Node){ContentBox = gs_2d_boxf(_Node->State.BoundingBox.Min, _Node->State.BoundingBox.Max);});
+        [this, _Controller, &box](UINode* _Node)
+        {
+            if(!box.has_value())
+            {
+                box = _Node->State.BoundingBox;
+            }
+            else
+            {
+                box = gs_2d_boxf(
+                    box.value().Min,
+                    box.value().Max,
+                    _Node->State.BoundingBox.Min,
+                    _Node->State.BoundingBox.Max);
+            }
+        });
+
+    ContentBox = !box.has_value() ? gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min) : box.value();
 }
 
 void UINode::layout (UIController* _Controller)
@@ -1027,13 +1106,74 @@ public:
     }
 };
 
+class UIScrollArea : public UIPanel
+{
+public:
+    UIScrollArea(std::string_view _ID) : UIPanel(_ID){}
+    virtual ~UIScrollArea(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        Helpers::layout_nodes_as_scroll_area(
+            _Controller,
+            this,
+            State.BoundingBox,
+            Offset,
+            gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
+            Settings);
+    }
+
+    virtual void events (UIController* _Controller) override
+    {
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed(
+            ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonMiddle))
+        {
+            LastOffset = Offset;
+        }
+
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down(
+            ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonMiddle))
+        {
+            Offset =
+                LastOffset +
+                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta();
+            return;
+        }
+
+        UIPanel::events(_Controller);
+    }
+
+    virtual void gizmos (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        UIPanel::gizmos(_Controller);
+
+        _Controller->m_Renderer->push_rectangle_filled(
+            ContentBox.Min,
+            ContentBox.Max,
+            Helpers::gizmo_color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            0.f);
+    }
+
+    gs_vec2f Offset    {gs_vec2f(0.f, 0.f)};
+    gs_vec2f LastOffset{gs_vec2f(0.f, 0.f)};
+};
+
 // Widgets
 
 // UIPushButton
 class UIPushButton : public UINode
 {
 public:
-    UIPushButton(const std::string_view _ID) : UINode(_ID){}
+    UIPushButton(const std::string_view _ID) : UINode(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 128.f));
+    }
+
     virtual ~UIPushButton(){}
 
     virtual void layout (UIController* _Controller) override{(void)_Controller;}
@@ -1065,15 +1205,18 @@ public:
         gs_2d_boxf textBoundingBox = _Controller->m_Renderer->calculate_bounding_box(
             Label.begin(),
             Label.end(),
-            style.Font.height(),
+            style.Font.size(),
             style.Font.font());
 
         _Controller->m_Renderer->push_text_wrapped(
-            State.BoundingBox.center() - textBoundingBox.size() * 0.5f,
+            gs_clamp(
+                State.BoundingBox.center() - textBoundingBox.size() * 0.5f,
+                State.BoundingBox.Min + style.Border.width(),
+                State.BoundingBox.Max - style.Border.width()),
             Label.begin(),
             Label.end(),
             State.BoundingBox,
-            style.Font.height(),
+            style.Font.size(),
             style.Font.color(),
             _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
             style.Font.font());
@@ -1380,11 +1523,11 @@ public:
 
         _Controller->foreach_node_of(
             nullptr,
-            [this, _Controller](UINode* _Node){measure(_Controller, _Node);});
-        
+            [this, _Controller](UINode* _Node){layout (_Controller, _Node);});
+
         _Controller->foreach_node_of(
             nullptr,
-            [this, _Controller](UINode* _Node){layout (_Controller, _Node);});
+            [this, _Controller](UINode* _Node){measure(_Controller, _Node);});
     }
 
 private:
@@ -1478,6 +1621,8 @@ public:
             _Node->State.Depth     = 0;
             _Node->State.Thickness = 0;
             _Node->Parent          = nullptr;
+            _Node->Indent          = 0;
+            _Node->Line            = 1;
         });
 
         reset();
@@ -1488,6 +1633,9 @@ public:
         m_NormalStyle.reset();
         m_HoveredStyle.reset();
         m_PressedStyle.reset();
+
+        m_Line.reset();
+        m_Indent.reset();
     }
 
     bool has_normal_style() const
@@ -1505,22 +1653,32 @@ public:
         return m_HoveredStyle.has_value();
     }
 
-    void set_normal_style(const UINode::UIStyleInfo& _Style)
+    void set_normal_style(const UIStyle& _Style)
     {
         m_NormalStyle = _Style;
     }
 
-    void set_hovered_style(const UINode::UIStyleInfo& _Style)
+    void set_hovered_style(const UIStyle& _Style)
     {
         m_HoveredStyle = _Style;
     }
 
-    void set_pressed_style(const UINode::UIStyleInfo& _Style)
+    void set_pressed_style(const UIStyle& _Style)
     {
         m_PressedStyle = _Style;
     }
 
-    void submit_style_to_node(UINode* _Node)
+    void set_indent(const int _Indent)
+    {
+        m_Indent = _Indent;
+    }
+
+    void set_line(const int _Line)
+    {
+        m_Line = _Line;
+    }
+
+    void submit_to_node(UINode* _Node)
     {
         if(_Node == nullptr)
             return;
@@ -1536,12 +1694,23 @@ public:
         if(m_PressedStyle.has_value())
             _Node->PressedStyle = m_PressedStyle.value();
         m_PressedStyle.reset();
+
+        // if(m_Line.has_value())
+        //     _Node->Line = m_Line.value();
+        // m_Line.reset();
+
+        // if(m_Indent.has_value())
+        //     _Node->Line = m_Indent.value();
+        // m_Indent.reset();
     }
 
 private:
-    std::optional<UINode::UIStyleInfo> m_NormalStyle;
-    std::optional<UINode::UIStyleInfo> m_HoveredStyle;
-    std::optional<UINode::UIStyleInfo> m_PressedStyle;
+    std::optional<UIStyle> m_NormalStyle;
+    std::optional<UIStyle> m_HoveredStyle;
+    std::optional<UIStyle> m_PressedStyle;
+
+    std::optional<int>     m_Line;
+    std::optional<int>     m_Indent;
 };
 
 // UIController
@@ -1562,22 +1731,40 @@ bool UIController::allows_multiple_instances() const
     return false;
 }
 
-void UIController::next_node_normal_style(const UINode::UIStyleInfo& _Style)
+void UIController::next_node_normal_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_normal_style(_Style);
 }
 
-void UIController::next_node_hovered_style(const UINode::UIStyleInfo& _Style)
+void UIController::next_node_hovered_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_hovered_style(_Style);
 }
 
-void UIController::next_node_pressed_style(const UINode::UIStyleInfo& _Style)
+void UIController::next_node_pressed_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_normal_style(_Style);
+}
+
+void UIController::next_indent(const int _Value)
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_indent(_Value);
+}
+
+void UIController::next_line(const int _Value)
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_line(_Value);
+}
+
+void UIController::same_line()
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_line(0);
 }
 
 bool UIController::is_next_node_normal_style_overriden() const
@@ -1605,7 +1792,7 @@ void UIController::setup_node(UINode* _Node)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
     {
-        found->submit_style_to_node(_Node);
+        found->submit_to_node(_Node);
         found->reset();
     }
 }
@@ -1617,26 +1804,56 @@ std::string UIController::next_node_id(const std::string_view _ID)
     return std::string(_ID);
 }
 
-bool UIController::begin_panel(const std::string_view _ID) { return begin_node<UIPanel>(_ID); }
-bool UIController::begin_scroll_area(const std::string_view _ID){ return false; }
-bool UIController::begin_vertical_stack(const std::string_view _ID) { return begin_node<UIVerticalStack>(_ID); }
-bool UIController::begin_horizontal_stack(const std::string_view _ID) { return begin_node<UIHorizontalStack>(_ID); }
+bool UIController::begin_panel(const std::string_view _ID)
+{
+    return begin_node<UIPanel>(_ID);
+}
 
-void UIController::end_panel() { end_node<UIPanel>(); }
-void UIController::end_scroll_area() { }
-void UIController::end_vertical_stack() { end_node<UIVerticalStack>(); }
-void UIController::end_horizontal_stack() { end_node<UIHorizontalStack>(); }
+bool UIController::begin_scroll_area(const std::string_view _ID)
+{
+    return begin_node<UIScrollArea>(_ID);
+}
+
+bool UIController::begin_vertical_stack(const std::string_view _ID)
+{
+    return begin_node<UIVerticalStack>(_ID);
+}
+
+bool UIController::begin_horizontal_stack(const std::string_view _ID)
+{
+    return begin_node<UIHorizontalStack>(_ID);
+}
+
+void UIController::end_panel()
+{
+    end_node<UIPanel>();
+}
+
+void UIController::end_scroll_area()
+{
+    end_node<UIScrollArea>();
+}
+
+void UIController::end_vertical_stack()
+{
+    end_node<UIVerticalStack>();
+}
+
+void UIController::end_horizontal_stack()
+{
+    end_node<UIHorizontalStack>();
+}
 
 bool UIController::check_box(const std::string_view _ID, bool* _Checked)
 {
     if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(theme().Buttons.NormalStyle);
+        next_node_normal_style(skin().Buttons.NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(theme().Buttons.HoveredStyle);
+        next_node_hovered_style(skin().Buttons.HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(theme().Buttons.PressedStyle);
+        next_node_pressed_style(skin().Buttons.PressedStyle);
 
     if(begin_node<UICheckBox>(_ID))
     {
@@ -1652,13 +1869,13 @@ bool UIController::check_box(const std::string_view _ID, bool* _Checked)
 bool UIController::push_button(const std::string_view _ID, const std::string& _Label)
 {
     if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(theme().Buttons.NormalStyle);
+        next_node_normal_style(skin().Buttons.NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(theme().Buttons.HoveredStyle);
+        next_node_hovered_style(skin().Buttons.HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(theme().Buttons.PressedStyle);
+        next_node_pressed_style(skin().Buttons.PressedStyle);
 
     if(begin_node<UIPushButton>(_ID))
     {
@@ -1674,13 +1891,13 @@ bool UIController::push_button(const std::string_view _ID, const std::string& _L
 bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
 {
     if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(theme().Buttons.NormalStyle);
+        next_node_normal_style(skin().Buttons.NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(theme().Buttons.HoveredStyle);
+        next_node_hovered_style(skin().Buttons.HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(theme().Buttons.PressedStyle);
+        next_node_pressed_style(skin().Buttons.PressedStyle);
 
     if(begin_node<UIRadioButton>(_ID))
     {
@@ -1696,13 +1913,13 @@ bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
 bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
 {
     if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(theme().Buttons.NormalStyle);
+        next_node_normal_style(skin().Buttons.NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(theme().Buttons.HoveredStyle);
+        next_node_hovered_style(skin().Buttons.HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(theme().Buttons.PressedStyle);
+        next_node_pressed_style(skin().Buttons.PressedStyle);
 
     if(begin_node<UISliderButton>(_ID))
     {
