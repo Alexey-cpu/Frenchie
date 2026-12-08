@@ -1046,6 +1046,227 @@ public:
     }
 };
 
+// UIScrollArea
+class UIScrollArea : public UIPanel
+{
+public:
+
+    //
+    UIScrollArea(std::string_view _ID) : UIPanel(_ID){}
+    virtual ~UIScrollArea(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        UIStyle style       = Helpers::render_request_node_style(_Controller, this);
+        float   scrollWidth = style.Border.radius() * 2.f;
+
+        // calculate vertical scroll
+        VerticalScroll.setup(State.BoundingBox.height(), ContentBox.height());
+
+        VerticalScrollBar = gs_2d_boxf(
+                gs_vec2f(State.BoundingBox.Max.x - scrollWidth, State.BoundingBox.Min.y),
+                gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
+
+        VerticalScrollBarSlider = gs_2d_boxf(
+            VerticalScrollBar.Min + gs_vec2f(0.f, VerticalScroll.get_slider_offset()),
+            VerticalScrollBar.Min + gs_vec2f(0.f, VerticalScroll.get_slider_offset()) + gs_vec2f(VerticalScrollBar.width(), VerticalScroll.get_slider_size()))
+            .clip_with(State.BoundingBox);
+
+        // calculate horizontal scroll
+        HorizontalScroll.setup(State.BoundingBox.width(), ContentBox.width());
+
+        HorizontalScrollBar = gs_2d_boxf(
+                gs_vec2f(State.BoundingBox.Min.x, State.BoundingBox.Max.y - scrollWidth),
+                gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
+
+        HorizontalScrollBarSlider = gs_2d_boxf(
+            HorizontalScrollBar.Min + gs_vec2f(HorizontalScroll.get_slider_offset(), 0.f),
+            HorizontalScrollBar.Min + gs_vec2f(HorizontalScroll.get_slider_offset(), 0.f) + gs_vec2f(HorizontalScroll.get_slider_size(), HorizontalScrollBar.width()))
+            .clip_with(State.BoundingBox);
+
+        // layout
+        Helpers::layout_nodes_as_scroll_area(
+            _Controller,
+            this,
+            State.BoundingBox,
+            gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position()),
+            gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
+            Settings);
+    }
+
+    virtual void events (UIController* _Controller) override
+    {
+        // process vertical scroll bar
+        if(VerticalScrollBarSlider.contains(_Controller->m_Renderer->get_cursor_postion()) && 
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            VerticalScrollBarSliderMoves          = true;
+            VerticalScrollBarSliderPreviousOffset = VerticalScroll.get_slider_offset();
+        }
+
+        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+            VerticalScrollBarSliderMoves = false;
+
+        if(VerticalScrollBarSliderMoves)
+        {
+            VerticalScroll.set_slider_offset(
+                VerticalScrollBarSliderPreviousOffset +
+                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().y);
+            return;
+        }
+
+        // process horizontal scroll bar
+        if(HorizontalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) && 
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            HorizontalScrollBarSliderMoves          = true;
+            HorizontalScrollBarSliderPreviousOffset = HorizontalScroll.get_slider_offset();
+        }
+
+        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+            HorizontalScrollBarSliderMoves = false;
+
+        if(HorizontalScrollBarSliderMoves)
+        {
+            HorizontalScroll.set_slider_offset(
+                HorizontalScrollBarSliderPreviousOffset +
+                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
+            return;
+        }
+
+        UIPanel::events(_Controller);
+    }
+
+    virtual void gizmos (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        // render default gizmos
+        UIPanel::gizmos(_Controller);
+
+        int depth = State.GizmoDepth;
+
+        // render vertical scrollbar
+        if((VerticalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) || VerticalScrollBarSliderMoves) && !HorizontalScrollBarSliderMoves)
+        {
+            UIStyle style = Helpers::render_request_node_style(_Controller, this);
+
+            // scrool bar
+            _Controller->m_Renderer->push_rectangle_filled(
+                VerticalScrollBar.Min,
+                VerticalScrollBar.Max,
+                style.Border.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                style.Border.radius());  
+
+            _Controller->m_Renderer->push_rectangle_filled(
+                VerticalScrollBar.Min + style.Border.width(),
+                VerticalScrollBar.Max - style.Border.width(),
+                style.Background.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                style.Border.radius());
+
+            // scroll bar slider
+            _Controller->m_Renderer->push_rectangle_filled(
+                VerticalScrollBarSlider.Min,
+                VerticalScrollBarSlider.Max,
+                gs_color_rgb(255, 0, 0),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                style.Border.radius());
+
+            return;
+        }
+
+        // render horizontal scrollbar
+        if((HorizontalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) || HorizontalScrollBarSliderMoves) && !VerticalScrollBarSliderMoves)
+        {
+            UIStyle style = Helpers::render_request_node_style(_Controller, this);
+
+            // scrool bar
+            _Controller->m_Renderer->push_rectangle_filled(
+                HorizontalScrollBar.Min,
+                HorizontalScrollBar.Max,
+                style.Border.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                style.Border.radius());  
+
+            _Controller->m_Renderer->push_rectangle_filled(
+                HorizontalScrollBar.Min + style.Border.width(),
+                HorizontalScrollBar.Max - style.Border.width(),
+                style.Background.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                style.Border.radius());
+
+            // scroll bar slider
+            _Controller->m_Renderer->push_rectangle_filled(
+                HorizontalScrollBarSlider.Min,
+                HorizontalScrollBarSlider.Max,
+                gs_color_rgb(255, 0, 0),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                style.Border.radius());
+            
+            return;
+        }
+    }
+
+    struct UIScroll final
+    {
+        UIScroll(){}
+        ~UIScroll(){}
+
+        void setup(const float _Viewport, const float _Contents)
+        {
+            float ratio  = gs_clamp<float>(Ratio, gs_epsilon<float>(), gs_huge<float>());
+            float offset = gs_clamp<float>(Offset, 0.f, gs_huge<float>());
+
+            Ratio    = gs_max(gs_abs(_Viewport), 1.f) / gs_max(gs_abs(_Contents), 1.f);
+            Scale    = 1.f / Ratio;
+            Offset   = Ratio / ratio * offset;
+            Viewport = _Viewport;
+        }
+
+        float get_slider_size() const
+        {
+            return gs_clamp<float>(Viewport * Ratio, gs_epsilon<float>(), Viewport);
+        }
+
+        float get_slider_offset() const
+        {
+            return Offset;
+        }
+
+        float get_slider_position() const
+        {
+            return Offset * Scale;
+        }
+
+        void set_slider_offset(const float _Value)
+        {
+            Offset = gs_clamp(_Value, 0.f, Viewport - get_slider_size());
+        }
+
+    private:
+        float Ratio    {1.f};
+        float Scale    {1.f};
+        float Offset   {0.f};
+        float Viewport {0.f};
+    };
+
+    UIScroll   VerticalScroll;
+    gs_2d_boxf VerticalScrollBar;
+    gs_2d_boxf VerticalScrollBarSlider;
+    bool       VerticalScrollBarSliderMoves{false};
+    float      VerticalScrollBarSliderPreviousOffset{0.f};
+
+    UIScroll   HorizontalScroll;
+    gs_2d_boxf HorizontalScrollBar;
+    gs_2d_boxf HorizontalScrollBarSlider;
+    bool       HorizontalScrollBarSliderMoves{false};
+    float      HorizontalScrollBarSliderPreviousOffset{0.f};
+};
+
 // UIVerticalStack
 class UIVerticalStack : public UIPanel
 {
@@ -1082,168 +1303,6 @@ public:
             gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
             Settings);
     }
-};
-
-class UIScrollArea : public UIPanel
-{
-public:
-
-    // nested types
-    struct ScrollBar final
-    {
-        void compute(
-            const gs_vec2f& _ScrollbarMinimumValue,
-            const gs_vec2f& _ScrollbarMaximumValue,
-            const gs_vec2f& _TotalContentSize,
-            const gs_vec2f& _ScrollbarMinimumSize)
-        {
-            PositionScale     = calculate_scrollbar_slider_position_scale(_ScrollbarMinimumValue, _ScrollbarMaximumValue, _TotalContentSize);
-            ConstrainedSize   = calculate_scrollbar_length(_ScrollbarMinimumValue, _ScrollbarMaximumValue, _TotalContentSize, _ScrollbarMinimumSize);
-            UnconstrainedSize = calculate_scrollbar_length(_ScrollbarMinimumValue, _ScrollbarMaximumValue, _TotalContentSize, gs_vec2f(0.f, 0.f));
-        }
-
-        void reset()
-        {
-            Position          = gs_vec2f(0.f, 0.f);
-            PositionScale     = gs_vec2f(1.f, 1.f);
-            PreviousPosition  = gs_vec2f(0.f, 0.f);
-            ConstrainedSize   = gs_vec2f(0.f, 0.f);
-            UnconstrainedSize = gs_vec2f(0.f, 0.f);
-        }
-
-        // info
-        gs_vec2f Position          = gs_vec2f(0.f, 0.f);
-        gs_vec2f PositionScale     = gs_vec2f(1.f, 1.f);
-        gs_vec2f PreviousPosition  = gs_vec2f(0.f, 0.f);
-        gs_vec2f ConstrainedSize   = gs_vec2f(0.f, 0.f);
-        gs_vec2f UnconstrainedSize = gs_vec2f(0.f, 0.f);
-
-    private:
-
-        gs_vec2f calculate_scrollbar_length(
-            const gs_vec2f& _ScrollbarMinimumValue,
-            const gs_vec2f& _ScrollbarMaximumValue,
-            const gs_vec2f& _TotalContentSize,
-            const gs_vec2f& _ScrollbarMinimumSize)
-        {
-            gs_vec2f total = gs_vec2f(gs_max(_TotalContentSize.x, 0.01f), gs_max(_TotalContentSize.y, 0.01f));
-            gs_vec2f delta = gs_vec2f(gs_max(gs_abs(_ScrollbarMaximumValue.x - _ScrollbarMinimumValue.x), 0.01f), gs_max(gs_abs(_ScrollbarMaximumValue.y - _ScrollbarMinimumValue.y), 0.01f));
-
-            return gs_vec2f(
-                gs_min(gs_max(delta.x / gs_abs(total.x) * _ScrollbarMaximumValue.x, _ScrollbarMinimumSize.x), _ScrollbarMaximumValue.x),
-                gs_min(gs_max(delta.y / gs_abs(total.y) * _ScrollbarMaximumValue.y, _ScrollbarMinimumSize.y), _ScrollbarMaximumValue.y));
-        };
-
-        gs_vec2f calculate_scrollbar_slider_position_scale(
-            const gs_vec2f& _ScrollbarMinimumValue,
-            const gs_vec2f& _ScrollbarMaximumValue,
-            const gs_vec2f& _TotalContentSize)
-        {
-            gs_vec2f total = gs_vec2f(gs_max(gs_abs(_TotalContentSize.x), 0.01f), gs_max(gs_abs(_TotalContentSize.y), 0.01f));
-            gs_vec2f delta = gs_vec2f(gs_max(gs_abs(_ScrollbarMaximumValue.x - _ScrollbarMinimumValue.x), 0.01f), gs_max(gs_abs(_ScrollbarMaximumValue.y - _ScrollbarMinimumValue.y), 0.01f));
-            gs_vec2f scale = gs_vec2f(total / delta);
-
-            return gs_vec2f(gs_max(scale.x, 1.f), gs_max(scale.y, 1.f));
-        };
-    };
-
-    //
-    UIScrollArea(std::string_view _ID) : UIPanel(_ID){}
-    virtual ~UIScrollArea(){}
-
-    virtual void layout (UIController* _Controller) override
-    {
-        ScrollBar.compute(
-            gs_vec2f(0.f, 0.f),
-            State.BoundingBox.size(),
-            ContentBox.size(),
-            gs_vec2f(32.f));
-
-        Helpers::layout_nodes_as_scroll_area(
-            _Controller,
-            this,
-            State.BoundingBox,
-            ScrollBar.Position * ScrollBar.PositionScale,
-            gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
-            gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
-            Settings);
-    }
-
-    virtual void events (UIController* _Controller) override
-    {
-        //ScrollBar.UnconstrainedSize
-
-        // if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed(
-        //     ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonMiddle))
-        // {
-        //     LastOffset = Offset;
-        // }
-
-        // if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down(
-        //     ApplicationPlatformBackendMouseButton::Button::ApplicationPlatformBackendMouseButtonMiddle))
-        // {
-        //     Offset = gs_clamp(
-        //         LastOffset + Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta(),
-        //         ContentBox.size() * (-1.f),
-        //         ContentBox.size() * (+1.f));
-
-        //     return;
-        // }
-
-        UIPanel::events(_Controller);
-    }
-
-    virtual void gizmos (UIController* _Controller) override
-    {
-        if(_Controller == nullptr)
-            return;
-
-        UIPanel::gizmos(_Controller);
-
-        UIStyle style = Helpers::render_request_node_style(_Controller, this);
-
-        // process vertical scrollbar
-        if(gs_2d_boxf verticalScrollBar = gs_2d_boxf(
-                gs_vec2f(State.BoundingBox.Max.x - style.Border.radius() * 2.f, State.BoundingBox.Min.y),
-                gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
-                verticalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()))
-        {
-            // scrool area
-            {
-                // fill
-                _Controller->m_Renderer->push_rectangle_filled(
-                    verticalScrollBar.Min,
-                    verticalScrollBar.Max,
-                    style.Border.color(),
-                    _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
-                    style.Border.radius());  
-
-                // border
-                _Controller->m_Renderer->push_rectangle_filled(
-                    verticalScrollBar.Min + style.Border.width(),
-                    verticalScrollBar.Max - style.Border.width(),
-                    style.Background.color(),
-                    _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
-                    style.Border.radius()); 
-            }
-
-            // scroll bar
-            {
-                // _Controller->m_Renderer->push_rectangle_filled(
-                //     verticalScrollBar.Min + ScrollBar.Position,
-                //     verticalScrollBar.Max + ScrollBar.Position + ScrollBar.ConstrainedSize,
-                //     style.Background.color(),
-                //     _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
-                //     style.Border.radius()); 
-            }
-        }
-
-        // // process horizontal scrollbar
-    }
-
-    // gs_vec2f  Offset    {gs_vec2f(0.f, 0.f)};
-    // gs_vec2f  LastOffset{gs_vec2f(0.f, 0.f)};
-    ScrollBar ScrollBar;
 };
 
 // Widgets
@@ -1668,7 +1727,6 @@ private:
         // render self
         _Node->State.Depth = _Depth;
         _Node->render(_Controller);
-        _Node->gizmos(_Controller);
         _Depth += _Node->State.Thickness + 1;
 
         gs_2d_boxf clippingBox = _Node->clipping_box(_Controller);
@@ -1681,6 +1739,8 @@ private:
         _Controller->foreach_node_of(_Node, [this, _Controller, &_Depth](UINode* _Node){render(_Controller, _Node, _Depth);});
 
         _Controller->m_Renderer->pop_clip_box();
+        _Node->State.GizmoDepth = _Depth + 1;
+        _Node->gizmos(_Controller);
     }
 };
 
@@ -1701,11 +1761,12 @@ public:
             if(_Node->Events == UINode::Events_::None)
                 _Node->Cache = _Node->State;
 
-            _Node->State.Depth     = 0;
-            _Node->State.Thickness = 0;
-            _Node->Parent          = nullptr;
-            _Node->Indent          = 0;
-            _Node->Line            = 1;
+            _Node->State.Depth      = 0;
+            _Node->State.Thickness  = 0;
+            _Node->State.GizmoDepth = 0;
+            _Node->Parent           = nullptr;
+            _Node->Indent           = 0;
+            _Node->Line             = 1;
         });
 
         reset();
@@ -1778,13 +1839,13 @@ public:
             _Node->PressedStyle = m_PressedStyle.value();
         m_PressedStyle.reset();
 
-        // if(m_Line.has_value())
-        //     _Node->Line = m_Line.value();
-        // m_Line.reset();
+        if(m_Line.has_value())
+            _Node->Line = m_Line.value();
+        m_Line.reset();
 
-        // if(m_Indent.has_value())
-        //     _Node->Line = m_Indent.value();
-        // m_Indent.reset();
+        if(m_Indent.has_value())
+            _Node->Line = m_Indent.value();
+        m_Indent.reset();
     }
 
 private:

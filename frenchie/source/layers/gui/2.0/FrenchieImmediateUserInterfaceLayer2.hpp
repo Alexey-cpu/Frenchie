@@ -166,6 +166,7 @@ namespace Frenchie
                     gs_2d_boxf BoundingBox{gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(512.f, 512.f))};
                     int        Depth      {0};
                     int        Thickness  {0};
+                    int        GizmoDepth {0};
                 };
 
                 UINode(std::string_view _ID);
