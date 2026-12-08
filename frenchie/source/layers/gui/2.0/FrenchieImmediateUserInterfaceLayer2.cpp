@@ -1,0 +1,1723 @@
+#include <FrenchieImmediateUserInterfaceLayer2.hpp>
+
+// STL
+#include <optional>
+
+using namespace Frenchie::Application;
+using namespace Frenchie::Application::UserInterface;
+
+namespace Frenchie
+{
+    namespace Application
+    {
+        namespace UserInterface
+        {
+            enum RenderingOrder_ : int
+            {
+                RenderingOrder_Main,
+                RenderingOrder_Focus,
+                RenderingOrder_Modal,
+                RenderingOrder_Popup
+            };
+
+            class Helpers final
+            {
+            public:
+
+                static float    gizmo_radius();
+                static gs_color gizmo_color();
+
+                static gs_vec4f compute_default_margin(float _BorderWidth, float _BorderRadius);
+                static gs_vec4f compute_default_padding(float _BorderWidth);
+                static float    compute_text_line_height(float _BorderWidth, float _BorderRadius, float _FontSize);
+                static gs_vec2f compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings);
+            
+                static UINode::UIStyleInfo render_request_node_style(const UIController* _Context, const UINode* _Target);
+
+                static void layout_nodes_as_panel(
+                    const UIController* _Context,
+                    const UINode*       _Target,
+                    const gs_2d_boxf&   _BoundingBox,
+                    const gs_vec4f&     _Padding,
+                    const gs_vec4f&     _Margin,
+                    const int           _Settings);
+
+                static void layout_nodes_as_vertical_stack(
+                    const UIController* _Context,
+                    const UINode*       _Target,
+                    const gs_2d_boxf&   _BoundingBox,
+                    const gs_vec4f&     _Padding,
+                    const gs_vec4f&     _Margin,
+                    const int           _Settings);
+
+                static void layout_nodes_as_horizontal_stack(
+                    const UIController* _Context,
+                    const UINode*       _Target,
+                    const gs_2d_boxf&   _BoundingBox,
+                    const gs_vec4f&     _Padding,
+                    const gs_vec4f&     _Margin,
+                    const int           _Settings);
+
+                static auto node_events_catch_resize_event(UIController* _Controller, UINode* _Target);
+                static void node_events_process_resize_event(UINode* _Target, const int _Events);
+                static bool node_events_if_wants_resize_event(UINode* _Target, const int _Events);
+
+                static auto node_events_catch_move_event(UIController* _Controller, UINode* _Target);
+                static void node_events_process_move_event(UINode* _Target, const int _Events);
+                static bool node_events_if_wants_move_event(UINode* _Target, const int _Events);
+            };
+        }
+    }
+}
+
+// Helpers
+float Helpers::gizmo_radius()
+{
+    return 32.f;
+}
+
+gs_color Helpers::gizmo_color()
+{
+    return gs_color_rgba(128, 128, 255, 64);
+}
+
+gs_vec4f Helpers::compute_default_margin(float _BorderWidth, float _BorderRadius)
+{
+    return _BorderWidth * 2.f + _BorderRadius * 0.5f;
+}
+
+gs_vec4f Helpers::compute_default_padding(float _BorderWidth)
+{
+    return _BorderWidth * 2.f;
+}
+
+float Helpers::compute_text_line_height(float _BorderWidth, float _BorderRadius, float _FontSize)
+{
+    return _FontSize + _BorderRadius * 2.f + _BorderWidth * 0.5f;
+}
+
+gs_vec2f Helpers::compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings)
+{
+    float x = _MarginBox.Min.x;
+    float y = _MarginBox.Min.y;
+
+    if(_Settings & UINode::Settings_::HorizontalAlignment_Left)
+        x = _MarginBox.Min.x;
+    else if(_Settings & UINode::Settings_::HorizontalAlignment_Center)
+        x = _MarginBox.center().x - _PaddingBox.size().x * 0.5f;
+    else if(_Settings & UINode::Settings_::HorizontalAlignment_Right)
+        x = _MarginBox.Max.x - _PaddingBox.size().x;
+    
+    if(_Settings & UINode::Settings_::VerticalAlignment_Top)
+        y = _MarginBox.Min.y;
+    else if(_Settings & UINode::Settings_::VerticalAlignment_Center)
+        y = _MarginBox.center().y - _PaddingBox.size().y * 0.5f;
+    else if(_Settings & UINode::Settings_::VerticalAlignment_Bottom)
+        y = _MarginBox.Max.y - _PaddingBox.size().y;
+
+    return gs_vec2f(x, y);
+};
+
+UINode::UIStyleInfo Helpers::render_request_node_style(const UIController* _Context, const UINode* _Target)
+{
+    if(_Context == nullptr || _Target == nullptr)
+        return UINode::UIStyleInfo();
+
+    if(!_Target->visible_box(_Context).contains(_Context->m_Renderer->get_cursor_postion()))
+        return _Target->NormalStyle;
+
+    if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+        return _Target->PressedStyle;
+
+    return _Target->HoveredStyle;
+}
+
+void Helpers::layout_nodes_as_panel(
+    const UIController* _Context,
+    const UINode*       _Target,
+    const gs_2d_boxf&   _BoundingBox,
+    const gs_vec4f&     _Padding,
+    const gs_vec4f&     _Margin,
+    const int           _Settings)
+{
+    if(_Context == nullptr || _Target == nullptr)
+        return;
+
+    // extract padding
+    float topPadding    = _Padding.x;
+    float leftPadding   = _Padding.y;
+    float rightPadding  = _Padding.z;
+    float bottomPadding = _Padding.w;
+    
+    // extract margin
+    float topMargin     = _Margin.x;
+    float leftMargin    = _Margin.y;
+    float rightMargin   = _Margin.z;
+    float bottomMargin  = _Margin.w;
+
+    // layout children
+    gs_2d_boxf marginBox  = gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
+    gs_2d_boxf paddingBox = gs_2d_boxf(marginBox.Min + gs_vec2f(leftPadding, topPadding), marginBox.Max - gs_vec2f(rightPadding, bottomPadding));
+    gs_vec2f   position   = paddingBox.Min;
+    gs_2d_boxf contentBox = gs_2d_boxf(position, position);
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            if(_Node == nullptr)
+                return;
+            
+            _Node->State.BoundingBox = gs_2d_boxf(
+                position,
+                position + gs_clamp(paddingBox.size(), _Node->MinimumSize, _Node->MaximumSize));
+
+            contentBox = gs_2d_boxf(
+                contentBox.Min,
+                contentBox.Max,
+                _Node->State.BoundingBox.Min,
+                _Node->State.BoundingBox.Max);
+        }
+    );
+
+    // align children within padding box
+    position = compute_aligned_position(paddingBox, contentBox, _Settings);
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            if(_Node == nullptr)
+                return;
+            
+            _Node->State.BoundingBox = gs_2d_boxf(
+                position,
+                position + gs_clamp(paddingBox.size(), _Node->MinimumSize, _Node->MaximumSize));
+        }
+    );
+}
+
+void Helpers::layout_nodes_as_vertical_stack(
+    const UIController* _Context,
+    const UINode*       _Target,
+    const gs_2d_boxf&   _BoundingBox,
+    const gs_vec4f&     _Padding,
+    const gs_vec4f&     _Margin,
+    const int           _Settings)
+{
+    if(_Context == nullptr || _Target == nullptr)
+        return;
+
+    // extract padding
+    float topPadding    = _Padding.x;
+    float leftPadding   = _Padding.y;
+    float rightPadding  = _Padding.z;
+    float bottomPadding = _Padding.w;
+    
+    // extract margin
+    float topMargin     = _Margin.x;
+    float leftMargin    = _Margin.y;
+    float rightMargin   = _Margin.z;
+    float bottomMargin  = _Margin.w;
+
+    // compute total size
+    gs_vec2f totalsize  = gs_vec2f(0.f, 0.f);
+    int      childCount = 0;
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            if(_Node == nullptr)
+                return;
+
+            totalsize += _Node->State.BoundingBox.size();
+            childCount++;
+        });
+
+    totalsize += gs_vec2f(0.f, (float)(childCount - 1) * (topPadding + bottomPadding) * 0.5f);
+
+    // layout children
+    gs_2d_boxf marginBox  = gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
+    gs_2d_boxf paddingBox = gs_2d_boxf(marginBox.Min + gs_vec2f(leftPadding, topPadding), marginBox.Max - gs_vec2f(rightPadding, bottomPadding));
+    gs_vec2f   scale      = paddingBox.size() / gs_vec2f(gs_max(totalsize.x, 1.f), gs_max(totalsize.y, 1.f));
+    gs_vec2f   position   = paddingBox.Min;
+    gs_2d_boxf contentBox = gs_2d_boxf(position, position);
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            if(_Node == nullptr)
+                return;
+
+        gs_vec2f size = gs_vec2f(
+            gs_clamp(paddingBox.width(), _Node->MinimumSize.x, _Node->MaximumSize.x),
+            gs_clamp((_Node->State.BoundingBox.size() * scale).y, _Node->MinimumSize.y, _Node->MaximumSize.y));
+
+        _Node->State.BoundingBox = gs_2d_boxf(position, position + size);
+
+        position += gs_vec2f(0.f, size.y + (topPadding + bottomPadding) * 0.5f);
+
+        contentBox = gs_2d_boxf(
+            contentBox.Min,
+            contentBox.Max,
+            _Node->State.BoundingBox.Min,
+            _Node->State.BoundingBox.Max);
+        });
+
+    // align children within padding box
+    position = compute_aligned_position(paddingBox, contentBox, _Settings);
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            if(_Node == nullptr)
+                return;
+
+            _Node->State.BoundingBox = gs_2d_boxf(
+                position,
+                position + gs_clamp(_Node->State.BoundingBox.size(), _Node->MinimumSize, _Node->MaximumSize));
+
+            position += gs_vec2f(0.f, _Node->State.BoundingBox.size().y + (topPadding + bottomPadding) * 0.5f);
+        });
+}
+
+void Helpers::layout_nodes_as_horizontal_stack(
+    const UIController* _Context,
+    const UINode*       _Target,
+    const gs_2d_boxf&   _BoundingBox,
+    const gs_vec4f&     _Padding,
+    const gs_vec4f&     _Margin,
+    const int           _Settings)
+{
+    if(_Context == nullptr || _Target == nullptr)
+        return;
+
+    // extract padding
+    float topPadding    = _Padding.x;
+    float leftPadding   = _Padding.y;
+    float rightPadding  = _Padding.z;
+    float bottomPadding = _Padding.w;
+    
+    // extract margin
+    float topMargin     = _Margin.x;
+    float leftMargin    = _Margin.y;
+    float rightMargin   = _Margin.z;
+    float bottomMargin  = _Margin.w;
+
+    // compute total size
+    gs_vec2f totalsize  = gs_vec2f(0.f, 0.f);
+    int      childCount = 0;
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            if(_Node == nullptr)
+                return;
+
+            totalsize += _Node->State.BoundingBox.size();
+            childCount++;
+        });
+
+    totalsize += gs_vec2f((float)(childCount - 1) * (leftPadding + rightPadding) * 0.5f, 0.f);
+
+    // layout children
+    gs_2d_boxf marginBox  = gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
+    gs_2d_boxf paddingBox = gs_2d_boxf(marginBox.Min + gs_vec2f(leftPadding, topPadding), marginBox.Max - gs_vec2f(rightPadding, bottomPadding));
+    gs_vec2f   scale      = paddingBox.size() / gs_vec2f(gs_max(totalsize.x, 1.f), gs_max(totalsize.y, 1.f));
+    gs_vec2f   position   = paddingBox.Min;
+    gs_2d_boxf contentBox = gs_2d_boxf(position, position);
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            if(_Node == nullptr)
+                return;
+
+            gs_vec2f size = gs_vec2f(
+                gs_clamp((_Node->State.BoundingBox.size() * scale).x, _Node->MinimumSize.x, _Node->MaximumSize.x),
+                gs_clamp(paddingBox.height(), _Node->MinimumSize.y, _Node->MaximumSize.y));
+
+            _Node->State.BoundingBox = gs_2d_boxf(position, position + size);
+
+            position += gs_vec2f(size.x + (leftPadding + rightPadding) * 0.5f, 0.f);
+
+            contentBox = gs_2d_boxf(
+                contentBox.Min,
+                contentBox.Max,
+                _Node->State.BoundingBox.Min,
+                _Node->State.BoundingBox.Max);
+        });
+
+    // align children within padding box
+    position = compute_aligned_position(paddingBox, contentBox, _Settings);
+
+    _Context->foreach_node_of(
+        _Target,
+        [&](const UINode* _Node)
+        {
+            if(_Node == nullptr)
+                return;
+
+            _Node->State.BoundingBox = gs_2d_boxf(
+                position,
+                position + gs_clamp(_Node->State.BoundingBox.size(), _Node->MinimumSize, _Node->MaximumSize));
+
+            position += gs_vec2f(_Node->State.BoundingBox.size().x + (leftPadding + rightPadding) * 0.5f, 0.f);
+        });
+}
+
+auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* _Target)
+{
+    // nested types
+    struct EventsInfo
+    {
+        UINode* Node  {nullptr};
+        int     Events{UINode::Events_::None};   
+    };
+
+    // auxiliary lambdas
+    auto wants_resize_top = [](UIController* _Controller, UINode* _Target)->bool
+    {
+        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+            return false;
+
+        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+        return gs_2d_boxf(
+            selfVisibleBox.top_left()  - Helpers::gizmo_radius() * 0.5f,
+            selfVisibleBox.top_right() + Helpers::gizmo_radius() * 0.5f)
+            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedTop);
+    };
+
+    auto wants_resize_left = [](UIController* _Controller, UINode* _Target)->bool
+    {
+        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+            return false;
+
+        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+        return gs_2d_boxf(
+            selfVisibleBox.top_left()    - Helpers::gizmo_radius() * 0.5f,
+            selfVisibleBox.bottom_left() + Helpers::gizmo_radius() * 0.5f)
+            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedLeft);
+    };
+
+    auto wants_resize_right = [](UIController* _Controller, UINode* _Target)->bool
+    {
+        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+            return false;
+
+        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+        return gs_2d_boxf(
+            selfVisibleBox.top_right()    - Helpers::gizmo_radius() * 0.5f,
+            selfVisibleBox.bottom_right() + Helpers::gizmo_radius() * 0.5f)
+            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedRight);
+    };
+
+    auto wants_resize_bottom = [](UIController* _Controller, UINode* _Target)->bool
+    {
+        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+            return false;
+
+        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+        return gs_2d_boxf(
+            selfVisibleBox.bottom_left()  - Helpers::gizmo_radius() * 0.5f,
+            selfVisibleBox.bottom_right() + Helpers::gizmo_radius() * 0.5f)
+            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedBottom);
+    };
+
+    auto wants_resize_top_left = [](UIController* _Controller, UINode* _Target)->bool
+    {
+        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+            return false;
+
+        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+        return gs_2d_boxf(
+            selfVisibleBox.top_left() - Helpers::gizmo_radius(),
+            selfVisibleBox.top_left() + Helpers::gizmo_radius())
+            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedTopLeft);
+    };
+
+    auto wants_resize_top_right = [](UIController* _Controller, UINode* _Target)->bool
+    {
+        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+            return false;
+
+        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+        return gs_2d_boxf(
+            selfVisibleBox.top_right() - Helpers::gizmo_radius(),
+            selfVisibleBox.top_right() + Helpers::gizmo_radius())
+            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedTopRight);
+    };
+
+    auto wants_resize_bottom_left = [](UIController* _Controller, UINode* _Target)->bool
+    {
+        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+            return false;
+
+        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+        return gs_2d_boxf(
+            selfVisibleBox.bottom_left() - Helpers::gizmo_radius(),
+            selfVisibleBox.bottom_left() + Helpers::gizmo_radius())
+            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedBottomLeft);
+    };
+
+    auto wants_resize_bottom_right = [](UIController* _Controller, UINode* _Target)->bool
+    {
+        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+            return false;
+
+        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+        return gs_2d_boxf(
+            selfVisibleBox.bottom_right() - Helpers::gizmo_radius(),
+            selfVisibleBox.bottom_right() + Helpers::gizmo_radius())
+            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedBottomRight);
+    };
+
+    if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable) || node_events_if_wants_move_event(_Target, _Target->Events))
+        return EventsInfo({nullptr, 0});
+
+    // catch resize event
+    UINode* resized = _Target;
+
+    if(wants_resize_top_left(_Controller, _Target))
+    {
+        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        {
+            if(wants_resize_top_left(_Controller, parent))
+                resized = parent;
+        }
+
+        return EventsInfo({resized, UINode::Events_::ResizedTopLeft});
+    }
+    if(wants_resize_top_right(_Controller, _Target))
+    {
+        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        {
+            if(wants_resize_top_right(_Controller, parent))
+                resized = parent;
+        }
+
+        return EventsInfo({resized, UINode::Events_::ResizedTopRight});
+    }
+    if(wants_resize_bottom_left(_Controller, _Target))
+    {
+        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        {
+            if(wants_resize_bottom_left(_Controller, parent))
+                resized = parent;
+        }
+
+        return EventsInfo({resized, UINode::Events_::ResizedBottomLeft});
+    }
+    if(wants_resize_bottom_right(_Controller, _Target))
+    {
+        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        {
+            if(wants_resize_bottom_right(_Controller, parent))
+                resized = parent;
+        }
+
+        return EventsInfo({resized, UINode::Events_::ResizedBottomRight});
+    }
+    if(wants_resize_top(_Controller, _Target))
+    {
+        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        {
+            if(wants_resize_top(_Controller, parent))
+                resized = parent;
+        }
+
+        return EventsInfo({resized, UINode::Events_::ResizedTop});
+    }
+    if(wants_resize_left(_Controller, _Target))
+    {
+        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        {
+            if(wants_resize_left(_Controller, parent))
+                resized = parent;
+        }
+
+        return EventsInfo({resized, UINode::Events_::ResizedLeft});
+    }
+    if(wants_resize_right(_Controller, _Target))
+    {
+        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        {
+            if(wants_resize_right(_Controller, parent))
+                resized = parent;
+        }
+
+        return EventsInfo({resized, UINode::Events_::ResizedRight});
+    }
+    if(wants_resize_bottom(_Controller, _Target))
+    {
+        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        {
+            if(wants_resize_bottom(_Controller, parent))
+                resized = parent;
+        }
+
+        return EventsInfo({resized, UINode::Events_::ResizedBottom});
+    }
+
+    return EventsInfo({nullptr, UINode::Events_::None});
+}
+
+void Helpers::node_events_process_resize_event(UINode* _Target, const int _Events)
+{
+    if(_Target == nullptr || !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+        return;
+
+    switch (_Events)
+    {
+    case UINode::Events_::ResizedTop:
+        _Target->Events |= UINode::Events_::ResizedTop;
+
+        _Target->State.BoundingBox = gs_2d_boxf(
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Min.x,
+                _Target->Cache.BoundingBox.Min.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y),
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Max.x,
+                _Target->Cache.BoundingBox.Max.y));
+        break;
+    case UINode::Events_::ResizedLeft:
+        _Target->Events |= UINode::Events_::ResizedLeft;
+
+        _Target->State.BoundingBox = gs_2d_boxf(
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Min.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                _Target->Cache.BoundingBox.Min.y),
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Max.x,
+                _Target->Cache.BoundingBox.Max.y));
+
+        break;
+    case UINode::Events_::ResizedRight:
+        _Target->Events |= UINode::Events_::ResizedRight;
+
+        _Target->State.BoundingBox = gs_2d_boxf(
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Min.x,
+                _Target->Cache.BoundingBox.Min.y),
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Max.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                _Target->Cache.BoundingBox.Max.y));
+        break;
+    case UINode::Events_::ResizedBottom:
+        _Target->Events |= UINode::Events_::ResizedBottom;
+
+        _Target->State.BoundingBox = gs_2d_boxf(
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Min.x,
+                _Target->Cache.BoundingBox.Min.y),
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Max.x,
+                _Target->Cache.BoundingBox.Max.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y));
+        break;
+    case UINode::Events_::ResizedTopLeft:
+        _Target->Events |= UINode::Events_::ResizedTopLeft;
+
+        _Target->State.BoundingBox = gs_2d_boxf(
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Min.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                _Target->Cache.BoundingBox.Min.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y),
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Max.x,
+                _Target->Cache.BoundingBox.Max.y));
+        break;
+    
+    case UINode::Events_::ResizedTopRight:
+        _Target->Events |= UINode::Events_::ResizedTopRight;
+
+        _Target->State.BoundingBox = gs_2d_boxf(
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Min.x,
+                _Target->Cache.BoundingBox.Min.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y),
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Max.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                _Target->Cache.BoundingBox.Max.y));
+        break;
+
+    case UINode::Events_::ResizedBottomLeft:
+        _Target->Events |= UINode::Events_::ResizedBottomLeft;
+
+        _Target->State.BoundingBox = gs_2d_boxf(
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Min.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                _Target->Cache.BoundingBox.Min.y),
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Max.x,
+                _Target->Cache.BoundingBox.Max.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y));
+        break;
+
+    case UINode::Events_::ResizedBottomRight:
+        _Target->Events |= UINode::Events_::ResizedBottomRight;
+
+        _Target->State.BoundingBox = gs_2d_boxf(
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Min.x,
+                _Target->Cache.BoundingBox.Min.y),
+            gs_vec2f(
+                _Target->Cache.BoundingBox.Max.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                _Target->Cache.BoundingBox.Max.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y));
+        break;
+    }
+
+    _Target->State.BoundingBox = gs_2d_boxf(
+        _Target->State.BoundingBox.Min,
+        _Target->State.BoundingBox.Min + gs_clamp(_Target->State.BoundingBox.size(), _Target->MinimumSize, _Target->MaximumSize));
+}
+
+bool Helpers::node_events_if_wants_resize_event(UINode* _Target, const int _Events)
+{
+    return
+        _Target != nullptr                              &&
+        ((_Events & UINode::Events_::ResizedTop)        ||
+            (_Events & UINode::Events_::ResizedLeft)       ||
+            (_Events & UINode::Events_::ResizedRight)      ||
+            (_Events & UINode::Events_::ResizedBottom)     ||
+            (_Events & UINode::Events_::ResizedTopLeft)    ||
+            (_Events & UINode::Events_::ResizedTopRight)   ||
+            (_Events & UINode::Events_::ResizedBottomLeft) ||
+            (_Events & UINode::Events_::ResizedBottomRight));
+}
+
+auto Helpers::node_events_catch_move_event(UIController* _Controller, UINode* _Target)
+{
+    struct EventsInfo
+    {
+        UINode* Node  {nullptr};
+        int     Events{UINode::Events_::None};   
+    };
+
+    if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Movable) || node_events_if_wants_resize_event(_Target, _Target->Events))
+        return EventsInfo({nullptr, 0});
+
+    UINode* moved = _Target;
+
+    for(auto parent = moved->Parent; parent != nullptr; parent = parent->Parent)
+    {
+        if(moved->Settings & UINode::Settings_::Movable)
+            moved = parent;
+    }
+
+    return EventsInfo({moved, UINode::Events_::Moved});
+}
+
+void Helpers::node_events_process_move_event(UINode* _Target, const int _Events)
+{
+    if(
+        _Target == nullptr                  ||
+        !(_Events & UINode::Events_::Moved) ||
+        !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+    {
+        return;
+    }
+
+    _Target->Events |= UINode::Events_::Moved;
+
+    _Target->State.BoundingBox = gs_2d_boxf(
+        _Target->Cache.BoundingBox.Min + ApplicationPlatformBackend::get_window_cursor_dragdelta(),
+        _Target->Cache.BoundingBox.Max + ApplicationPlatformBackend::get_window_cursor_dragdelta());
+}
+
+bool Helpers::node_events_if_wants_move_event(UINode* _Target, const int _Events)
+{
+    return _Target != nullptr && (_Events & UINode::Events_::Moved);
+}
+
+// UINodes
+
+// UINode
+UINode::UINode(std::string_view _ID) : ID(_ID){}
+UINode::~UINode(){}
+
+void UINode::hierarchy(UIController* _Controller){(void)_Controller;}
+
+void UINode::measure(UIController* _Controller)
+{
+    if(_Controller == nullptr)
+        return;
+
+    _Controller->foreach_node_of(
+        this,
+        [this, _Controller](UINode* _Node){ContentBox = gs_2d_boxf(_Node->State.BoundingBox.Min, _Node->State.BoundingBox.Max);});
+}
+
+void UINode::layout (UIController* _Controller)
+{
+    Helpers::layout_nodes_as_panel(
+        _Controller,
+        this,
+        State.BoundingBox,
+        gs_clamp(Margin, Helpers::compute_default_padding(maximum_border_width()), gs_vec4f(gs_huge<float>())),
+        gs_clamp(Margin, Helpers::compute_default_margin(maximum_border_width(), maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+        Settings);
+}
+
+void UINode::render (UIController* _Controller)
+{
+    if(_Controller == nullptr)
+        return;
+
+    // border
+    _Controller->m_Renderer->push_rectangle_filled(
+        State.BoundingBox.Min,
+        State.BoundingBox.Max,
+        NormalStyle.Border.color(),
+        _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+        NormalStyle.Border.radius());
+
+    // fill
+    _Controller->m_Renderer->push_rectangle_filled(
+        State.BoundingBox.Min + NormalStyle.Border.width(),
+        State.BoundingBox.Max - NormalStyle.Border.width(),
+        NormalStyle.Background.color(),
+        _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+        NormalStyle.Border.radius(),
+        NormalStyle.Background.texture());
+}
+
+void UINode::gizmos (UIController* _Controller)
+{
+    if(auto resize = Helpers::node_events_catch_resize_event(_Controller, this); Helpers::node_events_if_wants_resize_event(resize.Node, resize.Events) && resize.Node == this)
+    {
+        auto selfVisibleBox = visible_box(_Controller);
+
+        switch (resize.Events)
+        {
+        case UINode::Events_::ResizedTop:
+            _Controller->m_Renderer->push_rectangle_filled(
+                selfVisibleBox.top_left() - gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
+                selfVisibleBox.top_right() + gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                Helpers::gizmo_radius());
+            break;
+
+        case UINode::Events_::ResizedLeft:
+            _Controller->m_Renderer->push_rectangle_filled(
+                selfVisibleBox.top_left() - gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
+                selfVisibleBox.bottom_left() + gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                Helpers::gizmo_radius());
+            break;
+
+        case UINode::Events_::ResizedRight:
+            _Controller->m_Renderer->push_rectangle_filled(
+                selfVisibleBox.top_right() - gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
+                selfVisibleBox.bottom_right() + gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                Helpers::gizmo_radius());
+            break;
+
+        case UINode::Events_::ResizedBottom:
+            _Controller->m_Renderer->push_rectangle_filled(
+                selfVisibleBox.bottom_left() - gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
+                selfVisibleBox.bottom_right() + gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                Helpers::gizmo_radius());
+            break;
+
+        case UINode::Events_::ResizedTopLeft:
+            _Controller->m_Renderer->push_arc_filled(
+                selfVisibleBox.top_left(),
+                Helpers::gizmo_radius(),
+                Helpers::gizmo_radius(),
+                0.f,
+                360.f,
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+            break;
+        
+        case UINode::Events_::ResizedTopRight:
+            _Controller->m_Renderer->push_arc_filled(
+                selfVisibleBox.top_right(),
+                Helpers::gizmo_radius(),
+                Helpers::gizmo_radius(),
+                0.f,
+                360.f,
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+            break;
+
+        case UINode::Events_::ResizedBottomLeft:
+            _Controller->m_Renderer->push_arc_filled(
+                selfVisibleBox.bottom_left(),
+                Helpers::gizmo_radius(),
+                Helpers::gizmo_radius(),
+                0.f,
+                360.f,
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+            break;
+
+        case UINode::Events_::ResizedBottomRight:
+            _Controller->m_Renderer->push_arc_filled(
+                selfVisibleBox.bottom_right(),
+                Helpers::gizmo_radius(),
+                Helpers::gizmo_radius(),
+                0.f,
+                360.f,
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+            break;
+        }
+    }
+}
+
+void UINode::events (UIController* _Controller)
+{
+    if(_Controller == nullptr)
+        return;
+
+    // catch resize event
+    if(auto resize = Helpers::node_events_catch_resize_event(_Controller, this); Helpers::node_events_if_wants_resize_event(resize.Node, resize.Events))
+    {
+        Helpers::node_events_process_resize_event(resize.Node, resize.Events);
+        return;
+    }
+
+    // catch move event
+    if(auto resize = Helpers::node_events_catch_move_event(_Controller, this); Helpers::node_events_if_wants_move_event(resize.Node, resize.Events))
+    {
+        Helpers::node_events_process_move_event(resize.Node, resize.Events);
+        return;
+    }
+}
+
+int UINode::depth() const
+{
+    return State.Depth + (++State.Thickness);
+}
+
+void UINode::enable()
+{
+    Enabled = true;
+}
+
+void UINode::disable()
+{
+    Enabled = false;
+}
+
+bool UINode::enabled() const
+{
+    if(!Enabled)
+        return false;
+
+    auto parent = Parent;
+
+    while (parent)
+    {
+        if(!parent->Enabled)
+            return false;
+        parent = parent->Parent;
+    }
+    
+    return true;
+}
+
+gs_2d_boxf UINode::clipping_box(const UIController* _Context) const
+{
+    auto calculate_clipping_box = [](const UIController* _Context, const UINode* _Node)->gs_2d_boxf
+    {
+        if(_Node == nullptr)
+        {
+            return _Context != nullptr ?
+                        _Context->m_Renderer->current_viewport() :
+                            gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(gs_huge<float>(), gs_huge<float>()));
+        }
+
+        const UINode* next   = _Node;
+        UINode*       parent = _Node->Parent;
+
+        gs_2d_boxf clippingBox = next->State.BoundingBox;
+
+        while (parent)
+        {
+            next        = parent;
+            parent      = parent->Parent;
+            clippingBox = clippingBox.clip_with(next->visible_box(_Context));
+        }
+
+        return clippingBox;
+    };
+
+    return calculate_clipping_box(_Context, this);
+}
+
+gs_2d_boxf UINode::visible_box(const UIController* _Context) const
+{
+    return State.BoundingBox.clip_with(clipping_box(_Context));
+}
+
+// Layouts
+
+// UIPanel
+class UIPanel : public UINode
+{
+public:
+    UIPanel(std::string_view _ID) : UINode(_ID){}
+    virtual ~UIPanel(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        Helpers::layout_nodes_as_panel(
+            _Controller,
+            this,
+            State.BoundingBox,
+            gs_clamp(Margin, Helpers::compute_default_padding(maximum_border_width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Margin, Helpers::compute_default_margin(maximum_border_width(), maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+            Settings);
+    }
+};
+
+// UIVerticalStack
+class UIVerticalStack : public UIPanel
+{
+public:
+    UIVerticalStack(std::string_view _ID) : UIPanel(_ID){}
+    virtual ~UIVerticalStack(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        Helpers::layout_nodes_as_vertical_stack(
+            _Controller,
+            this,
+            State.BoundingBox,
+            gs_clamp(Margin, Helpers::compute_default_padding(maximum_border_width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Margin, Helpers::compute_default_margin(maximum_border_width(), maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+            Settings);
+    }
+};
+
+// UIHorizontalStack
+class UIHorizontalStack : public UIPanel
+{
+public:
+    UIHorizontalStack(std::string_view _ID) : UIPanel(_ID){}
+    virtual ~UIHorizontalStack(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        Helpers::layout_nodes_as_horizontal_stack(
+            _Controller,
+            this,
+            State.BoundingBox,
+            gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
+            Settings);
+    }
+};
+
+// Widgets
+
+// UIPushButton
+class UIPushButton : public UINode
+{
+public:
+    UIPushButton(const std::string_view _ID) : UINode(_ID){}
+    virtual ~UIPushButton(){}
+
+    virtual void layout (UIController* _Controller) override{(void)_Controller;}
+
+    virtual void render (UIController* _Controller) override
+    {
+        if(_Controller == nullptr) return;
+
+        auto style = Helpers::render_request_node_style(_Controller, this);
+
+        // border
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // text
+        gs_2d_boxf textBoundingBox = _Controller->m_Renderer->calculate_bounding_box(
+            Label.begin(),
+            Label.end(),
+            style.Font.height(),
+            style.Font.font());
+
+        _Controller->m_Renderer->push_text_wrapped(
+            State.BoundingBox.center() - textBoundingBox.size() * 0.5f,
+            Label.begin(),
+            Label.end(),
+            State.BoundingBox,
+            style.Font.height(),
+            style.Font.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Font.font());
+    }
+
+    virtual void gizmos (UIController* _Controller) override{(void)_Controller;}
+
+    virtual void events (UIController* _Controller) override
+    {
+        (void)_Controller;
+        Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
+    }
+
+    bool             Clicked{false};
+    std::string_view Label;
+};
+
+// UICheckButton
+class UICheckBox : public UINode
+{
+public:
+    UICheckBox(const std::string_view _ID) : UINode(_ID){}
+    virtual ~UICheckBox(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        MinimumSize       = Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height());
+        MaximumSize       = MinimumSize;
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+    }
+
+    virtual void render (UIController* _Controller) override
+    {
+        if(_Controller == nullptr) return;
+
+        auto style = Helpers::render_request_node_style(_Controller, this);
+
+        // border
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // tick
+        if(Checked != nullptr && *Checked)
+        {
+            gs_2d_linef line = gs_2d_linef(
+                gs_vec2f(
+                    State.BoundingBox.center().x,
+                    State.BoundingBox.center().y + State.BoundingBox.height() * 0.5f * 0.5f),
+                gs_vec2f(
+                    State.BoundingBox.center().x - State.BoundingBox.width() * 0.5f * 0.7f,
+                    State.BoundingBox.center().y - State.BoundingBox.height() * 0.5f * 0.25f));
+
+            _Controller->m_Renderer->push_line(
+                line.P1,
+                line.P2,
+                style.Border.width(),
+                style.Font.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+
+            _Controller->m_Renderer->push_line(
+                line.P1,
+                gs_vec2f(
+                    State.BoundingBox.center().x + State.BoundingBox.width() * 0.5f * 0.7f,
+                    State.BoundingBox.center().y - State.BoundingBox.height() * 0.5f * 0.9f),
+                style.Border.width(),
+                style.Font.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                line);
+        }
+    }
+
+    virtual void gizmos (UIController* _Controller) override{(void)_Controller;}
+
+    virtual void events (UIController* _Controller) override
+    {
+        (void)_Controller;
+        if(Checked != nullptr && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked())
+            *Checked = !(*Checked);
+    }
+
+    bool* Checked{nullptr};
+};
+
+// UIRadioButton
+class UIRadioButton : public UICheckBox
+{
+public:
+    UIRadioButton(const std::string_view _ID) : UICheckBox(_ID){}
+    virtual ~UIRadioButton(){}
+
+    virtual void render (UIController* _Controller) override
+    {
+        if(_Controller == nullptr) return;
+
+        auto style = Helpers::render_request_node_style(_Controller, this);
+
+        // border
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // radio ellipse
+        if(Checked != nullptr && *Checked)
+        {
+            _Controller->m_Renderer->push_rectangle_filled(
+                State.BoundingBox.Min + style.Border.width(),
+                State.BoundingBox.Max - style.Border.width(),
+                style.Font.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                style.Border.radius(),
+                style.Background.texture());
+        }
+    }
+};
+
+// UISliderButton
+class UISliderButton : public UICheckBox
+{
+public:
+    UISliderButton(const std::string_view _ID) : UICheckBox(_ID){}
+    virtual ~UISliderButton(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        MinimumSize       = gs_vec2f(
+            Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height()) * 2.f,
+            Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height()));
+        
+        MaximumSize       = MinimumSize;
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+    }
+
+    virtual void render (UIController* _Controller) override
+    {
+        if(_Controller == nullptr) return;
+
+        auto style = Helpers::render_request_node_style(_Controller, this);
+
+        // border
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // radio ellipse
+        if(Checked != nullptr && *Checked)
+        {
+            _Controller->m_Renderer->push_rectangle_filled(
+                gs_vec2f(State.BoundingBox.center().x, State.BoundingBox.Min.y) + gs_vec2f(0.f, style.Border.width()),
+                State.BoundingBox.Max - style.Border.width(),
+                style.Font.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                style.Border.radius(),
+                style.Background.texture());
+        }
+        else
+        {
+            _Controller->m_Renderer->push_rectangle_filled(
+                State.BoundingBox.Min + style.Border.width(),
+                gs_vec2f(State.BoundingBox.center().x, State.BoundingBox.Max.y) - gs_vec2f(0.f, style.Border.width()),
+                style.Font.color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                style.Border.radius(),
+                style.Background.texture());
+        }
+    }
+};
+
+// systems
+
+// UIEventsSystem
+class UIEventsSystem : public UISystem
+{
+public:
+    UIEventsSystem(){}
+    virtual ~UIEventsSystem(){}
+
+    virtual void execute(UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        UINode* eventsCatcher = nullptr;
+         
+        _Controller->foreach_node(
+            [&](UINode* _Node)
+            {
+                if(
+                    Frenchie::Application::ApplicationPlatformBackend::is_key_pressed() ||
+                    Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+                {
+                    _Node->Order = RenderingOrder_::RenderingOrder_Main;
+                }
+
+                if(
+                    !Frenchie::Application::ApplicationPlatformBackend::is_key_down() &&
+                    !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+                {
+                    _Node->Events = UINode::Events_::None;
+                }
+
+                if(_Node->Events != UINode::Events_::None)
+                    eventsCatcher = _Node;
+            }
+        );
+
+        // catch evetns
+        if(eventsCatcher == nullptr)
+            eventsCatcher = find_hovered_node(_Controller);
+
+        if(eventsCatcher == nullptr) return;
+
+        // catch evetns
+        eventsCatcher->events(_Controller);
+
+        // pass focus
+        for(auto parent = eventsCatcher; parent != nullptr; parent = parent->Parent)
+        {
+            if(parent->Parent == nullptr && parent->Events != UINode::Events_::None)
+                parent->Order = RenderingOrder_::RenderingOrder_Focus;
+        }
+    }
+
+private:
+    UINode* find_hovered_node(UIController* _Controller)
+    {
+        UINode* hoveredNode = nullptr;
+
+        _Controller->foreach_node_of(
+            nullptr,
+            [this, _Controller, &hoveredNode](UINode* _Node){find_hovered_node(_Controller, _Node, &hoveredNode);});
+            
+        return hoveredNode;
+    }
+
+    void find_hovered_node(UIController* _Controller, UINode* _Node, UINode** _Catcher)
+    {
+        if(_Controller == nullptr)
+            return;
+
+        gs_2d_boxf visibleBox = _Node->visible_box(_Controller);
+
+        if(gs_2d_boxf(
+            visibleBox.Min - Helpers::gizmo_radius(),
+            visibleBox.Max + Helpers::gizmo_radius()).contains(_Controller->m_Renderer->get_cursor_postion()))
+        {
+            *_Catcher = _Node;
+        }
+
+        _Controller->foreach_node_of(_Node, [this, _Controller, _Catcher](UINode* _Node)
+        {
+            find_hovered_node(_Controller, _Node, _Catcher);
+        });
+    }
+};
+
+// UILayoutSystem
+class UILayoutSystem : public UISystem
+{
+public:
+    UILayoutSystem(){}
+    virtual ~UILayoutSystem(){}
+
+    virtual void execute(UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        _Controller->foreach_node_of(
+            nullptr,
+            [this, _Controller](UINode* _Node){measure(_Controller, _Node);});
+        
+        _Controller->foreach_node_of(
+            nullptr,
+            [this, _Controller](UINode* _Node){layout (_Controller, _Node);});
+    }
+
+private:
+    void measure(UIController* _Controller, UINode* _Node)
+    {
+        if(_Node == nullptr || _Controller == nullptr) return;
+
+        _Node->measure(_Controller);
+
+        _Controller->foreach_node_of(
+            _Node,
+            [this, _Controller](UINode* _Node){measure(_Controller, _Node);});
+    }
+
+    void layout(UIController* _Controller, UINode* _Node)
+    {
+        if(_Node == nullptr || _Controller == nullptr) return;
+
+        _Node->layout(_Controller);
+
+        _Controller->foreach_node_of(
+            _Node,
+            [this, _Controller](UINode* _Node){layout(_Controller, _Node);});
+    }
+};
+
+// UIRenderingSystem
+class UIRenderingSystem : public UISystem
+{
+public:
+    UIRenderingSystem(){}
+    virtual ~UIRenderingSystem(){}
+
+    virtual void execute(UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        std::stable_sort(
+            _Controller->begin_nodes_of(nullptr),
+            _Controller->end_nodes_of(nullptr),
+            [](const UINode* _A, const UINode* _B){return _A->Order < _B->Order;});
+
+        int depth = 0;
+
+        _Controller->foreach_node_of(nullptr, [this, _Controller, &depth](UINode* _Node){render(_Controller, _Node, depth);});
+    }
+
+private:
+    void render(UIController* _Controller, UINode* _Node, int& _Depth)
+    {
+        if(_Controller == nullptr)
+            return;
+
+        // render self
+        _Node->State.Depth = _Depth;
+        _Node->render(_Controller);
+        _Node->gizmos(_Controller);
+        _Depth += _Node->State.Thickness + 1;
+
+        gs_2d_boxf clippingBox = _Node->clipping_box(_Controller);
+
+        _Controller->m_Renderer->push_clip_box(
+            gs_2d_boxf(
+                clippingBox.Min + _Node->maximum_border_width(),
+                clippingBox.Max - _Node->maximum_border_width()));
+
+        _Controller->foreach_node_of(_Node, [this, _Controller, &_Depth](UINode* _Node){render(_Controller, _Node, _Depth);});
+
+        _Controller->m_Renderer->pop_clip_box();
+    }
+};
+
+// UICacheSystem
+class UIMaintananceSystem : public UISystem
+{
+public:
+    UIMaintananceSystem(){}
+    virtual ~UIMaintananceSystem(){}
+
+    virtual void execute(UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+            
+        _Controller->foreach_node([this, _Controller](UINode* _Node)
+        {
+            if(_Node->Events == UINode::Events_::None)
+                _Node->Cache = _Node->State;
+
+            _Node->State.Depth     = 0;
+            _Node->State.Thickness = 0;
+            _Node->Parent          = nullptr;
+        });
+
+        reset();
+    }
+
+    void reset()
+    {
+        m_NormalStyle.reset();
+        m_HoveredStyle.reset();
+        m_PressedStyle.reset();
+    }
+
+    bool has_normal_style() const
+    {
+        return m_NormalStyle.has_value();
+    }
+
+    bool has_hovered_style() const
+    {
+        return m_HoveredStyle.has_value();
+    }
+
+    bool has_pressed_style() const
+    {
+        return m_HoveredStyle.has_value();
+    }
+
+    void set_normal_style(const UINode::UIStyleInfo& _Style)
+    {
+        m_NormalStyle = _Style;
+    }
+
+    void set_hovered_style(const UINode::UIStyleInfo& _Style)
+    {
+        m_HoveredStyle = _Style;
+    }
+
+    void set_pressed_style(const UINode::UIStyleInfo& _Style)
+    {
+        m_PressedStyle = _Style;
+    }
+
+    void submit_style_to_node(UINode* _Node)
+    {
+        if(_Node == nullptr)
+            return;
+
+        if(m_NormalStyle.has_value())
+            _Node->NormalStyle = m_NormalStyle.value();
+        m_NormalStyle.reset();
+
+        if(m_HoveredStyle.has_value())
+            _Node->HoveredStyle = m_HoveredStyle.value();
+        m_HoveredStyle.reset();
+
+        if(m_PressedStyle.has_value())
+            _Node->PressedStyle = m_PressedStyle.value();
+        m_PressedStyle.reset();
+    }
+
+private:
+    std::optional<UINode::UIStyleInfo> m_NormalStyle;
+    std::optional<UINode::UIStyleInfo> m_HoveredStyle;
+    std::optional<UINode::UIStyleInfo> m_PressedStyle;
+};
+
+// UIController
+UIController::UIController() : Frenchie::Application::Layer("Frenchie::Application::UserInterface::UIController"){}
+UIController::~UIController(){}
+
+bool UIController::awake()
+{
+    push_system<UIEventsSystem>();
+    push_system<UILayoutSystem>();
+    push_system<UIRenderingSystem>();
+    push_system<UIMaintananceSystem>();
+    return (m_Renderer = Frenchie::Application::App::push_layer<RenderingQueue2D>()) != nullptr;
+}
+
+bool UIController::allows_multiple_instances() const
+{
+    return false;
+}
+
+void UIController::next_node_normal_style(const UINode::UIStyleInfo& _Style)
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_normal_style(_Style);
+}
+
+void UIController::next_node_hovered_style(const UINode::UIStyleInfo& _Style)
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_hovered_style(_Style);
+}
+
+void UIController::next_node_pressed_style(const UINode::UIStyleInfo& _Style)
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_normal_style(_Style);
+}
+
+bool UIController::is_next_node_normal_style_overriden() const
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        return found->has_normal_style();
+    return false;
+}
+
+bool UIController::is_next_node_hovered_style_overriden() const
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        return found->has_hovered_style();
+    return false;
+}
+
+bool UIController::is_next_node_pressed_style_overriden() const
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        return found->has_pressed_style();
+    return false;
+}
+
+void UIController::setup_node(UINode* _Node)
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+    {
+        found->submit_style_to_node(_Node);
+        found->reset();
+    }
+}
+
+std::string UIController::next_node_id(const std::string_view _ID)
+{
+    if(auto top = rendering_stack_top(); top != nullptr)
+        return std::string(_ID).append("/").append(top->ID);
+    return std::string(_ID);
+}
+
+bool UIController::begin_panel(const std::string_view _ID) { return begin_node<UIPanel>(_ID); }
+bool UIController::begin_scroll_area(const std::string_view _ID){ return false; }
+bool UIController::begin_vertical_stack(const std::string_view _ID) { return begin_node<UIVerticalStack>(_ID); }
+bool UIController::begin_horizontal_stack(const std::string_view _ID) { return begin_node<UIHorizontalStack>(_ID); }
+
+void UIController::end_panel() { end_node<UIPanel>(); }
+void UIController::end_scroll_area() { }
+void UIController::end_vertical_stack() { end_node<UIVerticalStack>(); }
+void UIController::end_horizontal_stack() { end_node<UIHorizontalStack>(); }
+
+bool UIController::check_box(const std::string_view _ID, bool* _Checked)
+{
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(theme().Buttons.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(theme().Buttons.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(theme().Buttons.PressedStyle);
+
+    if(begin_node<UICheckBox>(_ID))
+    {
+        UICheckBox* widget = rendering_stack_top<UICheckBox>();
+        widget->Checked = _Checked;
+        end_node<UICheckBox>();
+        return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
+    }
+
+    return false;
+}
+
+bool UIController::push_button(const std::string_view _ID, const std::string& _Label)
+{
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(theme().Buttons.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(theme().Buttons.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(theme().Buttons.PressedStyle);
+
+    if(begin_node<UIPushButton>(_ID))
+    {
+        UIPushButton* widget = rendering_stack_top<UIPushButton>();
+        widget->Label = absorb_text(_Label);
+        end_node<UIPushButton>();
+        return widget != nullptr && widget->Clicked;
+    }
+
+    return false;
+}
+
+bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
+{
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(theme().Buttons.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(theme().Buttons.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(theme().Buttons.PressedStyle);
+
+    if(begin_node<UIRadioButton>(_ID))
+    {
+        UIRadioButton* widget = rendering_stack_top<UIRadioButton>();
+        widget->Checked = _Checked;
+        end_node<UIRadioButton>();
+        return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
+    }
+
+    return false;
+}
+
+bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
+{
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(theme().Buttons.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(theme().Buttons.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(theme().Buttons.PressedStyle);
+
+    if(begin_node<UISliderButton>(_ID))
+    {
+        UISliderButton* widget = rendering_stack_top<UISliderButton>();
+        widget->Checked = _Checked;
+        end_node<UISliderButton>();
+        return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
+    }
+
+    return false;
+}
+
+std::string_view UIController::absorb_text(const std::string_view _Text)
+{
+    size_t start = m_Text.size();
+    m_Text.append(_Text);
+    return std::string_view(&m_Text[start], m_Text.size() - start);
+}

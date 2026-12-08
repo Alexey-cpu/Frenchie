@@ -59,7 +59,7 @@ namespace Frenchie
                     int        Thickness  {0};
                 };
 
-                struct StyleInfo final
+                struct UIStyleInfo final
                 {
                     struct FillInfo final
                     {
@@ -76,7 +76,7 @@ namespace Frenchie
                     private:
                         gs_color                           Color   {gs_color_rgb(128, 128, 128)};
                         ApplicationRenderingBackendTexture Texture {ApplicationRenderingBackendTexture()};
-                    } Fill;
+                    } Background;
 
                     struct BorderInfo final
                     {
@@ -121,54 +121,101 @@ namespace Frenchie
                         ApplicationRenderingBackendFont FontRef{ApplicationRenderingBackendFont()};
                     } Font;
 
-                    StyleInfo(
-                        const FillInfo&   _Fill   = FillInfo(),
-                        const BorderInfo& _Border = BorderInfo(),
-                        const FontInfo&   _Font   = FontInfo()) :
-                            Fill(_Fill),
+                    UIStyleInfo(
+                        const FillInfo&   _Background = FillInfo(),
+                        const BorderInfo& _Border     = BorderInfo(),
+                        const FontInfo&   _Font       = FontInfo()) :
+                            Background(_Background),
                             Border(_Border),
                             Font(_Font){}
-                    ~StyleInfo(){}
+                    ~UIStyleInfo(){}
                 };
 
                 UINode(std::string_view _ID);
                 ~UINode();
 
                 // API
-                virtual void measure(UIController*);
-                virtual void layout (UIController*);
-                virtual void render (UIController*);
-                virtual void gizmos (UIController*);
-                virtual void events (UIController*);
+                virtual void hierarchy(UIController*);
+                virtual void measure  (UIController*);
+                virtual void layout   (UIController*);
+                virtual void render   (UIController*);
+                virtual void gizmos   (UIController*);
+                virtual void events   (UIController*);
                 
                 int  depth() const;
                 void enable();
                 void disable();
                 bool enabled() const;
 
-                gs_2d_boxf clipping_box(UIController* _Context) const;
-                gs_2d_boxf visible_box(UIController* _Context) const;
+                gs_2d_boxf clipping_box(const UIController* _Context) const;
+                gs_2d_boxf visible_box(const UIController* _Context) const;
+
+                float maximum_border_width() const
+                {
+                    return gs_max(NormalStyle.Border.width(), HoveredStyle.Border.width(), PressedStyle.Border.width());
+                }
+
+                float maximum_border_radius() const
+                {
+                    return gs_max(NormalStyle.Border.radius(), HoveredStyle.Border.radius(), PressedStyle.Border.radius());
+                }
+
+                float maximum_font_height() const
+                {
+                    return gs_max(NormalStyle.Font.height(), HoveredStyle.Font.height(), PressedStyle.Font.height());
+                }
 
                 // info
-                mutable Data       State;
-                mutable Data       Cache;
-                mutable StyleInfo  NormalStyle;
-                mutable StyleInfo  HoveredStyle;
-                mutable StyleInfo  PressedStyle;
-                mutable StyleInfo  DisabledStyle;
-                mutable UINode*    Parent              {nullptr};
-                mutable int        Settings            {Settings_::Defaults};
-                mutable int        Events              {Events_::None};
-                mutable int        Order               {0};
-                mutable gs_2d_boxf ContentBox          {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
-                mutable gs_vec2f   MinimumSize         {gs_vec2f(4.f, 4.f)};
-                mutable gs_vec2f   MaximumSize         {gs_vec2f(512.f, 512.f)};
-                mutable gs_vec4f   Padding             {gs_vec4f(0.f)};
-                mutable gs_vec4f   Margin              {gs_vec4f(0.f)};
+                mutable Data         State;
+                mutable Data         Cache;
+                mutable UIStyleInfo  NormalStyle;
+                mutable UIStyleInfo  HoveredStyle;
+                mutable UIStyleInfo  PressedStyle;
+                mutable UINode*      Parent              {nullptr};
+                mutable int          Settings            {Settings_::Defaults};
+                mutable int          Events              {Events_::None};
+                mutable int          Order               {0};
+                mutable gs_2d_boxf   ContentBox          {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
+                mutable gs_vec2f     MinimumSize         {gs_vec2f(4.f, 4.f)};
+                mutable gs_vec2f     MaximumSize         {gs_vec2f(512.f, 512.f)};
+                mutable gs_vec4f     Padding             {gs_vec4f(0.f)};
+                mutable gs_vec4f     Margin              {gs_vec4f(0.f)};
 
             //private:
                 mutable std::string ID;
                 mutable bool        Enabled{true};
+            };
+
+            class UITheme final
+            {
+            public:
+                struct
+                {
+                    mutable UINode::UIStyleInfo NormalStyle
+                    {
+                        UINode::UIStyleInfo(
+                            UINode::UIStyleInfo::FillInfo  (gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
+                            UINode::UIStyleInfo::BorderInfo(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UINode::UIStyleInfo::FontInfo  (gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UINode::UIStyleInfo HoveredStyle
+                    {
+                        UINode::UIStyleInfo(
+                            UINode::UIStyleInfo::FillInfo  (gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
+                            UINode::UIStyleInfo::BorderInfo(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UINode::UIStyleInfo::FontInfo  (gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UINode::UIStyleInfo PressedStyle
+                    {
+                        UINode::UIStyleInfo(
+                            UINode::UIStyleInfo::FillInfo  (gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
+                            UINode::UIStyleInfo::BorderInfo(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UINode::UIStyleInfo::FontInfo  (gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+
+                } Buttons;
             };
 
             class UISystem
@@ -194,9 +241,7 @@ namespace Frenchie
                         m_Tree.end(),
                         _Node,
                         [this](const UINode* _Item, const UINode* _Parent)
-                        {
-                            return std::less<const UINode*>()(_Item->Parent, _Parent);
-                        });
+                        {return std::less<const UINode*>()(_Item->Parent, _Parent);});
                 }
                 
                 auto end_nodes_of(const UINode* _Node) const
@@ -206,9 +251,7 @@ namespace Frenchie
                         m_Tree.end(),
                         _Node,
                         [this](const UINode* _Parent, const UINode* _Item)
-                        {
-                            return std::less<const UINode*>()(_Parent, _Item->Parent);
-                        });
+                        {return std::less<const UINode*>()(_Parent, _Item->Parent);});
                 }
 
                 template<typename Callback>
@@ -225,25 +268,7 @@ namespace Frenchie
                 void foreach_node_of(const UINode* _Node, const Callback& _Callback) const
                 {
                     auto begin = begin_nodes_of(_Node);
-                    auto end = end_nodes_of(_Node);
-
-                    // auto begin = std::lower_bound(
-                    //     m_Tree.begin(),
-                    //     m_Tree.end(),
-                    //     _Node,
-                    //     [this](const UINode* _Item, const UINode* _Parent)
-                    //     {
-                    //         return std::less<const UINode*>()(_Item->Parent, _Parent);
-                    //     });
-
-                    // auto end = std::upper_bound(
-                    //     m_Tree.begin(),
-                    //     m_Tree.end(),
-                    //     _Node,
-                    //     [this](const UINode* _Parent, const UINode* _Item)
-                    //     {
-                    //         return std::less<const UINode*>()(_Parent, _Item->Parent);
-                    //     });
+                    auto end   = end_nodes_of(_Node);
 
                     for(auto it = begin; it != end; ++it)
                     {
@@ -265,6 +290,7 @@ namespace Frenchie
                     // clean-up
                     m_Stack.clear();
                     m_Tree.clear();
+                    m_Text.clear();
 
                     // build UI
                     _Callback(this);
@@ -330,7 +356,7 @@ namespace Frenchie
                 }
 
                 template<typename Type>
-                Type* find_system()
+                Type* find_system() const
                 {
                     if(auto found = std::find_if(
                         m_Systems.begin(),
@@ -346,20 +372,36 @@ namespace Frenchie
                 //------------------------------------------------------------------------------------------------------
                 // nodes API
                 //------------------------------------------------------------------------------------------------------
-                void next_normal_style(const UINode::StyleInfo&);
-                void next_hovered_style(const UINode::StyleInfo&);
-                void next_pressed_style(const UINode::StyleInfo&);
-                void next_disabled_style(const UINode::StyleInfo&);
+                void next_node_normal_style (const UINode::UIStyleInfo&);
+                void next_node_hovered_style(const UINode::UIStyleInfo&);
+                void next_node_pressed_style(const UINode::UIStyleInfo&);
+
+                bool is_next_node_normal_style_overriden () const;
+                bool is_next_node_hovered_style_overriden() const;
+                bool is_next_node_pressed_style_overriden() const;
+
+                std::string next_node_id(const std::string_view);
+
+                template<typename Type = UINode>
+                Type* rendering_stack_top() const
+                {
+                    return dynamic_cast<Type*>(!m_Stack.empty() ? m_Stack[m_Stack.size() - 1] : nullptr);
+                }
+
+                UITheme& theme() const
+                {
+                    return m_Theme;
+                }
 
                 //------------------------------------------------------------------------------------------------------
                 // nodes API
                 //------------------------------------------------------------------------------------------------------
                 
                 // layouts
-                bool begin_panel(std::string_view _ID);
-                bool begin_scroll_area(std::string_view _ID);
-                bool begin_vertical_stack(std::string_view _ID);
-                bool begin_horizontal_stack(std::string_view _ID);
+                bool begin_panel(const std::string_view _ID);
+                bool begin_scroll_area(const std::string_view _ID);
+                bool begin_vertical_stack(const std::string_view _ID);
+                bool begin_horizontal_stack(const std::string_view _ID);
 
                 void end_panel();
                 void end_scroll_area();
@@ -367,11 +409,15 @@ namespace Frenchie
                 void end_horizontal_stack();
 
                 // widgets
-                bool push_button(std::string_view _ID);
-                bool check_button(std::string_view _ID);
-                bool radio_button(std::string_view _ID);
-                bool slider_button(std::string_view _ID);
+                bool check_box(const std::string_view _ID, bool* _Checked);
+                bool push_button(const std::string_view _ID, const std::string& _Label = "Button");
+                bool radio_button(const std::string_view _ID, bool* _Checked);
+                bool slider_button(const std::string_view _ID, bool* _Checked);
 
+                std::string_view absorb_text(const std::string_view _Text);
+
+                mutable std::string                                    m_Text;
+                mutable UITheme                                        m_Theme;
                 mutable std::map<std::string, std::shared_ptr<UINode>> m_Cache;
                 mutable std::vector<UINode*>                           m_Stack;
                 mutable std::vector<UINode*>                           m_Tree;
