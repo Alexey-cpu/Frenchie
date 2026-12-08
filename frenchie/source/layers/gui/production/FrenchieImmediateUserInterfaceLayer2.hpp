@@ -25,35 +25,31 @@ namespace Frenchie
             public:
                 enum Settings_ : int
                 {
-                    Movable    = 1 << 0,
-                    Resizable  = 1 << 1,
-                    Singletone = 1 << 2,
-
+                    Movable                    = 1 << 0,
+                    Resizable                  = 1 << 1,
+                    Singletone                 = 1 << 2,
+                    HorizontalAlignment_Left   = 1 << 3,
+                    HorizontalAlignment_Center = 1 << 4,
+                    HorizontalAlignment_Right  = 1 << 5,
+                    VerticalAlignment_Top      = 1 << 6,
+                    VerticalAlignment_Center   = 1 << 7,
+                    VerticalAlignment_Bottom   = 1 << 8,
+                 
                     Defaults   = Movable | Resizable
-                };
-
-                enum HorizontalAlignment_ : int
-                {
-                    HorizontalAlignment_Left,
-                    HorizontalAlignment_Center,
-                    HorizontalAlignment_Right
-                };
-
-                enum VerticalAlignment_ : int
-                {
-                    VerticalAlignment_Top,
-                    VerticalAlignment_Center,
-                    VerticalAlignment_Bottom
                 };
 
                 enum Events_ : int
                 {
                     None               = 0,
                     Moved              = 1 << 0,
-                    ResizedTopLeft     = 1 << 1,
-                    ResizedTopRight    = 1 << 2,
-                    ResizedBottomLeft  = 1 << 3,
-                    ResizedBottomRight = 1 << 4,
+                    ResizedTop         = 1 << 1,
+                    ResizedLeft        = 1 << 2,
+                    ResizedRight       = 1 << 3,
+                    ResizedBottom      = 1 << 4,
+                    ResizedTopLeft     = 1 << 5,
+                    ResizedTopRight    = 1 << 6,
+                    ResizedBottomLeft  = 1 << 7,
+                    ResizedBottomRight = 1 << 8,
                 };
 
                 struct Data final
@@ -163,8 +159,6 @@ namespace Frenchie
                 mutable UINode*    Parent              {nullptr};
                 mutable int        Settings            {Settings_::Defaults};
                 mutable int        Events              {Events_::None};
-                mutable int        HorizontalAlignment {HorizontalAlignment_::HorizontalAlignment_Left};
-                mutable int        VerticalAlignment   {VerticalAlignment_::VerticalAlignment_Top};
                 mutable int        Order               {0};
                 mutable gs_2d_boxf ContentBox          {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
                 mutable gs_vec2f   MinimumSize         {gs_vec2f(4.f, 4.f)};

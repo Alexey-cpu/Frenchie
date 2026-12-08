@@ -29,6 +29,11 @@ namespace Frenchie
                     return 32.f;
                 }
 
+                static gs_color gizmo_color()
+                {
+                    return gs_color_rgba(128, 128, 255, 64);
+                }
+
                 static gs_vec4f compute_default_margin(float _BorderWidth, float _BorderRadius)
                 {
                     return _BorderWidth * 2.f + _BorderRadius * 0.5f;
@@ -42,24 +47,23 @@ namespace Frenchie
                 static gs_vec2f compute_aligned_position(
                     const gs_2d_boxf& _MarginBox,
                     const gs_2d_boxf& _PaddingBox,
-                    const int         _HorizontalAlignment,
-                    const int         _VerticalAlignment)
+                    const int         _Settings)
                 {
                     float x = _MarginBox.Min.x;
                     float y = _MarginBox.Min.y;
 
-                    if(_HorizontalAlignment == UINode::HorizontalAlignment_::HorizontalAlignment_Left)
+                    if(_Settings & UINode::Settings_::HorizontalAlignment_Left)
                         x = _MarginBox.Min.x;
-                    else if(_HorizontalAlignment == UINode::HorizontalAlignment_::HorizontalAlignment_Center)
+                    else if(_Settings & UINode::Settings_::HorizontalAlignment_Center)
                         x = _MarginBox.center().x - _PaddingBox.size().x * 0.5f;
-                    else if(_HorizontalAlignment == UINode::HorizontalAlignment_::HorizontalAlignment_Right)
+                    else if(_Settings & UINode::Settings_::HorizontalAlignment_Right)
                         x = _MarginBox.Max.x - _PaddingBox.size().x;
                     
-                    if(_VerticalAlignment == UINode::VerticalAlignment_::VerticalAlignment_Top)
+                    if(_Settings & UINode::Settings_::VerticalAlignment_Top)
                         y = _MarginBox.Min.y;
-                    else if(_VerticalAlignment == UINode::VerticalAlignment_::VerticalAlignment_Center)
+                    else if(_Settings & UINode::Settings_::VerticalAlignment_Center)
                         y = _MarginBox.center().y - _PaddingBox.size().y * 0.5f;
-                    else if(_VerticalAlignment == UINode::VerticalAlignment_::VerticalAlignment_Bottom)
+                    else if(_Settings & UINode::Settings_::VerticalAlignment_Bottom)
                         y = _MarginBox.Max.y - _PaddingBox.size().y;
 
                     return gs_vec2f(x, y);
@@ -71,8 +75,7 @@ namespace Frenchie
                     const gs_2d_boxf&   _BoundingBox,
                     const gs_vec4f&     _Padding,
                     const gs_vec4f&     _Margin,
-                    const int           _HorizontalAlignment,
-                    const int           _VerticalAlignment)
+                    const int           _Settings)
                 {
                     if(_Context == nullptr || _Target == nullptr)
                         return;
@@ -115,7 +118,7 @@ namespace Frenchie
                     );
 
                     // align children within padding box
-                    position = compute_aligned_position(paddingBox, contentBox, _HorizontalAlignment, _VerticalAlignment);
+                    position = compute_aligned_position(paddingBox, contentBox, _Settings);
 
                     _Context->foreach_node_of(
                         _Target,
@@ -137,8 +140,7 @@ namespace Frenchie
                     const gs_2d_boxf&   _BoundingBox,
                     const gs_vec4f&     _Padding,
                     const gs_vec4f&     _Margin,
-                    const int           _HorizontalAlignment,
-                    const int           _VerticalAlignment)
+                    const int           _Settings)
                 {
                     if(_Context == nullptr || _Target == nullptr)
                         return;
@@ -202,7 +204,7 @@ namespace Frenchie
                         });
 
                     // align children within padding box
-                    position = compute_aligned_position(paddingBox, contentBox, _HorizontalAlignment, _VerticalAlignment);
+                    position = compute_aligned_position(paddingBox, contentBox, _Settings);
 
                     _Context->foreach_node_of(
                         _Target,
@@ -225,8 +227,7 @@ namespace Frenchie
                     const gs_2d_boxf&   _BoundingBox,
                     const gs_vec4f&     _Padding,
                     const gs_vec4f&     _Margin,
-                    const int           _HorizontalAlignment,
-                    const int           _VerticalAlignment)
+                    const int           _Settings)
                 {
                     if(_Context == nullptr || _Target == nullptr)
                         return;
@@ -290,7 +291,7 @@ namespace Frenchie
                         });
 
                     // align children within padding box
-                    position = compute_aligned_position(paddingBox, contentBox, _HorizontalAlignment, _VerticalAlignment);
+                    position = compute_aligned_position(paddingBox, contentBox, _Settings);
 
                     _Context->foreach_node_of(
                         _Target,
@@ -305,6 +306,374 @@ namespace Frenchie
 
                             position += gs_vec2f(_Node->State.BoundingBox.size().x + (leftPadding + rightPadding) * 0.5f, 0.f);
                         });
+                }
+            
+                static auto node_events_catch_resize_event(UIController* _Controller, UINode* _Target)
+                {
+                    // nested types
+                    struct EventsInfo
+                    {
+                        UINode* Node  {nullptr};
+                        int     Events{UINode::Events_::None};   
+                    };
+
+                    // auxiliary lambdas
+                    auto wants_resize_top = [](UIController* _Controller, UINode* _Target)->bool
+                    {
+                        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                            return false;
+
+                        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+                        return gs_2d_boxf(
+                            selfVisibleBox.top_left()  - Helpers::gizmo_radius(),
+                            selfVisibleBox.top_right() + Helpers::gizmo_radius())
+                            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedTop);
+                    };
+
+                    auto wants_resize_left = [](UIController* _Controller, UINode* _Target)->bool
+                    {
+                        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                            return false;
+
+                        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+                        return gs_2d_boxf(
+                            selfVisibleBox.top_left()    - Helpers::gizmo_radius(),
+                            selfVisibleBox.bottom_left() + Helpers::gizmo_radius())
+                            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedLeft);
+                    };
+
+                    auto wants_resize_right = [](UIController* _Controller, UINode* _Target)->bool
+                    {
+                        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                            return false;
+
+                        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+                        return gs_2d_boxf(
+                            selfVisibleBox.top_right()    - Helpers::gizmo_radius(),
+                            selfVisibleBox.bottom_right() + Helpers::gizmo_radius())
+                            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedRight);
+                    };
+
+                    auto wants_resize_bottom = [](UIController* _Controller, UINode* _Target)->bool
+                    {
+                        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                            return false;
+
+                        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+                        return gs_2d_boxf(
+                            selfVisibleBox.bottom_left()  - Helpers::gizmo_radius(),
+                            selfVisibleBox.bottom_right() + Helpers::gizmo_radius())
+                            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedBottom);
+                    };
+
+                    auto wants_resize_top_left = [](UIController* _Controller, UINode* _Target)->bool
+                    {
+                        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                            return false;
+
+                        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+                        return gs_2d_boxf(
+                            selfVisibleBox.top_left() - Helpers::gizmo_radius(),
+                            selfVisibleBox.top_left() + Helpers::gizmo_radius())
+                            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedTopLeft);
+                    };
+
+                    auto wants_resize_top_right = [](UIController* _Controller, UINode* _Target)->bool
+                    {
+                        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                            return false;
+
+                        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+                        return gs_2d_boxf(
+                            selfVisibleBox.top_right() - Helpers::gizmo_radius(),
+                            selfVisibleBox.top_right() + Helpers::gizmo_radius())
+                            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedTopRight);
+                    };
+
+                    auto wants_resize_bottom_left = [](UIController* _Controller, UINode* _Target)->bool
+                    {
+                        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                            return false;
+
+                        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+                        return gs_2d_boxf(
+                            selfVisibleBox.bottom_left() - Helpers::gizmo_radius(),
+                            selfVisibleBox.bottom_left() + Helpers::gizmo_radius())
+                            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedBottomLeft);
+                    };
+
+                    auto wants_resize_bottom_right = [](UIController* _Controller, UINode* _Target)->bool
+                    {
+                        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                            return false;
+
+                        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+
+                        return gs_2d_boxf(
+                            selfVisibleBox.bottom_right() - Helpers::gizmo_radius(),
+                            selfVisibleBox.bottom_right() + Helpers::gizmo_radius())
+                            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::ResizedBottomRight);
+                    };
+
+                    if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Resizable))
+                        return EventsInfo({nullptr, 0});
+
+                    // catch resize event
+                    UINode* resized = _Target;
+
+                    if(wants_resize_top_left(_Controller, _Target))
+                    {
+                        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+                        {
+                            if(wants_resize_top_left(_Controller, parent))
+                                resized = parent;
+                        }
+
+                        return EventsInfo({resized, UINode::Events_::ResizedTopLeft});
+                    }
+                    if(wants_resize_top_right(_Controller, _Target))
+                    {
+                        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+                        {
+                            if(wants_resize_top_right(_Controller, parent))
+                                resized = parent;
+                        }
+
+                        return EventsInfo({resized, UINode::Events_::ResizedTopRight});
+                    }
+                    if(wants_resize_bottom_left(_Controller, _Target))
+                    {
+                        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+                        {
+                            if(wants_resize_bottom_left(_Controller, parent))
+                                resized = parent;
+                        }
+
+                        return EventsInfo({resized, UINode::Events_::ResizedBottomLeft});
+                    }
+                    if(wants_resize_bottom_right(_Controller, _Target))
+                    {
+                        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+                        {
+                            if(wants_resize_bottom_right(_Controller, parent))
+                                resized = parent;
+                        }
+
+                        return EventsInfo({resized, UINode::Events_::ResizedBottomRight});
+                    }
+                    if(wants_resize_top(_Controller, _Target))
+                    {
+                        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+                        {
+                            if(wants_resize_top(_Controller, parent))
+                                resized = parent;
+                        }
+
+                        return EventsInfo({resized, UINode::Events_::ResizedTop});
+                    }
+                    if(wants_resize_left(_Controller, _Target))
+                    {
+                        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+                        {
+                            if(wants_resize_left(_Controller, parent))
+                                resized = parent;
+                        }
+
+                        return EventsInfo({resized, UINode::Events_::ResizedLeft});
+                    }
+                    if(wants_resize_right(_Controller, _Target))
+                    {
+                        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+                        {
+                            if(wants_resize_right(_Controller, parent))
+                                resized = parent;
+                        }
+
+                        return EventsInfo({resized, UINode::Events_::ResizedRight});
+                    }
+                    if(wants_resize_bottom(_Controller, _Target))
+                    {
+                        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+                        {
+                            if(wants_resize_bottom(_Controller, parent))
+                                resized = parent;
+                        }
+
+                        return EventsInfo({resized, UINode::Events_::ResizedBottom});
+                    }
+
+                    return EventsInfo({nullptr, UINode::Events_::None});
+                }
+            
+                static void node_events_process_resize_event(UINode* _Target, const int _Events)
+                {
+                    if(_Target == nullptr || !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+                        return;
+
+                    switch (_Events)
+                    {
+                    case UINode::Events_::ResizedTop:
+                        _Target->Events |= UINode::Events_::ResizedTop;
+
+                        _Target->State.BoundingBox = gs_2d_boxf(
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Min.x,
+                                _Target->Cache.BoundingBox.Min.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y),
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Max.x,
+                                _Target->Cache.BoundingBox.Max.y));
+                        break;
+                    case UINode::Events_::ResizedLeft:
+                        _Target->Events |= UINode::Events_::ResizedLeft;
+
+                        _Target->State.BoundingBox = gs_2d_boxf(
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Min.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                                _Target->Cache.BoundingBox.Min.y),
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Max.x,
+                                _Target->Cache.BoundingBox.Max.y));
+
+                        break;
+                    case UINode::Events_::ResizedRight:
+                        _Target->Events |= UINode::Events_::ResizedRight;
+
+                        _Target->State.BoundingBox = gs_2d_boxf(
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Min.x,
+                                _Target->Cache.BoundingBox.Min.y),
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Max.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                                _Target->Cache.BoundingBox.Max.y));
+                        break;
+                    case UINode::Events_::ResizedBottom:
+                        _Target->Events |= UINode::Events_::ResizedBottom;
+
+                        _Target->State.BoundingBox = gs_2d_boxf(
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Min.x,
+                                _Target->Cache.BoundingBox.Min.y),
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Max.x,
+                                _Target->Cache.BoundingBox.Max.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y));
+                        break;
+                    case UINode::Events_::ResizedTopLeft:
+                        _Target->Events |= UINode::Events_::ResizedTopLeft;
+
+                        _Target->State.BoundingBox = gs_2d_boxf(
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Min.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                                _Target->Cache.BoundingBox.Min.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y),
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Max.x,
+                                _Target->Cache.BoundingBox.Max.y));
+                        break;
+                    
+                    case UINode::Events_::ResizedTopRight:
+                        _Target->Events |= UINode::Events_::ResizedTopRight;
+
+                        _Target->State.BoundingBox = gs_2d_boxf(
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Min.x,
+                                _Target->Cache.BoundingBox.Min.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y),
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Max.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                                _Target->Cache.BoundingBox.Max.y));
+                        break;
+
+                    case UINode::Events_::ResizedBottomLeft:
+                        _Target->Events |= UINode::Events_::ResizedBottomLeft;
+
+                        _Target->State.BoundingBox = gs_2d_boxf(
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Min.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                                _Target->Cache.BoundingBox.Min.y),
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Max.x,
+                                _Target->Cache.BoundingBox.Max.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y));
+                        break;
+
+                    case UINode::Events_::ResizedBottomRight:
+                        _Target->Events |= UINode::Events_::ResizedBottomRight;
+
+                        _Target->State.BoundingBox = gs_2d_boxf(
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Min.x,
+                                _Target->Cache.BoundingBox.Min.y),
+                            gs_vec2f(
+                                _Target->Cache.BoundingBox.Max.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
+                                _Target->Cache.BoundingBox.Max.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y));
+                        break;
+                    }
+
+                    _Target->State.BoundingBox = gs_2d_boxf(
+                        _Target->State.BoundingBox.Min,
+                        _Target->State.BoundingBox.Min + gs_clamp(_Target->State.BoundingBox.size(), _Target->MinimumSize, _Target->MaximumSize));
+                }
+            
+                static bool node_events_if_wants_resize_event(UINode* _Target, const int _Events)
+                {
+                    return
+                        _Target != nullptr                              &&
+                        ((_Events & UINode::Events_::ResizedTop)        ||
+                         (_Events & UINode::Events_::ResizedLeft)       ||
+                         (_Events & UINode::Events_::ResizedRight)      ||
+                         (_Events & UINode::Events_::ResizedBottom)     ||
+                         (_Events & UINode::Events_::ResizedTopLeft)    ||
+                         (_Events & UINode::Events_::ResizedTopRight)   ||
+                         (_Events & UINode::Events_::ResizedBottomLeft) ||
+                         (_Events & UINode::Events_::ResizedBottomRight));
+                }
+
+                static auto node_events_catch_move_event(UIController* _Controller, UINode* _Target)
+                {
+                    struct EventsInfo
+                    {
+                        UINode* Node  {nullptr};
+                        int     Events{UINode::Events_::None};   
+                    };
+
+                    if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Movable))
+                        return EventsInfo({nullptr, 0});
+
+                    UINode* moved = _Target;
+
+                    for(auto parent = moved->Parent; parent != nullptr; parent = parent->Parent)
+                    {
+                        if(moved->Settings & UINode::Settings_::Movable)
+                            moved = parent;
+                    }
+
+                    return EventsInfo({moved, UINode::Events_::Moved});
+                }
+
+                static void node_events_process_move_event(UINode* _Target, const int _Events)
+                {
+                    if(
+                        _Target == nullptr                  ||
+                        !(_Events & UINode::Events_::Moved) ||
+                        !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+                    {
+                        return;
+                    }
+
+                    _Target->Events |= UINode::Events_::Moved;
+
+                    _Target->State.BoundingBox = gs_2d_boxf(
+                        _Target->Cache.BoundingBox.Min + ApplicationPlatformBackend::get_window_cursor_dragdelta(),
+                        _Target->Cache.BoundingBox.Max + ApplicationPlatformBackend::get_window_cursor_dragdelta());
+                }
+                
+                static bool node_events_if_wants_move_event(UINode* _Target, const int _Events)
+                {
+                    return _Target != nullptr && (_Events & UINode::Events_::Moved);
                 }
             };
         }
@@ -324,12 +693,7 @@ void UINode::measure(UIController* _Controller)
 
     _Controller->foreach_node_of(
         this,
-        [this, _Controller](UINode* _Node)
-        {
-            ContentBox = gs_2d_boxf(
-                _Node->State.BoundingBox.Min,
-                _Node->State.BoundingBox.Max);
-        });
+        [this, _Controller](UINode* _Node){ContentBox = gs_2d_boxf(_Node->State.BoundingBox.Min, _Node->State.BoundingBox.Max);});
 }
 
 void UINode::layout (UIController* _Controller)
@@ -340,8 +704,7 @@ void UINode::layout (UIController* _Controller)
         State.BoundingBox,
         gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
         gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
-        HorizontalAlignment,
-        VerticalAlignment);
+        Settings);
 }
 
 void UINode::render (UIController* _Controller)
@@ -369,146 +732,92 @@ void UINode::render (UIController* _Controller)
 
 void UINode::gizmos (UIController* _Controller)
 {
-    if(_Controller == nullptr)
-        return;
-
-    gs_2d_boxf selfVisibleBox = visible_box(_Controller);
-    UINode*    resized        = this;
-
-    if(gs_2d_boxf(
-        selfVisibleBox.top_left() - Helpers::gizmo_radius(),
-        selfVisibleBox.top_left() + Helpers::gizmo_radius())
-        .contains(_Controller->m_Renderer->get_cursor_postion()))
+    if(auto resize = Helpers::node_events_catch_resize_event(_Controller, this); Helpers::node_events_if_wants_resize_event(resize.Node, resize.Events) && resize.Node == this)
     {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
-        {
-            auto parentVisibleBox = parent->visible_box(_Controller);
+        auto selfVisibleBox = visible_box(_Controller);
 
-            if(gs_2d_boxf(
-                parentVisibleBox.top_left() - Helpers::gizmo_radius(),
-                parentVisibleBox.top_left() + Helpers::gizmo_radius())
-                .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                (parent->Settings & UINode::Settings_::Resizable))
-            {
-                resized = parent;
-            }
-        }
-
-        if(resized == this)
+        switch (resize.Events)
         {
+        case UINode::Events_::ResizedTop:
+            _Controller->m_Renderer->push_rectangle_filled(
+                selfVisibleBox.top_left() - gs_vec2f(0.f, Helpers::gizmo_radius()),
+                selfVisibleBox.top_right() + gs_vec2f(0.f, Helpers::gizmo_radius()),
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                Helpers::gizmo_radius());
+            break;
+
+        case UINode::Events_::ResizedLeft:
+            _Controller->m_Renderer->push_rectangle_filled(
+                selfVisibleBox.top_left() - gs_vec2f(Helpers::gizmo_radius(), 0.f),
+                selfVisibleBox.bottom_left() + gs_vec2f(Helpers::gizmo_radius(), 0.f),
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                Helpers::gizmo_radius());
+            break;
+
+        case UINode::Events_::ResizedRight:
+            _Controller->m_Renderer->push_rectangle_filled(
+                selfVisibleBox.top_right() - gs_vec2f(Helpers::gizmo_radius(), 0.f),
+                selfVisibleBox.bottom_right() + gs_vec2f(Helpers::gizmo_radius(), 0.f),
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                Helpers::gizmo_radius());
+            break;
+
+        case UINode::Events_::ResizedBottom:
+            _Controller->m_Renderer->push_rectangle_filled(
+                selfVisibleBox.bottom_left() - gs_vec2f(0.f, Helpers::gizmo_radius()),
+                selfVisibleBox.bottom_right() + gs_vec2f(0.f, Helpers::gizmo_radius()),
+                Helpers::gizmo_color(),
+                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                Helpers::gizmo_radius());
+            break;
+
+        case UINode::Events_::ResizedTopLeft:
             _Controller->m_Renderer->push_arc_filled(
                 selfVisibleBox.top_left(),
                 Helpers::gizmo_radius(),
                 Helpers::gizmo_radius(),
                 0.f,
                 360.f,
-                gs_color_rgba(128, 128, 255, 64),
+                Helpers::gizmo_color(),
                 _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
-        }
-
-        return;
-    }
-
-    if(gs_2d_boxf(
-        selfVisibleBox.top_right() - Helpers::gizmo_radius(),
-        selfVisibleBox.top_right() + Helpers::gizmo_radius())
-        .contains(_Controller->m_Renderer->get_cursor_postion()))
-    {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
-        {
-            auto parentVisibleBox = parent->visible_box(_Controller);
-
-            if(gs_2d_boxf(
-                parentVisibleBox.top_right() - Helpers::gizmo_radius(),
-                parentVisibleBox.top_right() + Helpers::gizmo_radius())
-                .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                (parent->Settings & UINode::Settings_::Resizable))
-            {
-                resized = parent;
-            }
-        }
-
-        if(resized == this)
-        {
+            break;
+        
+        case UINode::Events_::ResizedTopRight:
             _Controller->m_Renderer->push_arc_filled(
                 selfVisibleBox.top_right(),
                 Helpers::gizmo_radius(),
                 Helpers::gizmo_radius(),
                 0.f,
                 360.f,
-                gs_color_rgba(128, 128, 255, 64),
+                Helpers::gizmo_color(),
                 _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
-        }
+            break;
 
-        return;
-    }
-
-    if(gs_2d_boxf(
-        selfVisibleBox.bottom_left() - Helpers::gizmo_radius(),
-        selfVisibleBox.bottom_left() + Helpers::gizmo_radius())
-        .contains(_Controller->m_Renderer->get_cursor_postion()))
-    {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
-        {
-            auto parentVisibleBox = parent->visible_box(_Controller);
-
-            if(gs_2d_boxf(
-                parentVisibleBox.bottom_left() - Helpers::gizmo_radius(),
-                parentVisibleBox.bottom_left() + Helpers::gizmo_radius())
-                .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                (parent->Settings & UINode::Settings_::Resizable))
-            {
-                resized = parent;
-            }
-        }
-
-        if(resized == this)
-        {
+        case UINode::Events_::ResizedBottomLeft:
             _Controller->m_Renderer->push_arc_filled(
                 selfVisibleBox.bottom_left(),
                 Helpers::gizmo_radius(),
                 Helpers::gizmo_radius(),
                 0.f,
                 360.f,
-                gs_color_rgba(128, 128, 255, 64),
+                Helpers::gizmo_color(),
                 _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
-        }
+            break;
 
-        return;
-    }
-
-    if(gs_2d_boxf(
-        selfVisibleBox.bottom_right() - Helpers::gizmo_radius(),
-        selfVisibleBox.bottom_right() + Helpers::gizmo_radius())
-        .contains(_Controller->m_Renderer->get_cursor_postion()))
-    {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
-        {
-            auto parentVisibleBox = parent->visible_box(_Controller);
-
-            if(gs_2d_boxf(
-                parentVisibleBox.bottom_right() - Helpers::gizmo_radius(),
-                parentVisibleBox.bottom_right() + Helpers::gizmo_radius())
-                .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                (parent->Settings & UINode::Settings_::Resizable))
-            {
-                resized = parent;
-            }
-        }
-
-        if(resized == this)
-        {
+        case UINode::Events_::ResizedBottomRight:
             _Controller->m_Renderer->push_arc_filled(
                 selfVisibleBox.bottom_right(),
                 Helpers::gizmo_radius(),
                 Helpers::gizmo_radius(),
                 0.f,
                 360.f,
-                gs_color_rgba(128, 128, 255, 64),
+                Helpers::gizmo_color(),
                 _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+            break;
         }
-
-        return;
     }
 }
 
@@ -518,204 +827,17 @@ void UINode::events (UIController* _Controller)
         return;
 
     // catch resize event
-    if(Settings & UINode::Settings_::Resizable)
+    if(auto resize = Helpers::node_events_catch_resize_event(_Controller, this); Helpers::node_events_if_wants_resize_event(resize.Node, resize.Events))
     {
-        gs_2d_boxf selfVisibleBox = visible_box(_Controller);
-
-        UINode* resized = this;
-
-        if(gs_2d_boxf(
-            selfVisibleBox.top_left() - Helpers::gizmo_radius(),
-            selfVisibleBox.top_left() + Helpers::gizmo_radius())
-            .contains(_Controller->m_Renderer->get_cursor_postion()) ||
-            (Events & UINode::Events_::ResizedTopLeft))
-        {
-            for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
-            {
-                auto parentVisibleBox = parent->visible_box(_Controller);
-
-                if(gs_2d_boxf(
-                    parentVisibleBox.top_left() - Helpers::gizmo_radius(),
-                    parentVisibleBox.top_left() + Helpers::gizmo_radius())
-                    .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                    (parent->Settings & UINode::Settings_::Resizable))
-                {
-                    resized = parent;
-                }
-            }
-
-            if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-            {
-                resized->Events |= UINode::Events_::ResizedTopLeft;
-
-                resized->State.BoundingBox = gs_2d_boxf(
-                    gs_vec2f(
-                        resized->Cache.BoundingBox.Min.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
-                        resized->Cache.BoundingBox.Min.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y),
-                    gs_vec2f(
-                        resized->Cache.BoundingBox.Max.x,
-                        resized->Cache.BoundingBox.Max.y));
-
-                resized->State.BoundingBox = gs_2d_boxf(
-                    resized->State.BoundingBox.Min,
-                    resized->State.BoundingBox.Min + gs_clamp(
-                        resized->State.BoundingBox.size(),
-                        resized->MinimumSize,
-                        resized->MaximumSize));
-            }
-
-            return;
-        }
-        else if(gs_2d_boxf(
-            selfVisibleBox.top_right() - Helpers::gizmo_radius(),
-            selfVisibleBox.top_right() + Helpers::gizmo_radius())
-            .contains(_Controller->m_Renderer->get_cursor_postion()) ||
-            (Events & UINode::Events_::ResizedTopRight))
-        {
-            for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
-            {
-                auto parentVisibleBox = parent->visible_box(_Controller);
-
-                if(gs_2d_boxf(
-                    parentVisibleBox.top_right() - Helpers::gizmo_radius(),
-                    parentVisibleBox.top_right() + Helpers::gizmo_radius())
-                    .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                    (parent->Settings & UINode::Settings_::Resizable))
-                {
-                    resized = parent;
-                }
-            }
-
-            if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-            {
-                resized->Events |= UINode::Events_::ResizedTopRight;
-
-                resized->State.BoundingBox = gs_2d_boxf(
-                    gs_vec2f(
-                        resized->Cache.BoundingBox.Min.x,
-                        resized->Cache.BoundingBox.Min.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y),
-                    gs_vec2f(
-                        resized->Cache.BoundingBox.Max.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
-                        resized->Cache.BoundingBox.Max.y));
-
-                resized->State.BoundingBox = gs_2d_boxf(
-                    resized->State.BoundingBox.Min,
-                    resized->State.BoundingBox.Min + gs_clamp(
-                        resized->State.BoundingBox.size(),
-                        resized->MinimumSize,
-                        resized->MaximumSize));
-            }
-
-            return;
-        }
-        else if(gs_2d_boxf(
-            selfVisibleBox.bottom_left() - Helpers::gizmo_radius(),
-            selfVisibleBox.bottom_left() + Helpers::gizmo_radius())
-            .contains(_Controller->m_Renderer->get_cursor_postion()) ||
-            (resized->Events & UINode::Events_::ResizedBottomLeft))
-        {
-            for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
-            {
-                auto parentVisibleBox = parent->visible_box(_Controller);
-
-                if(gs_2d_boxf(
-                    parentVisibleBox.bottom_left() - Helpers::gizmo_radius(),
-                    parentVisibleBox.bottom_left() + Helpers::gizmo_radius())
-                    .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                    (parent->Settings & UINode::Settings_::Resizable))
-                {
-                    resized = parent;
-                }
-            }
-
-            if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-            {
-                resized->Events |= UINode::Events_::ResizedBottomLeft;
-
-                resized->State.BoundingBox = gs_2d_boxf(
-                    gs_vec2f(
-                        resized->Cache.BoundingBox.Min.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
-                        resized->Cache.BoundingBox.Min.y),
-                    gs_vec2f(
-                        resized->Cache.BoundingBox.Max.x,
-                        resized->Cache.BoundingBox.Max.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y));
-
-                resized->State.BoundingBox = gs_2d_boxf(
-                    resized->State.BoundingBox.Min,
-                    resized->State.BoundingBox.Min + gs_clamp(
-                        resized->State.BoundingBox.size(),
-                        resized->MinimumSize,
-                        resized->MaximumSize));
-            }
-
-            return;
-        }
-        else if(gs_2d_boxf(
-            selfVisibleBox.bottom_right() - Helpers::gizmo_radius(),
-            selfVisibleBox.bottom_right() + Helpers::gizmo_radius())
-            .contains(_Controller->m_Renderer->get_cursor_postion()) ||
-            (resized->Events & UINode::Events_::ResizedBottomRight))
-        {
-            for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
-            {
-                auto parentVisibleBox = parent->visible_box(_Controller);
-
-                if(gs_2d_boxf(
-                    parentVisibleBox.bottom_right() - Helpers::gizmo_radius(),
-                    parentVisibleBox.bottom_right() + Helpers::gizmo_radius())
-                    .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                    (parent->Settings & UINode::Settings_::Resizable))
-                {
-                    resized = parent;
-                }
-            }
-
-            if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-            {
-                resized->Events |= UINode::Events_::ResizedBottomRight;
-
-                resized->State.BoundingBox = gs_2d_boxf(
-                    gs_vec2f(
-                        resized->Cache.BoundingBox.Min.x,
-                        resized->Cache.BoundingBox.Min.y),
-                    gs_vec2f(
-                        resized->Cache.BoundingBox.Max.x + ApplicationPlatformBackend::get_window_cursor_dragdelta().x,
-                        resized->Cache.BoundingBox.Max.y + ApplicationPlatformBackend::get_window_cursor_dragdelta().y));
-
-                resized->State.BoundingBox = gs_2d_boxf(
-                    resized->State.BoundingBox.Min,
-                    resized->State.BoundingBox.Min + gs_clamp(
-                        resized->State.BoundingBox.size(),
-                        resized->MinimumSize,
-                        resized->MaximumSize));
-            }
-
-            return;
-        }
+        Helpers::node_events_process_resize_event(resize.Node, resize.Events);
+        return;
     }
 
     // catch move event
-    if(Settings & UINode::Settings_::Movable)
+    if(auto resize = Helpers::node_events_catch_move_event(_Controller, this); Helpers::node_events_if_wants_move_event(resize.Node, resize.Events))
     {
-        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-        {
-            UINode* moved = this;
-
-            for(auto parent = moved->Parent; parent != nullptr; parent = parent->Parent)
-            {
-                if(moved->Settings & UINode::Settings_::Movable)
-                    moved = parent;
-            }
-
-            if(moved != nullptr)
-            {
-                moved->Events |= UINode::Events_::Moved;
-
-                moved->State.BoundingBox = gs_2d_boxf(
-                    moved->Cache.BoundingBox.Min + ApplicationPlatformBackend::get_window_cursor_dragdelta(),
-                    moved->Cache.BoundingBox.Max + ApplicationPlatformBackend::get_window_cursor_dragdelta());
-            }
-        }
+        Helpers::node_events_process_move_event(resize.Node, resize.Events);
+        return;
     }
 }
 
@@ -800,8 +922,7 @@ public:
             State.BoundingBox,
             gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
             gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
-            HorizontalAlignment,
-            VerticalAlignment);
+            Settings);
     }
 };
 
@@ -820,8 +941,7 @@ public:
             State.BoundingBox,
             gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
             gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
-            HorizontalAlignment,
-            VerticalAlignment);
+            Settings);
     }
 };
 
@@ -840,8 +960,7 @@ public:
             State.BoundingBox,
             gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
             gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
-            HorizontalAlignment,
-            VerticalAlignment);
+            Settings);
     }
 };
 
@@ -941,8 +1060,14 @@ private:
         if(_Controller == nullptr)
             return;
 
-        if(_Node->visible_box(_Controller).contains(_Controller->m_Renderer->get_cursor_postion()))
+        gs_2d_boxf visibleBox = _Node->visible_box(_Controller);
+
+        if(gs_2d_boxf(
+            visibleBox.Min - Helpers::gizmo_radius(),
+            visibleBox.Max + Helpers::gizmo_radius()).contains(_Controller->m_Renderer->get_cursor_postion()))
+        {
             *_Catcher = _Node;
+        }
 
         _Controller->foreach_node_of(_Node, [this, _Controller, _Catcher](UINode* _Node)
         {
@@ -1183,19 +1308,23 @@ void UIController::end_horizontal_stack() { end_node<UIHorizontalStack>(); }
 bool push_button(std::string_view _ID)
 {
     (void)_ID;
+    return false;
 }
 
 bool check_button(std::string_view _ID)
 {
     (void)_ID;
+    return false;
 }
 
 bool radio_button(std::string_view _ID)
 {
     (void)_ID;
+    return false;
 }
 
 bool slider_button(std::string_view _ID)
 {
     (void)_ID;
+    return false;
 }
