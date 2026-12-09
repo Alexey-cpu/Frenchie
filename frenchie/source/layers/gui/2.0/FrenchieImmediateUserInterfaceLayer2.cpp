@@ -1617,7 +1617,10 @@ public:
         }
     }
 
-    virtual void gizmos (UIController* _Controller) override{(void)_Controller;}
+    virtual void gizmos (UIController* _Controller) override
+    {
+        (void)_Controller;
+    }
 
     virtual void events (UIController* _Controller) override
     {
