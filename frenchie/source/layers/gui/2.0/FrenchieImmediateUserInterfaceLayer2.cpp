@@ -1623,8 +1623,8 @@ public:
     {
         if(_Controller == nullptr || !visible_box(_Controller).contains(_Controller->m_Renderer->get_cursor_postion()))
             return;
-
-        if(Checked != nullptr && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked())
+            
+        if(Checked != nullptr && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             *Checked = !(*Checked);
         UINode::events(_Controller);
     }
@@ -2022,6 +2022,7 @@ public:
         if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
         {
             SliderMoved            = true;
+            SliderPosition         = (_Controller->m_Renderer->get_cursor_postion().x - State.BoundingBox.Min.x - SliderBox.width() * 0.5f) / (State.BoundingBox.width() - SliderBox.width());
             SliderPreviousPosition = SliderPosition;
         }
 
