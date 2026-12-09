@@ -833,7 +833,10 @@ void UINode::measure(UIController* _Controller)
             }
         });
 
-    ContentBox = !box.has_value() ? gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min) : box.value();
+    ContentBox =
+        !box.has_value() ?
+            gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min) :
+                box.value();
 }
 
 void UINode::layout (UIController* _Controller)
@@ -842,8 +845,8 @@ void UINode::layout (UIController* _Controller)
         _Controller,
         this,
         State.BoundingBox,
-        gs_clamp(Margin, Helpers::compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>())),
-        gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+        gs_clamp(gs_vec4f(0.f), Helpers::compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>())),
+        gs_clamp(gs_vec4f(0.f), Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>())),
         Settings);
 }
 
@@ -1116,9 +1119,12 @@ public:
         if(_Controller == nullptr)
             return;
 
+        // measure self
         UINode::measure(_Controller);
 
-        gs_vec4f margin = gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
+        gs_vec4f margin = gs_clamp(
+            Margin,
+            Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
 
         ContentBox = gs_2d_boxf(
             ContentBox.Min - gs_vec2f(margin.x, margin.y),

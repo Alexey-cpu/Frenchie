@@ -259,8 +259,6 @@ namespace Frenchie
                 mutable gs_2d_boxf ContentBox     {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
                 mutable gs_vec2f   MinimumSize    {gs_vec2f(4.f, 4.f)};
                 mutable gs_vec2f   MaximumSize    {gs_vec2f(2048.f, 1024.f)};
-                mutable gs_vec4f   Padding        {gs_vec4f(0.f)};
-                mutable gs_vec4f   Margin         {gs_vec4f(0.f)};
 
             private:
                 mutable std::string ID;
