@@ -474,10 +474,10 @@ namespace Frenchie
                 bool slider_button(const std::string_view _ID, bool* _Checked);
 
                 template<typename Type>
-                void progressbar_default(std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
+                void progressbar_default (std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
 
-                // template<typename Type>
-                // void progressbar_circular(std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
+                template<typename Type>
+                void progressbar_circular(std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
 
                 mutable std::string                                    m_Text;
                 mutable UISkin                                         m_Skin;
