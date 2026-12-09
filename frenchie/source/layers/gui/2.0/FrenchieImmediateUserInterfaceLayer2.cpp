@@ -422,7 +422,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     // auxiliary lambdas
     auto wants_resize_top = [](UIController* _Controller, UINode* _Target)->bool
     {
-        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable))
+        if(_Controller == nullptr || _Target == nullptr)
             return false;
 
         gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
@@ -435,7 +435,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
 
     auto wants_resize_left = [](UIController* _Controller, UINode* _Target)->bool
     {
-        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable))
+        if(_Controller == nullptr || _Target == nullptr)
             return false;
 
         gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
@@ -448,7 +448,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
 
     auto wants_resize_right = [](UIController* _Controller, UINode* _Target)->bool
     {
-        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable))
+        if(_Controller == nullptr || _Target == nullptr)
             return false;
 
         gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
@@ -461,7 +461,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
 
     auto wants_resize_bottom = [](UIController* _Controller, UINode* _Target)->bool
     {
-        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable))
+        if(_Controller == nullptr || _Target == nullptr)
             return false;
 
         gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
@@ -474,7 +474,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
 
     auto wants_resize_top_left = [](UIController* _Controller, UINode* _Target)->bool
     {
-        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable))
+        if(_Controller == nullptr || _Target == nullptr)
             return false;
 
         gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
@@ -487,7 +487,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
 
     auto wants_resize_top_right = [](UIController* _Controller, UINode* _Target)->bool
     {
-        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable))
+        if(_Controller == nullptr || _Target == nullptr)
             return false;
 
         gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
@@ -500,7 +500,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
 
     auto wants_resize_bottom_left = [](UIController* _Controller, UINode* _Target)->bool
     {
-        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable))
+        if(_Controller == nullptr || _Target == nullptr)
             return false;
 
         gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
@@ -513,7 +513,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
 
     auto wants_resize_bottom_right = [](UIController* _Controller, UINode* _Target)->bool
     {
-        if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable))
+        if(_Controller == nullptr || _Target == nullptr)
             return false;
 
         gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
@@ -524,7 +524,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
             .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedBottomRight);
     };
 
-    if(_Controller == nullptr || _Target == nullptr || !(_Target->Settings & UINode::Settings_::Settings_Resizable) || node_events_if_wants_move_event(_Target, _Target->Events))
+    if(_Controller == nullptr || _Target == nullptr || node_events_if_wants_move_event(_Target, _Target->Events))
         return EventsInfo({nullptr, 0});
 
     // catch resize event
@@ -534,9 +534,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     {
         for(auto parent = resized; parent != nullptr; parent = parent->Parent)
         {
-            if(wants_resize_top_left(_Controller, parent))
+            if(wants_resize_top_left(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
         }
+
+        if(!(resized->Settings & UINode::Settings_::Settings_Resizable))
+            return EventsInfo({nullptr, 0});
 
         return EventsInfo({resized, UINode::Events_::Events_ResizedTopLeft});
     }
@@ -544,9 +547,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     {
         for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
         {
-            if(wants_resize_top_right(_Controller, parent))
+            if(wants_resize_top_right(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
         }
+
+        if(!(resized->Settings & UINode::Settings_::Settings_Resizable))
+            return EventsInfo({nullptr, 0});
 
         return EventsInfo({resized, UINode::Events_::Events_ResizedTopRight});
     }
@@ -554,9 +560,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     {
         for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
         {
-            if(wants_resize_bottom_left(_Controller, parent))
+            if(wants_resize_bottom_left(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
         }
+
+        if(!(resized->Settings & UINode::Settings_::Settings_Resizable))
+            return EventsInfo({nullptr, 0});
 
         return EventsInfo({resized, UINode::Events_::Events_ResizedBottomLeft});
     }
@@ -564,9 +573,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     {
         for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
         {
-            if(wants_resize_bottom_right(_Controller, parent))
+            if(wants_resize_bottom_right(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
         }
+
+        if(!(resized->Settings & UINode::Settings_::Settings_Resizable))
+            return EventsInfo({nullptr, 0});
 
         return EventsInfo({resized, UINode::Events_::Events_ResizedBottomRight});
     }
@@ -574,9 +586,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     {
         for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
         {
-            if(wants_resize_top(_Controller, parent))
+            if(wants_resize_top(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
         }
+
+        if(!(resized->Settings & UINode::Settings_::Settings_Resizable))
+            return EventsInfo({nullptr, 0});
 
         return EventsInfo({resized, UINode::Events_::Events_ResizedTop});
     }
@@ -584,9 +599,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     {
         for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
         {
-            if(wants_resize_left(_Controller, parent))
+            if(wants_resize_left(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
         }
+
+        if(!(resized->Settings & UINode::Settings_::Settings_Resizable))
+            return EventsInfo({nullptr, 0});
 
         return EventsInfo({resized, UINode::Events_::Events_ResizedLeft});
     }
@@ -594,9 +612,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     {
         for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
         {
-            if(wants_resize_right(_Controller, parent))
+            if(wants_resize_right(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
         }
+
+        if(!(resized->Settings & UINode::Settings_::Settings_Resizable))
+            return EventsInfo({nullptr, 0});
 
         return EventsInfo({resized, UINode::Events_::Events_ResizedRight});
     }
@@ -604,9 +625,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     {
         for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
         {
-            if(wants_resize_bottom(_Controller, parent))
+            if(wants_resize_bottom(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
         }
+
+        if(!(resized->Settings & UINode::Settings_::Settings_Resizable))
+            return EventsInfo({nullptr, 0});
 
         return EventsInfo({resized, UINode::Events_::Events_ResizedBottom});
     }
@@ -1115,6 +1139,16 @@ public:
             Offset = gs_clamp(_Value, 0.f, Viewport - get_slider_size());
         }
 
+        float get_slider_offset_ratio() const
+        {
+            return Ratio;
+        }
+
+        float get_slider_offset_scale() const
+        {
+            return Scale;
+        }
+
         bool is_scrollable() const
         {
             return Ratio < 1.f;
@@ -1142,10 +1176,16 @@ public:
                 gs_vec2f(State.BoundingBox.Max.x - scrollWidth, State.BoundingBox.Min.y),
                 gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
 
-        VerticalScrollBarSlider = gs_2d_boxf(
+        float verticalScrollBarSliderHeight = gs_max(VerticalScroll.get_slider_size(), scrollWidth);
+
+        gs_vec2f verticalScrollBarSliderPosition = gs_clamp(
             VerticalScrollBar.Min + gs_vec2f(0.f, VerticalScroll.get_slider_offset()),
-            VerticalScrollBar.Min + gs_vec2f(0.f, VerticalScroll.get_slider_offset()) + gs_vec2f(VerticalScrollBar.width(), VerticalScroll.get_slider_size()))
-            .clip_with(State.BoundingBox);
+            VerticalScrollBar.Min,
+            VerticalScrollBar.Max - gs_vec2f(0.f, verticalScrollBarSliderHeight));
+
+        VerticalScrollBarSlider = gs_2d_boxf(
+            verticalScrollBarSliderPosition,
+            verticalScrollBarSliderPosition + gs_vec2f(VerticalScrollBar.width(), verticalScrollBarSliderHeight)).clip_with(State.BoundingBox);
 
         if(!VerticalScroll.is_scrollable())
             VerticalScroll.set_slider_offset(0.f);
@@ -1157,9 +1197,16 @@ public:
                 gs_vec2f(State.BoundingBox.Min.x, State.BoundingBox.Max.y - scrollWidth),
                 gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
 
-        HorizontalScrollBarSlider = gs_2d_boxf(
+        float horizontalScrollBarSliderWidth = gs_max(HorizontalScroll.get_slider_size(), scrollWidth);
+
+        gs_vec2f horizontalScrollBarSliderPosition = gs_clamp(
             HorizontalScrollBar.Min + gs_vec2f(HorizontalScroll.get_slider_offset(), 0.f),
-            HorizontalScrollBar.Min + gs_vec2f(HorizontalScroll.get_slider_offset(), 0.f) + gs_vec2f(HorizontalScroll.get_slider_size(), HorizontalScrollBar.width()))
+            HorizontalScrollBar.Min,
+            HorizontalScrollBar.Max - gs_vec2f(horizontalScrollBarSliderWidth, 0.f));
+
+        HorizontalScrollBarSlider = gs_2d_boxf(
+            horizontalScrollBarSliderPosition,
+            horizontalScrollBarSliderPosition + gs_vec2f(horizontalScrollBarSliderWidth, HorizontalScrollBar.height()))
             .clip_with(State.BoundingBox);
 
         if(!HorizontalScroll.is_scrollable())
@@ -1259,7 +1306,7 @@ public:
             return;
 
         float    deltaTime        = 1.f / (float)_Controller->m_Renderer->get_rendering_queue_metrics().FrameRate;
-        float    deltaScroll      = gs_min(ContentBox.height(), State.BoundingBox.height());
+        gs_vec2f deltaScroll      = gs_vec2f(HorizontalScroll.get_slider_offset_scale(), VerticalScroll.get_slider_offset_scale()) * ContentBox.size();
         gs_vec2f mouseWheelOffset = Frenchie::Application::ApplicationPlatformBackend::get_mouse_wheel_scroll_offset();
 
         // process vertical scroll bar
@@ -1289,17 +1336,17 @@ public:
             {
                 // adjust vertical scroll bar by mouse wheel
                 if(gs_vector_length(mouseWheelOffset) > 0.f)
-                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - mouseWheelOffset.y * deltaScroll * deltaTime);
+                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - mouseWheelOffset.y * deltaScroll.y * deltaTime);
             }
 
             // scroll by arrows
             if((Settings & UINode::Settings_::Settings_ScrollableByArrows))
             {
                 if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
-                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - deltaScroll * deltaTime);
+                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - deltaScroll.y * deltaTime * 0.5f);
                 
                 if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
-                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() + deltaScroll * deltaTime);
+                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() + deltaScroll.y * deltaTime * 0.5f);
             }
         }
 
@@ -1329,10 +1376,10 @@ public:
             if((Settings & UINode::Settings_::Settings_ScrollableByArrows))
             {
                 if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
-                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() - deltaScroll * deltaTime);
+                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() - deltaScroll.x * deltaTime * 0.5f);
                 
                 if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
-                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() + deltaScroll * deltaTime);
+                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() + deltaScroll.x * deltaTime * 0.5f);
             }
         }
 
@@ -1345,8 +1392,10 @@ public:
             return false;
 
         if((Settings & UINode::Settings_::Settings_ScrollableByArrows) && 
-            (Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow) ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow)))
+            (Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow  ) ||
+             Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow) ||
+             Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow) ||
+             Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow)))
         {
             return true;
         }
@@ -2133,7 +2182,9 @@ bool UIController::check_box(const std::string_view _ID, bool* _Checked)
     if(begin_node<UICheckBox>(_ID))
     {
         UICheckBox* widget = rendering_stack_top<UICheckBox>();
-        widget->Checked = _Checked;
+        widget->Checked   = _Checked;
+        widget->Settings &= ~UINode::Settings_::Settings_Movable;
+        widget->Settings &= ~UINode::Settings_::Settings_Resizable;
         end_node<UICheckBox>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
@@ -2155,7 +2206,9 @@ bool UIController::push_button(const std::string_view _ID, const std::string& _L
     if(begin_node<UIPushButton>(_ID))
     {
         UIPushButton* widget = rendering_stack_top<UIPushButton>();
-        widget->Label = absorb_text(_Label);
+        widget->Label     = absorb_text(_Label);
+        widget->Settings &= ~UINode::Settings_::Settings_Movable;
+        widget->Settings &= ~UINode::Settings_::Settings_Resizable;
         end_node<UIPushButton>();
         return widget != nullptr && widget->Clicked;
     }
@@ -2177,7 +2230,9 @@ bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
     if(begin_node<UIRadioButton>(_ID))
     {
         UIRadioButton* widget = rendering_stack_top<UIRadioButton>();
-        widget->Checked = _Checked;
+        widget->Checked   = _Checked;
+        widget->Settings &= ~UINode::Settings_::Settings_Movable;
+        widget->Settings &= ~UINode::Settings_::Settings_Resizable;
         end_node<UIRadioButton>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
@@ -2199,7 +2254,9 @@ bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
     if(begin_node<UISliderButton>(_ID))
     {
         UISliderButton* widget = rendering_stack_top<UISliderButton>();
-        widget->Checked = _Checked;
+        widget->Checked   = _Checked;
+        widget->Settings &= ~UINode::Settings_::Settings_Movable;
+        widget->Settings &= ~UINode::Settings_::Settings_Resizable;
         end_node<UISliderButton>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
