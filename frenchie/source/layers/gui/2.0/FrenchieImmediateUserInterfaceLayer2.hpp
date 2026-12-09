@@ -134,31 +134,37 @@ namespace Frenchie
             public:
                 enum Settings_ : int
                 {
-                    Movable                    = 1 << 0,
-                    Resizable                  = 1 << 1,
-                    Singletone                 = 1 << 2,
-                    HorizontalAlignment_Left   = 1 << 3,
-                    HorizontalAlignment_Center = 1 << 4,
-                    HorizontalAlignment_Right  = 1 << 5,
-                    VerticalAlignment_Top      = 1 << 6,
-                    VerticalAlignment_Center   = 1 << 7,
-                    VerticalAlignment_Bottom   = 1 << 8,
+                    Settings_Movable                    = 1 << 0,
+                    Settings_Resizable                  = 1 << 1,
+                    Settings_Singletone                 = 1 << 2,
+                    Settings_HorizontalAlignment_Left   = 1 << 3,
+                    Settings_HorizontalAlignment_Center = 1 << 4,
+                    Settings_HorizontalAlignment_Right  = 1 << 5,
+                    Settings_VerticalAlignment_Top      = 1 << 6,
+                    Settings_VerticalAlignment_Center   = 1 << 7,
+                    Settings_VerticalAlignment_Bottom   = 1 << 8,
                  
-                    Defaults   = Movable | Resizable
+                    Settings_Defaults                   = Settings_Movable | Settings_Resizable | Settings_HorizontalAlignment_Left | Settings_VerticalAlignment_Top
                 };
 
                 enum Events_ : int
                 {
-                    None               = 0,
-                    Moved              = 1 << 0,
-                    ResizedTop         = 1 << 1,
-                    ResizedLeft        = 1 << 2,
-                    ResizedRight       = 1 << 3,
-                    ResizedBottom      = 1 << 4,
-                    ResizedTopLeft     = 1 << 5,
-                    ResizedTopRight    = 1 << 6,
-                    ResizedBottomLeft  = 1 << 7,
-                    ResizedBottomRight = 1 << 8,
+                    Events_None               = 0,
+                    Events_Moved              = 1 << 0,
+                    Events_ResizedTop         = 1 << 1,
+                    Events_ResizedLeft        = 1 << 2,
+                    Events_ResizedRight       = 1 << 3,
+                    Events_ResizedBottom      = 1 << 4,
+                    Events_ResizedTopLeft     = 1 << 5,
+                    Events_ResizedTopRight    = 1 << 6,
+                    Events_ResizedBottomLeft  = 1 << 7,
+                    Events_ResizedBottomRight = 1 << 8,
+                };
+
+                enum Hover_ : int
+                {
+                    Hover_None    = 0,
+                    Hover_Hovered = 1
                 };
 
                 struct Data final
@@ -179,6 +185,7 @@ namespace Frenchie
                 virtual void render   (UIController*);
                 virtual void gizmos   (UIController*);
                 virtual void events   (UIController*);
+                virtual bool intercept(UIController*);
                 
                 int  depth() const;
                 void enable();
@@ -210,8 +217,9 @@ namespace Frenchie
                 mutable UIStyle    HoveredStyle;
                 mutable UIStyle    PressedStyle;
                 mutable UINode*    Parent         {nullptr};
-                mutable int        Settings       {Settings_::Defaults};
-                mutable int        Events         {Events_::None};
+                mutable int        Settings       {Settings_::Settings_Defaults};
+                mutable int        Events         {Events_::Events_None};
+                mutable int        Hover          {Hover_::Hover_None};
                 mutable int        Order          {0};
                 mutable int        Indent         {0};
                 mutable int        Line           {1};
@@ -334,7 +342,7 @@ namespace Frenchie
 
                     if(UINode* node = request_node(_ID); node != nullptr)
                     {
-                        node->Parent = !m_Stack.empty() && !(node->Settings & UINode::Settings_::Singletone) ? m_Stack.back() : nullptr;
+                        node->Parent = !m_Stack.empty() && !(node->Settings & UINode::Settings_::Settings_Singletone) ? m_Stack.back() : nullptr;
                         setup_node(node);
                         m_Stack.push_back(node);
                         m_Tree.push_back(node);
