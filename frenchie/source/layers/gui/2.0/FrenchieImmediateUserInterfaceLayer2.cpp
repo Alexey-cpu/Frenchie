@@ -139,12 +139,12 @@ gs_2d_boxf Helpers::compute_margin_box(const gs_2d_boxf& _BoundingBox, const gs_
     return gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
 }
 
-UIStyle Helpers::render_request_node_style(const UIController* _Context, const UINode* _Target)
+UIStyle Helpers::render_request_node_style(const UIController* _Controller, const UINode* _Target)
 {
-    if(_Context == nullptr || _Target == nullptr || _Target->Hover == UINode::Hover_::Hover_None)
+    if(_Controller == nullptr || _Target == nullptr || _Target->Hover == UINode::Hover_::Hover_None)
         return UIStyle();
 
-    if(!_Target->visible_box(_Context).contains(_Context->m_Renderer->get_cursor_postion()))
+    if(!_Target->get_visible_box(_Controller).contains(_Controller->renderer()->get_cursor_postion()))
         return _Target->NormalStyle;
 
     if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
@@ -425,12 +425,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
         if(_Controller == nullptr || _Target == nullptr)
             return false;
 
-        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+        gs_2d_boxf selfVisibleBox = _Target->get_visible_box(_Controller);
 
         return gs_2d_boxf(
             selfVisibleBox.top_left()  - Helpers::gizmo_radius() * 0.5f,
             selfVisibleBox.top_right() + Helpers::gizmo_radius() * 0.5f)
-            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedTop);
+            .contains(_Controller->renderer()->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedTop);
     };
 
     auto wants_resize_left = [](UIController* _Controller, UINode* _Target)->bool
@@ -438,12 +438,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
         if(_Controller == nullptr || _Target == nullptr)
             return false;
 
-        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+        gs_2d_boxf selfVisibleBox = _Target->get_visible_box(_Controller);
 
         return gs_2d_boxf(
             selfVisibleBox.top_left()    - Helpers::gizmo_radius() * 0.5f,
             selfVisibleBox.bottom_left() + Helpers::gizmo_radius() * 0.5f)
-            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedLeft);
+            .contains(_Controller->renderer()->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedLeft);
     };
 
     auto wants_resize_right = [](UIController* _Controller, UINode* _Target)->bool
@@ -451,12 +451,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
         if(_Controller == nullptr || _Target == nullptr)
             return false;
 
-        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+        gs_2d_boxf selfVisibleBox = _Target->get_visible_box(_Controller);
 
         return gs_2d_boxf(
             selfVisibleBox.top_right()    - Helpers::gizmo_radius() * 0.5f,
             selfVisibleBox.bottom_right() + Helpers::gizmo_radius() * 0.5f)
-            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedRight);
+            .contains(_Controller->renderer()->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedRight);
     };
 
     auto wants_resize_bottom = [](UIController* _Controller, UINode* _Target)->bool
@@ -464,12 +464,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
         if(_Controller == nullptr || _Target == nullptr)
             return false;
 
-        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+        gs_2d_boxf selfVisibleBox = _Target->get_visible_box(_Controller);
 
         return gs_2d_boxf(
             selfVisibleBox.bottom_left()  - Helpers::gizmo_radius() * 0.5f,
             selfVisibleBox.bottom_right() + Helpers::gizmo_radius() * 0.5f)
-            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedBottom);
+            .contains(_Controller->renderer()->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedBottom);
     };
 
     auto wants_resize_top_left = [](UIController* _Controller, UINode* _Target)->bool
@@ -477,12 +477,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
         if(_Controller == nullptr || _Target == nullptr)
             return false;
 
-        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+        gs_2d_boxf selfVisibleBox = _Target->get_visible_box(_Controller);
 
         return gs_2d_boxf(
             selfVisibleBox.top_left() - Helpers::gizmo_radius(),
             selfVisibleBox.top_left() + Helpers::gizmo_radius())
-            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedTopLeft);
+            .contains(_Controller->renderer()->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedTopLeft);
     };
 
     auto wants_resize_top_right = [](UIController* _Controller, UINode* _Target)->bool
@@ -490,12 +490,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
         if(_Controller == nullptr || _Target == nullptr)
             return false;
 
-        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+        gs_2d_boxf selfVisibleBox = _Target->get_visible_box(_Controller);
 
         return gs_2d_boxf(
             selfVisibleBox.top_right() - Helpers::gizmo_radius(),
             selfVisibleBox.top_right() + Helpers::gizmo_radius())
-            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedTopRight);
+            .contains(_Controller->renderer()->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedTopRight);
     };
 
     auto wants_resize_bottom_left = [](UIController* _Controller, UINode* _Target)->bool
@@ -503,12 +503,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
         if(_Controller == nullptr || _Target == nullptr)
             return false;
 
-        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+        gs_2d_boxf selfVisibleBox = _Target->get_visible_box(_Controller);
 
         return gs_2d_boxf(
             selfVisibleBox.bottom_left() - Helpers::gizmo_radius(),
             selfVisibleBox.bottom_left() + Helpers::gizmo_radius())
-            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedBottomLeft);
+            .contains(_Controller->renderer()->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedBottomLeft);
     };
 
     auto wants_resize_bottom_right = [](UIController* _Controller, UINode* _Target)->bool
@@ -516,12 +516,12 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
         if(_Controller == nullptr || _Target == nullptr)
             return false;
 
-        gs_2d_boxf selfVisibleBox = _Target->visible_box(_Controller);
+        gs_2d_boxf selfVisibleBox = _Target->get_visible_box(_Controller);
 
         return gs_2d_boxf(
             selfVisibleBox.bottom_right() - Helpers::gizmo_radius(),
             selfVisibleBox.bottom_right() + Helpers::gizmo_radius())
-            .contains(_Controller->m_Renderer->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedBottomRight);
+            .contains(_Controller->renderer()->get_cursor_postion()) || (_Target->Events & UINode::Events_::Events_ResizedBottomRight);
     };
 
     if(_Controller == nullptr || _Target == nullptr || node_events_if_wants_move_event(_Target, _Target->Events))
@@ -532,7 +532,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
 
     if(wants_resize_top_left(_Controller, _Target))
     {
-        for(auto parent = resized; parent != nullptr; parent = parent->Parent)
+        for(auto parent = resized; parent != nullptr; parent = parent->get_parent())
         {
             if(wants_resize_top_left(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
@@ -545,7 +545,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     }
     if(wants_resize_top_right(_Controller, _Target))
     {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        for(auto parent = resized->get_parent(); parent != nullptr; parent = parent->get_parent())
         {
             if(wants_resize_top_right(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
@@ -558,7 +558,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     }
     if(wants_resize_bottom_left(_Controller, _Target))
     {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        for(auto parent = resized->get_parent(); parent != nullptr; parent = parent->get_parent())
         {
             if(wants_resize_bottom_left(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
@@ -571,7 +571,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     }
     if(wants_resize_bottom_right(_Controller, _Target))
     {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        for(auto parent = resized->get_parent(); parent != nullptr; parent = parent->get_parent())
         {
             if(wants_resize_bottom_right(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
@@ -584,7 +584,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     }
     if(wants_resize_top(_Controller, _Target))
     {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        for(auto parent = resized->get_parent(); parent != nullptr; parent = parent->get_parent())
         {
             if(wants_resize_top(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
@@ -597,7 +597,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     }
     if(wants_resize_left(_Controller, _Target))
     {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        for(auto parent = resized->get_parent(); parent != nullptr; parent = parent->get_parent())
         {
             if(wants_resize_left(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
@@ -610,7 +610,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     }
     if(wants_resize_right(_Controller, _Target))
     {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        for(auto parent = resized->get_parent(); parent != nullptr; parent = parent->get_parent())
         {
             if(wants_resize_right(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
@@ -623,7 +623,7 @@ auto Helpers::node_events_catch_resize_event(UIController* _Controller, UINode* 
     }
     if(wants_resize_bottom(_Controller, _Target))
     {
-        for(auto parent = resized->Parent; parent != nullptr; parent = parent->Parent)
+        for(auto parent = resized->get_parent(); parent != nullptr; parent = parent->get_parent())
         {
             if(wants_resize_bottom(_Controller, parent) && (parent->Settings & UINode::Settings_::Settings_Resizable))
                 resized = parent;
@@ -771,7 +771,7 @@ auto Helpers::node_events_catch_move_event(UIController* _Controller, UINode* _T
 
     UINode* moved = _Target;
 
-    for(auto parent = moved->Parent; parent != nullptr; parent = parent->Parent)
+    for(auto parent = moved->get_parent(); parent != nullptr; parent = parent->get_parent())
     {
         if(moved->Settings & UINode::Settings_::Settings_Movable)
             moved = parent;
@@ -842,8 +842,8 @@ void UINode::layout (UIController* _Controller)
         _Controller,
         this,
         State.BoundingBox,
-        gs_clamp(Margin, Helpers::compute_default_padding(maximum_border_width()), gs_vec4f(gs_huge<float>())),
-        gs_clamp(Margin, Helpers::compute_default_margin(maximum_border_width(), maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+        gs_clamp(Margin, Helpers::compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>())),
+        gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>())),
         Settings);
 }
 
@@ -853,19 +853,19 @@ void UINode::render (UIController* _Controller)
         return;
 
     // border
-    _Controller->m_Renderer->push_rectangle_filled(
+    _Controller->renderer()->push_rectangle_filled(
         State.BoundingBox.Min,
         State.BoundingBox.Max,
         NormalStyle.Border.color(),
-        _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+        _Controller->renderer()->calculate_transform_matrix((float)depth()),
         NormalStyle.Border.radius());
 
     // fill
-    _Controller->m_Renderer->push_rectangle_filled(
+    _Controller->renderer()->push_rectangle_filled(
         State.BoundingBox.Min + NormalStyle.Border.width(),
         State.BoundingBox.Max - NormalStyle.Border.width(),
         NormalStyle.Background.color(),
-        _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+        _Controller->renderer()->calculate_transform_matrix((float)depth()),
         NormalStyle.Border.radius(),
         NormalStyle.Background.texture());
 }
@@ -874,88 +874,88 @@ void UINode::gizmos (UIController* _Controller)
 {
     if(auto resize = Helpers::node_events_catch_resize_event(_Controller, this); Helpers::node_events_if_wants_resize_event(resize.Node, resize.Events) && resize.Node == this)
     {
-        auto selfVisibleBox = visible_box(_Controller);
+        auto selfVisibleBox = get_visible_box(_Controller);
 
         switch (resize.Events)
         {
         case UINode::Events_::Events_ResizedTop:
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 selfVisibleBox.top_left() - gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
                 selfVisibleBox.top_right() + gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 Helpers::gizmo_radius());
             break;
 
         case UINode::Events_::Events_ResizedLeft:
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 selfVisibleBox.top_left() - gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
                 selfVisibleBox.bottom_left() + gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 Helpers::gizmo_radius());
             break;
 
         case UINode::Events_::Events_ResizedRight:
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 selfVisibleBox.top_right() - gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
                 selfVisibleBox.bottom_right() + gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 Helpers::gizmo_radius());
             break;
 
         case UINode::Events_::Events_ResizedBottom:
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 selfVisibleBox.bottom_left() - gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
                 selfVisibleBox.bottom_right() + gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 Helpers::gizmo_radius());
             break;
 
         case UINode::Events_::Events_ResizedTopLeft:
-            _Controller->m_Renderer->push_arc_filled(
+            _Controller->renderer()->push_arc_filled(
                 selfVisibleBox.top_left(),
                 Helpers::gizmo_radius(),
                 Helpers::gizmo_radius(),
                 0.f,
                 360.f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++));
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++));
             break;
         
         case UINode::Events_::Events_ResizedTopRight:
-            _Controller->m_Renderer->push_arc_filled(
+            _Controller->renderer()->push_arc_filled(
                 selfVisibleBox.top_right(),
                 Helpers::gizmo_radius(),
                 Helpers::gizmo_radius(),
                 0.f,
                 360.f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++));
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++));
             break;
 
         case UINode::Events_::Events_ResizedBottomLeft:
-            _Controller->m_Renderer->push_arc_filled(
+            _Controller->renderer()->push_arc_filled(
                 selfVisibleBox.bottom_left(),
                 Helpers::gizmo_radius(),
                 Helpers::gizmo_radius(),
                 0.f,
                 360.f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++));
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++));
             break;
 
         case UINode::Events_::Events_ResizedBottomRight:
-            _Controller->m_Renderer->push_arc_filled(
+            _Controller->renderer()->push_arc_filled(
                 selfVisibleBox.bottom_right(),
                 Helpers::gizmo_radius(),
                 Helpers::gizmo_radius(),
                 0.f,
                 360.f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++));
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++));
             break;
         }
     }
@@ -1023,43 +1023,83 @@ bool UINode::enabled() const
     {
         if(!parent->Enabled)
             return false;
-        parent = parent->Parent;
+        parent = parent->get_parent();
     }
     
     return true;
 }
 
-gs_2d_boxf UINode::clipping_box(const UIController* _Context) const
+float UINode::get_maximum_border_width() const
 {
-    auto calculate_clipping_box = [](const UIController* _Context, const UINode* _Node)->gs_2d_boxf
+    return gs_max(NormalStyle.Border.width(), HoveredStyle.Border.width(), PressedStyle.Border.width());
+}
+
+float UINode::get_maximum_border_radius() const
+{
+    return gs_max(NormalStyle.Border.radius(), HoveredStyle.Border.radius(), PressedStyle.Border.radius());
+}
+
+float UINode::get_maximum_font_height() const
+{
+    return gs_max(NormalStyle.Font.size(), HoveredStyle.Font.size(), PressedStyle.Font.size());
+}
+
+gs_2d_boxf UINode::get_clipping_box(const UIController* _Controller) const
+{
+    auto calculate_clipping_box = [](const UIController* _Controller, const UINode* _Node)->gs_2d_boxf
     {
         if(_Node == nullptr)
         {
-            return _Context != nullptr ?
-                        _Context->m_Renderer->current_viewport() :
+            return _Controller != nullptr ?
+                        _Controller->renderer()->current_viewport() :
                             gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(gs_huge<float>(), gs_huge<float>()));
         }
 
         const UINode* next        = _Node;
-        UINode*       parent      = _Node->Parent;
+        UINode*       parent      = _Node->get_parent();
         gs_2d_boxf    clippingBox = next->State.BoundingBox;
 
         while (parent)
         {
             next        = parent;
-            parent      = parent->Parent;
-            clippingBox = clippingBox.clip_with(next->visible_box(_Context));
+            parent      = parent->get_parent();
+            clippingBox = clippingBox.clip_with(next->get_visible_box(_Controller));
         }
 
         return clippingBox;
     };
 
-    return calculate_clipping_box(_Context, this);
+    return calculate_clipping_box(_Controller, this);
 }
 
-gs_2d_boxf UINode::visible_box(const UIController* _Context) const
+gs_2d_boxf UINode::get_visible_box(const UIController* _Context) const
 {
-    return State.BoundingBox.clip_with(clipping_box(_Context));
+    return State.BoundingBox.clip_with(get_clipping_box(_Context));
+}
+
+UINode* UINode::get_parent() const
+{
+    return Parent;
+}
+
+UINode* UINode::get_scope() const
+{
+    return Scope;
+}
+
+std::string_view UINode::get_id() const
+{
+    return ID;
+}
+
+void UINode::set_parent(UINode* _Parent)
+{
+    Parent = _Parent;
+}
+
+void UINode::set_scope(UINode* _Parent)
+{
+    Scope = _Parent;
 }
 
 // Layouts
@@ -1078,7 +1118,7 @@ public:
 
         UINode::measure(_Controller);
 
-        gs_vec4f margin = gs_clamp(Margin, Helpers::compute_default_margin(maximum_border_width(), maximum_border_radius()), gs_vec4f(gs_huge<float>()));
+        gs_vec4f margin = gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
 
         ContentBox = gs_2d_boxf(
             ContentBox.Min - gs_vec2f(margin.x, margin.y),
@@ -1091,12 +1131,13 @@ public:
             _Controller,
             this,
             State.BoundingBox,
-            gs_clamp(Margin, Helpers::compute_default_padding(maximum_border_width()), gs_vec4f(gs_huge<float>())),
-            gs_clamp(Margin, Helpers::compute_default_margin(maximum_border_width(), maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Padding, Helpers::compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>())),
             Settings);
     }
 };
 
+// UIGrid
 class UIGrid : public UINode
 {
 public:
@@ -1226,18 +1267,24 @@ public:
             this,
             State.BoundingBox,
             gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position()),
-            gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Padding, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
             gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
             Settings);
     }
 
     virtual void gizmos (UIController* _Controller) override
     {
-        if(_Controller == nullptr)
+        if(_Controller == nullptr || (Hover == Hover_::Hover_None))
             return;
 
         // render default gizmos
         UIPanel::gizmos(_Controller);
+
+        if(Helpers::node_events_if_wants_move_event(this, Events) ||
+            Helpers::node_events_if_wants_resize_event(this, Events))
+        {
+            return;
+        }
 
         // render scrollbars        
         UIStyle style = Helpers::render_request_node_style(_Controller, this);
@@ -1245,30 +1292,30 @@ public:
         // render vertical scrollbar
         if(
             VerticalScroll.is_scrollable() &&
-            (VerticalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) || VerticalScrollBarSliderMoves) &&
+            (VerticalScrollBar.contains(_Controller->renderer()->get_cursor_postion()) || VerticalScrollBarSliderMoves) &&
             !HorizontalScrollBarSliderMoves)
         {
             // scrool bar
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 VerticalScrollBar.Min,
                 VerticalScrollBar.Max,
                 style.Border.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());  
 
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 VerticalScrollBar.Min + style.Border.width(),
                 VerticalScrollBar.Max - style.Border.width(),
                 style.Background.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());
 
             // scroll bar slider
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 VerticalScrollBarSlider.Min,
                 VerticalScrollBarSlider.Max,
                 style.Border.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());
 
             return;
@@ -1277,30 +1324,30 @@ public:
         // render horizontal scrollbar
         if(
             HorizontalScroll.is_scrollable() &&
-            (HorizontalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) || HorizontalScrollBarSliderMoves) &&
+            (HorizontalScrollBar.contains(_Controller->renderer()->get_cursor_postion()) || HorizontalScrollBarSliderMoves) &&
             !VerticalScrollBarSliderMoves)
         {
             // scrool bar
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 HorizontalScrollBar.Min,
                 HorizontalScrollBar.Max,
                 style.Border.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());  
 
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 HorizontalScrollBar.Min + style.Border.width(),
                 HorizontalScrollBar.Max - style.Border.width(),
                 style.Background.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());
 
             // scroll bar slider
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 HorizontalScrollBarSlider.Min,
                 HorizontalScrollBarSlider.Max,
                 style.Border.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
+                _Controller->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());
             
             return;
@@ -1312,21 +1359,31 @@ public:
         if(_Controller == nullptr)
             return;
 
-        float    deltaTime        = 1.f / (float)_Controller->m_Renderer->get_rendering_queue_metrics().FrameRate;
+        float    deltaTime        = 1.f / (float)_Controller->renderer()->get_rendering_queue_metrics().FrameRate;
         gs_vec2f deltaScroll      = gs_vec2f(HorizontalScroll.get_slider_offset_scale(), VerticalScroll.get_slider_offset_scale()) * ContentBox.size();
         gs_vec2f mouseWheelOffset = Frenchie::Application::ApplicationPlatformBackend::get_mouse_wheel_scroll_offset();
 
-        // process vertical scroll bar
+        // catch resize event
+        if(!VerticalScrollBarSliderMoves && !HorizontalScrollBarSliderMoves)
+        {
+            if(auto resize = Helpers::node_events_catch_resize_event(_Controller, this); Helpers::node_events_if_wants_resize_event(resize.Node, resize.Events))
+            {
+                Helpers::node_events_process_resize_event(resize.Node, resize.Events);
+                return;
+            }
+        }
+
+        // catch vertical scroll bar events
         if(VerticalScroll.is_scrollable())
         {
             // scroll by slider
-            if(VerticalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) && 
+            if(VerticalScrollBar.contains(_Controller->renderer()->get_cursor_postion()) && 
                 Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
                 VerticalScrollBarSliderMoves          = true;
 
                 VerticalScroll.set_slider_offset(
-                    _Controller->m_Renderer->get_cursor_postion().y -
+                    _Controller->renderer()->get_cursor_postion().y -
                     VerticalScrollBar.Min.y -
                     VerticalScrollBarSlider.height() * 0.5f);
 
@@ -1363,17 +1420,17 @@ public:
             }
         }
 
-        // process horizontal scroll bar
+        // catch horizontal scroll bar events
         if(HorizontalScroll.is_scrollable())
         {
             // scroll by slider
-            if(HorizontalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) && 
+            if(HorizontalScrollBar.contains(_Controller->renderer()->get_cursor_postion()) && 
                 Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
                 HorizontalScrollBarSliderMoves          = true;
 
                 HorizontalScroll.set_slider_offset(
-                    _Controller->m_Renderer->get_cursor_postion().x -
+                    _Controller->renderer()->get_cursor_postion().x -
                     HorizontalScrollBar.Min.x -
                     HorizontalScrollBarSlider.width() * 0.5f);
 
@@ -1425,10 +1482,10 @@ public:
             return true;
         }
 
-        if(VerticalScroll.is_scrollable() && VerticalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()))
+        if(VerticalScroll.is_scrollable() && VerticalScrollBar.contains(_Controller->renderer()->get_cursor_postion()))
             return true;
 
-        if(HorizontalScroll.is_scrollable() && HorizontalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()))
+        if(HorizontalScroll.is_scrollable() && HorizontalScrollBar.contains(_Controller->renderer()->get_cursor_postion()))
             return true;
 
         return VerticalScrollBarSliderMoves || HorizontalScrollBarSliderMoves;
@@ -1460,8 +1517,8 @@ public:
             _Controller,
             this,
             State.BoundingBox,
-            gs_clamp(Margin, Helpers::compute_default_padding(maximum_border_width()), gs_vec4f(gs_huge<float>())),
-            gs_clamp(Margin, Helpers::compute_default_margin(maximum_border_width(), maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Padding, Helpers::compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>())),
             Settings);
     }
 };
@@ -1479,7 +1536,7 @@ public:
             _Controller,
             this,
             State.BoundingBox,
-            gs_clamp(Margin, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
+            gs_clamp(Padding, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
             gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
             Settings);
     }
@@ -1508,30 +1565,30 @@ public:
         auto style = Helpers::render_request_node_style(_Controller, this);
 
         // border
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min,
             State.BoundingBox.Max,
             style.Border.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
 
         // fill
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + style.Border.width(),
             State.BoundingBox.Max - style.Border.width(),
             style.Background.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius(),
             style.Background.texture());
 
         // text
-        gs_2d_boxf textBoundingBox = _Controller->m_Renderer->calculate_bounding_box(
+        gs_2d_boxf textBoundingBox = _Controller->renderer()->calculate_bounding_box(
             Label.begin(),
             Label.end(),
             style.Font.size(),
             style.Font.font());
 
-        _Controller->m_Renderer->push_text_wrapped(
+        _Controller->renderer()->push_text_wrapped(
             gs_clamp(
                 State.BoundingBox.center() - textBoundingBox.size() * 0.5f,
                 State.BoundingBox.Min + style.Border.width(),
@@ -1541,7 +1598,7 @@ public:
             State.BoundingBox,
             style.Font.size(),
             style.Font.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Font.font());
     }
 
@@ -1549,7 +1606,7 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
-        if(_Controller == nullptr || !visible_box(_Controller).contains(_Controller->m_Renderer->get_cursor_postion()))
+        if(_Controller == nullptr || !get_visible_box(_Controller).contains(_Controller->renderer()->get_cursor_postion()))
             return;
 
         Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
@@ -1569,7 +1626,7 @@ public:
 
     virtual void layout (UIController* _Controller) override
     {
-        MinimumSize       = Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height());
+        MinimumSize       = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_height());
         MaximumSize       = MinimumSize;
         State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
     }
@@ -1582,19 +1639,19 @@ public:
         auto style = Helpers::render_request_node_style(_Controller, this);
 
         // border
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min,
             State.BoundingBox.Max,
             style.Border.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
 
         // fill
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + style.Border.width(),
             State.BoundingBox.Max - style.Border.width(),
             style.Background.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius(),
             style.Background.texture());
 
@@ -1609,21 +1666,21 @@ public:
                     State.BoundingBox.center().x - State.BoundingBox.width() * 0.5f * 0.7f,
                     State.BoundingBox.center().y - State.BoundingBox.height() * 0.5f * 0.25f));
 
-            _Controller->m_Renderer->push_line(
+            _Controller->renderer()->push_line(
                 line.P1,
                 line.P2,
                 style.Border.width(),
                 style.Font.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+                _Controller->renderer()->calculate_transform_matrix((float)depth()));
 
-            _Controller->m_Renderer->push_line(
+            _Controller->renderer()->push_line(
                 line.P1,
                 gs_vec2f(
                     State.BoundingBox.center().x + State.BoundingBox.width() * 0.5f * 0.7f,
                     State.BoundingBox.center().y - State.BoundingBox.height() * 0.5f * 0.9f),
                 style.Border.width(),
                 style.Font.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()),
                 line);
         }
     }
@@ -1635,7 +1692,7 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
-        if(_Controller == nullptr || !visible_box(_Controller).contains(_Controller->m_Renderer->get_cursor_postion()))
+        if(_Controller == nullptr || !get_visible_box(_Controller).contains(_Controller->renderer()->get_cursor_postion()))
             return;
             
         if(Checked != nullptr && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
@@ -1660,30 +1717,30 @@ public:
         auto style = Helpers::render_request_node_style(_Controller, this);
 
         // border
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min,
             State.BoundingBox.Max,
             style.Border.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
 
         // fill
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + style.Border.width(),
             State.BoundingBox.Max - style.Border.width(),
             style.Background.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius(),
             style.Background.texture());
 
         // radio ellipse
         if(Checked != nullptr && *Checked)
         {
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 State.BoundingBox.Min + style.Border.width(),
                 State.BoundingBox.Max - style.Border.width(),
                 style.Font.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()),
                 style.Border.radius(),
                 style.Background.texture());
         }
@@ -1703,8 +1760,8 @@ public:
             return;
 
         MinimumSize       = gs_vec2f(
-            Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height()) * 2.f,
-            Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height()));
+            Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_height()) * 2.f,
+            Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_height()));
         
         MaximumSize       = MinimumSize;
         State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
@@ -1717,40 +1774,40 @@ public:
         auto style = Helpers::render_request_node_style(_Controller, this);
 
         // border
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min,
             State.BoundingBox.Max,
             style.Border.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
 
         // fill
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min + style.Border.width(),
             State.BoundingBox.Max - style.Border.width(),
             style.Background.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius(),
             style.Background.texture());
 
         // radio ellipse
         if(Checked != nullptr && *Checked)
         {
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 gs_vec2f(State.BoundingBox.center().x, State.BoundingBox.Min.y) + gs_vec2f(0.f, style.Border.width()),
                 State.BoundingBox.Max - style.Border.width(),
                 style.Font.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()),
                 style.Border.radius(),
                 style.Background.texture());
         }
         else
         {
-            _Controller->m_Renderer->push_rectangle_filled(
+            _Controller->renderer()->push_rectangle_filled(
                 State.BoundingBox.Min + style.Border.width(),
                 gs_vec2f(State.BoundingBox.center().x, State.BoundingBox.Max.y) - gs_vec2f(0.f, style.Border.width()),
                 style.Font.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()),
                 style.Border.radius(),
                 style.Background.texture());
         }
@@ -1781,16 +1838,16 @@ public:
 
         UIStyle    style       = Helpers::render_request_node_style(_Controller, this);
         float      input       = gs_clamp<float>((float)Value, (float)Minimum, (float)Maximum) - (float)Minimum;
-        float      range       = gs_max((float)(Maximum - Minimum), 1.f);
+        float      range       = (float)(Maximum - Minimum);
         float      progress    = gs_clamp(input / range, 0.f, 1.f);
         gs_2d_boxf boundingBox = State.BoundingBox;
 
         // border
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             boundingBox.Min,
             boundingBox.Max,
             style.Border.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
 
         // fill
@@ -1798,30 +1855,30 @@ public:
             gs_min(boundingBox.width() * 0.1f, style.Border.radius()),
             gs_min(boundingBox.height() * 0.1f, style.Border.radius()));
 
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             boundingBox.Min + offset,
-            boundingBox.Min + gs_vec2f((boundingBox.width() - offset.x) * progress, boundingBox.height() - offset.y),
+            boundingBox.Min + offset + gs_vec2f((boundingBox.width() - offset.x * 2.f) * progress, boundingBox.height() - offset.y * 2.f),
             style.Background.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
 
         // text
         std::string text = Frenchie::Core::String::format("%.2f %%", (progress * 100.f));
 
-        auto textBox = _Controller->m_Renderer->calculate_bounding_box(
+        auto textBox = _Controller->renderer()->calculate_bounding_box(
                 text.begin(),
                 text.end(),
                 style.Font.size(),
                 style.Font.font());
 
-        _Controller->m_Renderer->push_text_wrapped(
+        _Controller->renderer()->push_text_wrapped(
             gs_clamp(boundingBox.center() - textBox.size() * 0.5f, boundingBox.Min, boundingBox.Max),
             text.begin(),
             text.end(),
             State.BoundingBox,
             style.Font.size(),
             style.Font.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Font.font());
     }
 
@@ -1874,43 +1931,43 @@ public:
 
     virtual void layout (UIController* _Controller) override{(void)_Controller;}
 
-    virtual void render (UIController* _Context) override
+    virtual void render (UIController* _Controller) override
     {
-        if(_Context == nullptr)
+        if(_Controller == nullptr)
             return;
 
-        UIStyle    style       = Helpers::render_request_node_style(_Context, this);
+        UIStyle    style       = Helpers::render_request_node_style(_Controller, this);
         float      input       = gs_clamp<float>((float)Value, (float)Minimum, (float)Maximum) - (float)Minimum;
-        float      range       = gs_max((float)(Maximum - Minimum), 1.f);
+        float      range       = (float)(Maximum - Minimum);
         float      progress    = gs_clamp(input / range, 0.f, 1.f);
         gs_2d_boxf boundingBox = State.BoundingBox;
 
         // border
-        _Context->m_Renderer->push_arc_filled(
+        _Controller->renderer()->push_arc_filled(
             boundingBox.center(),
             gs_min(boundingBox.width(), boundingBox.height()) * 0.5f,
             gs_min(boundingBox.width(), boundingBox.height()) * 0.5f,
             0.f,
             360.f,
             style.Border.color(),
-            _Context->m_Renderer->calculate_transform_matrix((float)depth()));
+            _Controller->renderer()->calculate_transform_matrix((float)depth()));
 
         // fill
-        _Context->m_Renderer->push_arc_filled(
+        _Controller->renderer()->push_arc_filled(
             boundingBox.center(),
             gs_min(boundingBox.width(), boundingBox.height()) * 0.5f - style.Border.width(),
             gs_min(boundingBox.width(), boundingBox.height()) * 0.5f - style.Border.width(),
             0.f,
             360.f * progress,
             style.Background.color(),
-            _Context->m_Renderer->calculate_transform_matrix((float)depth()));
+            _Controller->renderer()->calculate_transform_matrix((float)depth()));
 
         // text
         std::string text = Frenchie::Core::String::format("%.2f %%", (progress * 100.f));
 
-        _Context->m_Renderer->push_text_wrapped(
+        _Controller->renderer()->push_text_wrapped(
             gs_clamp(
-                boundingBox.center() - _Context->m_Renderer->calculate_bounding_box(
+                boundingBox.center() - _Controller->renderer()->calculate_bounding_box(
                     text.begin(),
                     text.end(),
                     style.Font.size(),
@@ -1922,7 +1979,7 @@ public:
             State.BoundingBox,
             style.Font.size(),
             style.Font.color(),
-            _Context->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Font.font());
     }
 
@@ -1979,7 +2036,7 @@ public:
             return;
 
         UIStyle style      = Helpers::render_request_node_style(_Controller, this);
-        float   lineHeight = Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height());
+        float   lineHeight = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_height());
 
         State.BoundingBox = gs_2d_boxf(
             State.BoundingBox.Min,
@@ -2007,19 +2064,19 @@ public:
         UIStyle style = Helpers::render_request_node_style(_Controller, this);
 
         // border
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             State.BoundingBox.Min,
             State.BoundingBox.Max,
             style.Border.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
 
         // slider
-        _Controller->m_Renderer->push_rectangle_filled(
+        _Controller->renderer()->push_rectangle_filled(
             SliderBox.Min + style.Border.width(),
             SliderBox.Max - style.Border.width(),
             style.Background.color(),
-            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
     }
 
@@ -2030,13 +2087,13 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
-        if(_Controller == nullptr || !visible_box(_Controller).contains(_Controller->m_Renderer->get_cursor_postion()))
+        if(_Controller == nullptr || !get_visible_box(_Controller).contains(_Controller->renderer()->get_cursor_postion()))
             return;
 
         if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
         {
             SliderMoved            = true;
-            SliderPosition         = (_Controller->m_Renderer->get_cursor_postion().x - State.BoundingBox.Min.x - SliderBox.width() * 0.5f) / (State.BoundingBox.width() - SliderBox.width());
+            SliderPosition         = (_Controller->renderer()->get_cursor_postion().x - State.BoundingBox.Min.x - SliderBox.width() * 0.5f) / (State.BoundingBox.width() - SliderBox.width());
             SliderPreviousPosition = SliderPosition;
         }
 
@@ -2168,9 +2225,9 @@ public:
             {
                 _Controller->foreach_node([&](UINode* _Node){_Node->Order = RenderingOrder_::RenderingOrder_Main;});
 
-                for(auto parent = hoveredNode; parent != nullptr; parent = parent->Parent)
+                for(auto parent = hoveredNode; parent != nullptr; parent = parent->get_parent())
                 {
-                    if(parent->Parent == nullptr)
+                    if(parent->get_parent() == nullptr)
                         parent->Order = RenderingOrder_::RenderingOrder_Focus;
                 }
             }
@@ -2187,12 +2244,12 @@ private:
         _Controller->foreach_node(
             [&](UINode* _Node)
             {
-                if(gs_2d_boxf visibleBox = _Node->visible_box(_Controller);
+                if(gs_2d_boxf visibleBox = _Node->get_visible_box(_Controller);
                     visibleBox.area() > 4.f &&
                     gs_2d_boxf(
                         visibleBox.Min - Helpers::gizmo_radius(),
                         visibleBox.Max + Helpers::gizmo_radius())
-                        .contains(_Controller->m_Renderer->get_cursor_postion()) &&
+                        .contains(_Controller->renderer()->get_cursor_postion()) &&
                         (node == nullptr || _Node->State.Depth > depth))
                 {
                     depth = _Node->State.Depth;
@@ -2201,7 +2258,7 @@ private:
             }
         );
 
-        for(UINode* ancestor = node; ancestor != nullptr; ancestor = ancestor->Parent)
+        for(UINode* ancestor = node; ancestor != nullptr; ancestor = ancestor->get_parent())
         {
             if(ancestor->intercept(_Controller))
                 return ancestor;
@@ -2289,19 +2346,19 @@ private:
         _Node->render(_Controller);
         _Depth += _Node->State.Thickness + 1;
 
-        gs_2d_boxf clippingBox = _Node->clipping_box(_Controller);
+        gs_2d_boxf clippingBox = _Node->get_clipping_box(_Controller);
 
-        _Controller->m_Renderer->push_clip_box(
+        _Controller->renderer()->push_clip_box(
             gs_2d_boxf(
-                clippingBox.Min + _Node->maximum_border_width(),
-                clippingBox.Max - _Node->maximum_border_width()));
+                clippingBox.Min + _Node->get_maximum_border_width(),
+                clippingBox.Max - _Node->get_maximum_border_width()));
 
         _Controller->foreach_node_of(_Node, [this, _Controller, &_Depth](UINode* _Node){render(_Controller, _Node, _Depth);});
 
-        _Controller->m_Renderer->pop_clip_box();
+        _Controller->renderer()->pop_clip_box();
         _Node->State.GizmoDepth = _Depth + 1;
-        _Depth = _Node->State.GizmoDepth + 1;
         _Node->gizmos(_Controller);
+        _Depth = _Node->State.GizmoDepth + 1;
     }
 };
 
@@ -2506,6 +2563,11 @@ bool UIController::is_next_node_pressed_style_overriden() const
 
 void UIController::setup_node(UINode* _Node)
 {
+    if(_Node != nullptr)
+    {
+        _Node->set_parent(!m_Stack.empty() && !(_Node->Settings & UINode::Settings_::Settings_Singletone) ? m_Stack.back() : nullptr);
+    }
+
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
     {
         found->submit_to_node(_Node);
@@ -2516,7 +2578,7 @@ void UIController::setup_node(UINode* _Node)
 std::string UIController::next_node_id(const std::string_view _ID)
 {
     if(auto top = rendering_stack_top(); top != nullptr)
-        return std::string(top->ID).append("/").append(std::string(_ID));
+        return std::string(top->get_id()).append("/").append(std::string(_ID));
     return std::string(_ID);
 }
 

@@ -62,21 +62,21 @@ namespace Frenchie
             {
             public:
                 UIFontStyle(
-                    gs_color                        _Color  = gs_color_rgb(255, 255, 255),
-                    float                           _Height = 32.f,
-                    ApplicationRenderingBackendFont _Font   = ApplicationRenderingBackendFont()) :
+                    gs_color                        _Color = gs_color_rgb(255, 255, 255),
+                    float                           _Size  = 24.f,
+                    ApplicationRenderingBackendFont _Font  = ApplicationRenderingBackendFont()) :
                     Color(_Color),
-                    Size(_Height),
+                    Size(_Size),
                     Font(_Font){}
                 ~UIFontStyle(){}
 
                 gs_color                        color() const { return Color; }
-                float                           size()  const { return gs_clamp(Size, 16.f, 64.f);}
+                float                           size()  const { return gs_clamp(Size, 24.f, 64.f);}
                 ApplicationRenderingBackendFont font()  const { return Font;}
 
             private:
                 gs_color                        Color {gs_color_rgb(255, 255, 255)};
-                float                           Size  {32.f};
+                float                           Size  {24.f};
                 ApplicationRenderingBackendFont Font  {ApplicationRenderingBackendFont()};
             };
 
@@ -88,9 +88,9 @@ namespace Frenchie
                 UIFontStyle       Font;
 
                 UIStyle(
-                    const UIBackgroundStyle&   _Background = UIBackgroundStyle(),
-                    const UIBorderStyle& _Border     = UIBorderStyle(),
-                    const UIFontStyle&   _Font       = UIFontStyle()) :
+                    const UIBackgroundStyle& _Background = UIBackgroundStyle(),
+                    const UIBorderStyle&     _Border     = UIBorderStyle(),
+                    const UIFontStyle&       _Font       = UIFontStyle()) :
                         Background(_Background),
                         Border(_Border),
                         Font(_Font){}
@@ -107,7 +107,7 @@ namespace Frenchie
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
                             UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
                     
                     mutable UIStyle HoveredStyle
@@ -115,7 +115,7 @@ namespace Frenchie
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
                             UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
                     
                     mutable UIStyle PressedStyle
@@ -123,7 +123,7 @@ namespace Frenchie
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
                             UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
 
                 } Buttons;
@@ -135,7 +135,7 @@ namespace Frenchie
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
                             UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
                     
                     mutable UIStyle HoveredStyle
@@ -143,7 +143,7 @@ namespace Frenchie
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
                             UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
                     
                     mutable UIStyle PressedStyle
@@ -151,7 +151,7 @@ namespace Frenchie
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
                             UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
 
                 } Layouts;
@@ -230,23 +230,19 @@ namespace Frenchie
                 void disable();
                 bool enabled() const;
 
-                gs_2d_boxf clipping_box(const UIController* _Context) const;
-                gs_2d_boxf visible_box(const UIController* _Context) const;
+                float get_maximum_border_width()  const;
+                float get_maximum_border_radius() const;
+                float get_maximum_font_height()   const;
 
-                float maximum_border_width() const
-                {
-                    return gs_max(NormalStyle.Border.width(), HoveredStyle.Border.width(), PressedStyle.Border.width());
-                }
+                gs_2d_boxf       get_clipping_box(const UIController* _Context) const;
+                gs_2d_boxf       get_visible_box(const UIController* _Context) const;
+                UINode*          get_parent() const;
+                UINode*          get_scope() const;
+                std::string_view get_id() const;
 
-                float maximum_border_radius() const
-                {
-                    return gs_max(NormalStyle.Border.radius(), HoveredStyle.Border.radius(), PressedStyle.Border.radius());
-                }
-
-                float maximum_font_height() const
-                {
-                    return gs_max(NormalStyle.Font.size(), HoveredStyle.Font.size(), PressedStyle.Font.size());
-                }
+                // setters
+                void set_parent(UINode*);
+                void set_scope(UINode*);
 
                 // info
                 mutable Data       State;
@@ -254,7 +250,6 @@ namespace Frenchie
                 mutable UIStyle    NormalStyle;
                 mutable UIStyle    HoveredStyle;
                 mutable UIStyle    PressedStyle;
-                mutable UINode*    Parent         {nullptr};
                 mutable int        Settings       {Settings_::Settings_Defaults};
                 mutable int        Events         {Events_::Events_None};
                 mutable int        Hover          {Hover_::Hover_None};
@@ -267,9 +262,11 @@ namespace Frenchie
                 mutable gs_vec4f   Padding        {gs_vec4f(0.f)};
                 mutable gs_vec4f   Margin         {gs_vec4f(0.f)};
 
-            //private:
+            private:
                 mutable std::string ID;
                 mutable bool        Enabled{true};
+                mutable UINode*     Parent {nullptr};
+                mutable UINode*     Scope  {nullptr};
             };
 
             class UISystem
@@ -295,7 +292,7 @@ namespace Frenchie
                         m_Tree.end(),
                         _Node,
                         [this](const UINode* _Item, const UINode* _Parent)
-                        {return std::less<const UINode*>()(_Item->Parent, _Parent);});
+                        {return std::less<const UINode*>()(_Item->get_parent(), _Parent);});
                 }
                 
                 auto end_nodes_of(const UINode* _Node) const
@@ -305,7 +302,7 @@ namespace Frenchie
                         m_Tree.end(),
                         _Node,
                         [this](const UINode* _Parent, const UINode* _Item)
-                        {return std::less<const UINode*>()(_Parent, _Item->Parent);});
+                        {return std::less<const UINode*>()(_Parent, _Item->get_parent());});
                 }
 
                 template<typename Callback>
@@ -355,7 +352,7 @@ namespace Frenchie
                         m_Tree.end(),
                         [this](const UINode* _Left, const UINode* _Right)
                         {
-                            return std::less<const UINode*>()(_Left->Parent, _Right->Parent);
+                            return std::less<const UINode*>()(_Left->get_parent(), _Right->get_parent());
                         });
 
                     // process different UI systems
@@ -380,7 +377,6 @@ namespace Frenchie
 
                     if(UINode* node = request_node(_ID); node != nullptr)
                     {
-                        node->Parent = !m_Stack.empty() && !(node->Settings & UINode::Settings_::Settings_Singletone) ? m_Stack.back() : nullptr;
                         setup_node(node);
                         m_Stack.push_back(node);
                         m_Tree.push_back(node);
@@ -441,6 +437,13 @@ namespace Frenchie
 
                 std::string next_node_id(const std::string_view);
 
+                std::shared_ptr<RenderingQueue2D>& renderer() const
+                {
+                    if(m_Renderer == nullptr)
+                        m_Renderer = Frenchie::Application::App::push_layer<RenderingQueue2D>();
+                    return m_Renderer;
+                }
+
                 template<typename Type = UINode>
                 Type* rendering_stack_top() const
                 {
@@ -482,6 +485,7 @@ namespace Frenchie
                 template<typename Type>
                 void input_scalar_slider(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
 
+            private:
                 mutable std::string                                    m_Text;
                 mutable UISkin                                         m_Skin;
                 mutable std::map<std::string, std::shared_ptr<UINode>> m_Cache;
@@ -490,7 +494,6 @@ namespace Frenchie
                 mutable std::vector<std::shared_ptr<UISystem>>         m_Systems;
                 mutable std::shared_ptr<RenderingQueue2D>              m_Renderer;
 
-            private:
                 std::string_view absorb_text(const std::string_view _Text);
             };
         }
