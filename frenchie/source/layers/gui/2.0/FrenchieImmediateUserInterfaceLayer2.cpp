@@ -1725,6 +1725,103 @@ public:
     }
 };
 
+template<typename Type>
+class UIProgressBarDefault : public UINode
+{
+public:
+    UIProgressBarDefault(const std::string_view _ID) : UINode(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 128.f));
+    }
+
+    virtual ~UIProgressBarDefault(){}
+
+    virtual void layout (UIController* _Controller) override{(void)_Controller;}
+
+    virtual void render (UIController* _Context) override
+    {
+        if(_Context == nullptr)
+            return;
+
+        UIStyle    style       = Helpers::render_request_node_style(_Context, this);
+        float      input       = gs_clamp<float>((float)Value, (float)Minimum, (float)Maximum) - (float)Minimum;
+        float      range       = gs_max((float)(Maximum - Minimum), 1.f);
+        float      progress    = gs_clamp(input / range, 0.f, 1.f);
+        gs_2d_boxf boundingBox = State.BoundingBox;
+
+        // border
+        _Context->m_Renderer->push_rectangle_filled(
+            boundingBox.Min,
+            boundingBox.Max,
+            style.Border.color(),
+            _Context->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        gs_vec2f offset = gs_vec2f(
+            gs_min(boundingBox.width() * 0.1f, style.Border.radius()),
+            gs_min(boundingBox.height() * 0.1f, style.Border.radius()));
+
+        _Context->m_Renderer->push_rectangle_filled(
+            boundingBox.Min + offset,
+            boundingBox.Min + gs_vec2f((boundingBox.width() - offset.x) * progress, boundingBox.height() - offset.y),
+            style.Background.color(),
+            _Context->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // text
+        std::string text = Frenchie::Core::String::format("%.2f %%", (progress * 100.f));
+
+        auto textBox = _Context->m_Renderer->calculate_bounding_box(
+                text.begin(),
+                text.end(),
+                style.Font.size(),
+                style.Font.font());
+
+        _Context->m_Renderer->push_text_wrapped(
+            gs_clamp(boundingBox.center() - textBox.size() * 0.5f, boundingBox.Min, boundingBox.Max),
+            text.begin(),
+            text.end(),
+            State.BoundingBox,
+            style.Font.size(),
+            style.Font.color(),
+            _Context->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Font.font());
+    }
+
+    virtual void gizmos (UIController* _Controller) override
+    {
+        (void)_Controller;
+    }
+
+    virtual void events (UIController* _Controller) override
+    {
+        UINode::events(_Controller);
+    }
+
+    static void begin(UIController* _Controller, std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+    {
+        if(_Controller == nullptr)
+            return;
+
+        if(_Controller->begin_node<UIProgressBarDefault<Type>>(_ID))
+        {
+            UIProgressBarDefault<Type>* widget = _Controller->rendering_stack_top<UIProgressBarDefault<Type>>();
+            widget->Value   = _Input;
+            widget->Minimum = _Min;
+            widget->Maximum = _Max;
+            _Controller->end_node<UIProgressBarDefault<Type>>();
+        }
+    }
+
+    Type  Value  {(Type)0};
+    Type  Minimum{(Type)0};
+    Type  Maximum{(Type)1};
+
+private:
+    float Progress{0.f};
+};
+
 // systems
 
 // UIEventsSystem
@@ -2299,6 +2396,34 @@ bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
 
     return false;
 }
+
+#define TYPE float
+template<> void UIController::progressbar_default<TYPE>(std::string_view _ID, TYPE _Input, const TYPE _Min, const TYPE _Max) { UIProgressBarDefault<TYPE>::begin(this, _ID, _Input, _Min, _Max); }
+#undef TYPE
+
+#define TYPE double
+template<> void UIController::progressbar_default<TYPE>(std::string_view _ID, TYPE _Input, const TYPE _Min, const TYPE _Max) { UIProgressBarDefault<TYPE>::begin(this, _ID, _Input, _Min, _Max); }
+#undef TYPE
+
+#define TYPE long double
+template<> void UIController::progressbar_default<TYPE>(std::string_view _ID, TYPE _Input, const TYPE _Min, const TYPE _Max) { UIProgressBarDefault<TYPE>::begin(this, _ID, _Input, _Min, _Max); }
+#undef TYPE
+
+#define TYPE int
+template<> void UIController::progressbar_default<TYPE>(std::string_view _ID, TYPE _Input, const TYPE _Min, const TYPE _Max) { UIProgressBarDefault<TYPE>::begin(this, _ID, _Input, _Min, _Max); }
+#undef TYPE
+
+#define TYPE short
+template<> void UIController::progressbar_default<TYPE>(std::string_view _ID, TYPE _Input, const TYPE _Min, const TYPE _Max) { UIProgressBarDefault<TYPE>::begin(this, _ID, _Input, _Min, _Max); }
+#undef TYPE
+
+#define TYPE unsigned short
+template<> void UIController::progressbar_default<TYPE>(std::string_view _ID, TYPE _Input, const TYPE _Min, const TYPE _Max) { UIProgressBarDefault<TYPE>::begin(this, _ID, _Input, _Min, _Max); }
+#undef TYPE
+
+#define TYPE unsigned int
+template<> void UIController::progressbar_default<TYPE>(std::string_view _ID, TYPE _Input, const TYPE _Min, const TYPE _Max) { UIProgressBarDefault<TYPE>::begin(this, _ID, _Input, _Min, _Max); }
+#undef TYPE
 
 std::string_view UIController::absorb_text(const std::string_view _Text)
 {

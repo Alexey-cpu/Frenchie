@@ -473,7 +473,11 @@ namespace Frenchie
                 bool radio_button(const std::string_view _ID, bool* _Checked);
                 bool slider_button(const std::string_view _ID, bool* _Checked);
 
-                std::string_view absorb_text(const std::string_view _Text);
+                template<typename Type>
+                void progressbar_default(std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
+
+                // template<typename Type>
+                // void progressbar_circular(std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
 
                 mutable std::string                                    m_Text;
                 mutable UISkin                                         m_Skin;
@@ -482,6 +486,9 @@ namespace Frenchie
                 mutable std::vector<UINode*>                           m_Tree;
                 mutable std::vector<std::shared_ptr<UISystem>>         m_Systems;
                 mutable std::shared_ptr<RenderingQueue2D>              m_Renderer;
+
+            private:
+                std::string_view absorb_text(const std::string_view _Text);
             };
         }
 
