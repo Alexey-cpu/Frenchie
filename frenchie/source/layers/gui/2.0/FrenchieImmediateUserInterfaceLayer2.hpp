@@ -137,14 +137,24 @@ namespace Frenchie
                     Settings_Movable                    = 1 << 0,
                     Settings_Resizable                  = 1 << 1,
                     Settings_Singletone                 = 1 << 2,
-                    Settings_HorizontalAlignment_Left   = 1 << 3,
-                    Settings_HorizontalAlignment_Center = 1 << 4,
-                    Settings_HorizontalAlignment_Right  = 1 << 5,
-                    Settings_VerticalAlignment_Top      = 1 << 6,
-                    Settings_VerticalAlignment_Center   = 1 << 7,
-                    Settings_VerticalAlignment_Bottom   = 1 << 8,
+
+                    Settings_ScrollableByDrag           = 1 << 3,
+                    Settings_ScrollableByWheel          = 1 << 4,
+                    Settings_ScrollableByArrows         = 1 << 5,
+
+                    Settings_HorizontalAlignment_Left   = 1 << 6,
+                    Settings_HorizontalAlignment_Center = 1 << 7,
+                    Settings_HorizontalAlignment_Right  = 1 << 8,
+                    Settings_VerticalAlignment_Top      = 1 << 9,
+                    Settings_VerticalAlignment_Center   = 1 << 10,
+                    Settings_VerticalAlignment_Bottom   = 1 << 11,
                  
-                    Settings_Defaults                   = Settings_Movable | Settings_Resizable | Settings_HorizontalAlignment_Left | Settings_VerticalAlignment_Top
+                    Settings_Defaults                   =
+                      Settings_Movable
+                    | Settings_Resizable
+                    | Settings_ScrollableByWheel
+                    | Settings_HorizontalAlignment_Left
+                    | Settings_VerticalAlignment_Top
                 };
 
                 enum Events_ : int
@@ -391,6 +401,7 @@ namespace Frenchie
                 void next_node_normal_style (const UIStyle&);
                 void next_node_hovered_style(const UIStyle&);
                 void next_node_pressed_style(const UIStyle&);
+                void next_node_settings(const int);
 
                 void next_indent(const int = 64);
                 void next_line(const int = 1);

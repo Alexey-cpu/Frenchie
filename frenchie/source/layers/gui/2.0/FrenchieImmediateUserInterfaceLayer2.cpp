@@ -1039,6 +1039,20 @@ public:
     UIPanel(std::string_view _ID) : UINode(_ID){}
     virtual ~UIPanel(){}
 
+    void measure(UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        UINode::measure(_Controller);
+
+        gs_vec4f margin = gs_clamp(Margin, Helpers::compute_default_margin(maximum_border_width(), maximum_border_radius()), gs_vec4f(gs_huge<float>()));
+
+        ContentBox = gs_2d_boxf(
+            ContentBox.Min - gs_vec2f(margin.x, margin.y),
+            ContentBox.Max + gs_vec2f(margin.z, margin.w));
+    }
+
     virtual void layout (UIController* _Controller) override
     {
         Helpers::layout_nodes_as_panel(
@@ -1051,12 +1065,68 @@ public:
     }
 };
 
+class UIGrid : public UINode
+{
+public:
+    UIGrid(std::string_view _ID) : UINode(_ID){}
+    virtual ~UIGrid(){}
+
+    virtual void layout (UIController* _Controller) override{}
+};
+
 // UIScrollArea
 class UIScrollArea : public UIPanel
 {
 public:
 
-    //
+    struct UIScroll final
+    {
+        UIScroll(){}
+        ~UIScroll(){}
+
+        void setup(const float _Viewport, const float _Contents)
+        {
+            float ratio  = gs_clamp<float>(Ratio, gs_epsilon<float>(), gs_huge<float>());
+            float offset = gs_clamp<float>(Offset, 0.f, gs_huge<float>());
+
+            Ratio    = gs_max(gs_abs(_Viewport), 1.f) / gs_max(gs_abs(_Contents), 1.f);
+            Scale    = 1.f / Ratio;
+            Offset   = Ratio / ratio * offset;
+            Viewport = _Viewport;
+        }
+
+        float get_slider_size() const
+        {
+            return gs_clamp<float>(Viewport * Ratio, gs_epsilon<float>(), Viewport);
+        }
+
+        float get_slider_offset() const
+        {
+            return Offset;
+        }
+
+        float get_slider_position() const
+        {
+            return Offset * Scale;
+        }
+
+        void set_slider_offset(const float _Value)
+        {
+            Offset = gs_clamp(_Value, 0.f, Viewport - get_slider_size());
+        }
+
+        bool is_scrollable() const
+        {
+            return Ratio < 1.f;
+        }
+
+    private:
+        float Ratio    {1.f};
+        float Scale    {1.f};
+        float Offset   {0.f};
+        float Viewport {0.f};
+    };
+
     UIScrollArea(std::string_view _ID) : UIPanel(_ID){}
     virtual ~UIScrollArea(){}
 
@@ -1114,6 +1184,7 @@ public:
         // render default gizmos
         UIPanel::gizmos(_Controller);
 
+        // render scrollbars        
         UIStyle style = Helpers::render_request_node_style(_Controller, this);
         int     depth = State.GizmoDepth;
 
@@ -1184,11 +1255,17 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
-        if(_Controller == nullptr) return;
+        if(_Controller == nullptr)
+            return;
+
+        float    deltaTime        = 1.f / (float)_Controller->m_Renderer->get_rendering_queue_metrics().FrameRate;
+        float    deltaScroll      = gs_min(ContentBox.height(), State.BoundingBox.height());
+        gs_vec2f mouseWheelOffset = Frenchie::Application::ApplicationPlatformBackend::get_mouse_wheel_scroll_offset();
 
         // process vertical scroll bar
         if(VerticalScroll.is_scrollable())
         {
+            // scroll by slider
             if(VerticalScrollBarSlider.contains(_Controller->m_Renderer->get_cursor_postion()) && 
                 Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
@@ -1206,11 +1283,30 @@ public:
                     Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().y);
                 return;
             }
+
+            // scroll by mouse wheel
+            if((Settings & UINode::Settings_::Settings_ScrollableByWheel) && gs_vector_length(mouseWheelOffset) > 0.f)
+            {
+                // adjust vertical scroll bar by mouse wheel
+                if(gs_vector_length(mouseWheelOffset) > 0.f)
+                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - mouseWheelOffset.y * deltaScroll * deltaTime);
+            }
+
+            // scroll by arrows
+            if((Settings & UINode::Settings_::Settings_ScrollableByArrows))
+            {
+                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
+                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - deltaScroll * deltaTime);
+                
+                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() + deltaScroll * deltaTime);
+            }
         }
 
         // process horizontal scroll bar
         if(HorizontalScroll.is_scrollable())
         {
+            // scroll by slider
             if(HorizontalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) && 
                 Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
@@ -1228,6 +1324,16 @@ public:
                     Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
                 return;
             }
+
+            // scroll by arrows
+            if((Settings & UINode::Settings_::Settings_ScrollableByArrows))
+            {
+                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
+                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() - deltaScroll * deltaTime);
+                
+                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
+                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() + deltaScroll * deltaTime);
+            }
         }
 
         UIPanel::events(_Controller);
@@ -1238,6 +1344,19 @@ public:
         if(_Controller == nullptr)
             return false;
 
+        if((Settings & UINode::Settings_::Settings_ScrollableByArrows) && 
+            (Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow) ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow)))
+        {
+            return true;
+        }
+
+        if((Settings & UINode::Settings_::Settings_ScrollableByWheel) &&
+            gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_mouse_wheel_scroll_offset()) > 0.f)
+        {
+            return true;
+        }
+
         if(VerticalScroll.is_scrollable() && VerticalScrollBarSlider.contains(_Controller->m_Renderer->get_cursor_postion()))
             return true;
 
@@ -1246,54 +1365,6 @@ public:
 
         return VerticalScrollBarSliderMoves || HorizontalScrollBarSliderMoves;
     }
-
-    struct UIScroll final
-    {
-        UIScroll(){}
-        ~UIScroll(){}
-
-        void setup(const float _Viewport, const float _Contents)
-        {
-            float ratio  = gs_clamp<float>(Ratio, gs_epsilon<float>(), gs_huge<float>());
-            float offset = gs_clamp<float>(Offset, 0.f, gs_huge<float>());
-
-            Ratio    = gs_max(gs_abs(_Viewport), 1.f) / gs_max(gs_abs(_Contents), 1.f);
-            Scale    = 1.f / Ratio;
-            Offset   = Ratio / ratio * offset;
-            Viewport = _Viewport;
-        }
-
-        float get_slider_size() const
-        {
-            return gs_clamp<float>(Viewport * Ratio, gs_epsilon<float>(), Viewport);
-        }
-
-        float get_slider_offset() const
-        {
-            return Offset;
-        }
-
-        float get_slider_position() const
-        {
-            return Offset * Scale;
-        }
-
-        void set_slider_offset(const float _Value)
-        {
-            Offset = gs_clamp(_Value, 0.f, Viewport - get_slider_size());
-        }
-
-        bool is_scrollable() const
-        {
-            return Ratio < 1.f;
-        }
-
-    private:
-        float Ratio    {1.f};
-        float Scale    {1.f};
-        float Offset   {0.f};
-        float Viewport {0.f};
-    };
 
     UIScroll   VerticalScroll;
     gs_2d_boxf VerticalScrollBar;
@@ -1855,6 +1926,11 @@ public:
         m_PressedStyle = _Style;
     }
 
+    void set_settings(const int _Settings)
+    {
+        m_Settings = _Settings;
+    }
+
     void set_indent(const int _Indent)
     {
         m_Indent = _Indent;
@@ -1882,6 +1958,10 @@ public:
             _Node->PressedStyle = m_PressedStyle.value();
         m_PressedStyle.reset();
 
+        if(m_Settings.has_value())
+            _Node->Settings = m_Settings.value();
+        m_Settings.reset();
+
         if(m_Line.has_value())
             _Node->Line = m_Line.value();
         m_Line.reset();
@@ -1895,6 +1975,8 @@ private:
     std::optional<UIStyle> m_NormalStyle;
     std::optional<UIStyle> m_HoveredStyle;
     std::optional<UIStyle> m_PressedStyle;
+
+    std::optional<int>     m_Settings;
 
     std::optional<int>     m_Line;
     std::optional<int>     m_Indent;
@@ -1934,6 +2016,12 @@ void UIController::next_node_pressed_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_normal_style(_Style);
+}
+
+void UIController::next_node_settings(const int _Settings)
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_settings(_Settings);
 }
 
 void UIController::next_indent(const int _Value)
