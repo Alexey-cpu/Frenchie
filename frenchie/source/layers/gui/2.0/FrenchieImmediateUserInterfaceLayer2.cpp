@@ -808,8 +808,6 @@ bool Helpers::node_events_if_wants_move_event(UINode* _Target, const int _Events
 UINode::UINode(std::string_view _ID) : ID(_ID){}
 UINode::~UINode(){}
 
-void UINode::hierarchy(UIController* _Controller){(void)_Controller;}
-
 void UINode::measure(UIController* _Controller)
 {
     if(_Controller == nullptr)
@@ -987,6 +985,16 @@ bool UINode::intercept (UIController* _Controller)
 {
     (void)_Controller;
     return false;
+}
+
+void UINode::restore(UIController*)
+{
+    State.Depth      = 0;
+    State.Thickness  = 0;
+    State.GizmoDepth = 0;
+    Parent           = nullptr;
+    Indent           = 0;
+    Line             = 1;
 }
 
 int UINode::depth() const
@@ -2268,13 +2276,7 @@ public:
         {
             if(_Node->Events == UINode::Events_::Events_None)
                 _Node->Cache = _Node->State;
-
-            _Node->State.Depth      = 0;
-            _Node->State.Thickness  = 0;
-            _Node->State.GizmoDepth = 0;
-            _Node->Parent           = nullptr;
-            _Node->Indent           = 0;
-            _Node->Line             = 1;
+            _Node->restore(_Controller);
         });
 
         reset();

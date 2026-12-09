@@ -217,13 +217,13 @@ namespace Frenchie
                 ~UINode();
 
                 // API
-                virtual void hierarchy(UIController*);
                 virtual void measure  (UIController*);
                 virtual void layout   (UIController*);
                 virtual void render   (UIController*);
                 virtual void gizmos   (UIController*);
                 virtual void events   (UIController*);
                 virtual bool intercept(UIController*);
+                virtual void restore  (UIController*);
                 
                 int  depth() const;
                 void enable();
