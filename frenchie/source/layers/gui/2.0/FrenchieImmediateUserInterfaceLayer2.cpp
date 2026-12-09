@@ -1133,6 +1133,12 @@ public:
 
     virtual void layout (UIController* _Controller) override
     {
+        // layout self
+        State.BoundingBox = gs_2d_boxf(
+            State.BoundingBox.Min,
+            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+
+        // layout children
         Helpers::layout_nodes_as_panel(
             _Controller,
             this,
@@ -1144,16 +1150,6 @@ public:
 
     mutable gs_vec4f Padding {gs_vec4f(0.f)};
     mutable gs_vec4f Margin  {gs_vec4f(0.f)};
-};
-
-// UIGrid
-class UIGrid : public UINode
-{
-public:
-    UIGrid(std::string_view _ID) : UINode(_ID){}
-    virtual ~UIGrid(){}
-
-    virtual void layout (UIController* _Controller) override{}
 };
 
 // UIScrollArea
@@ -1275,14 +1271,9 @@ public:
     virtual void layout (UIController* _Controller) override
     {
         // layout self
-        if(
-            (Settings & Settings_::Settings_ResizeToContentHorizontally) || 
-            (Settings & Settings_::Settings_ResizeToContentVertically))
-        {
-            State.BoundingBox = gs_2d_boxf(
-                State.BoundingBox.Min,
-                State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
-        }
+        State.BoundingBox = gs_2d_boxf(
+            State.BoundingBox.Min,
+            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
 
         // layout scrollbars
         UIStyle style       = Helpers::render_request_node_style(_Controller, this);
@@ -1586,8 +1577,39 @@ public:
     UIVerticalStack(std::string_view _ID) : UIPanel(_ID){}
     virtual ~UIVerticalStack(){}
 
+    virtual void measure (UIController* _Controller) override
+    {
+        UIPanel::measure(_Controller);
+
+        // cache previous layout data
+        if(Settings & Settings_::Settings_ResizeToContentHorizontally)
+        {
+            if(!PrevMinimumWidth.has_value())
+                PrevMinimumWidth = MinimumSize.x;
+
+            if(!PrevMaximumWidth.has_value())
+                PrevMaximumWidth = MaximumSize.x;
+        }
+        else
+        {
+            if(PrevMinimumWidth.has_value())
+                MinimumSize.x = PrevMinimumWidth.value();
+            PrevMinimumWidth.reset();
+
+            if(PrevMaximumWidth.has_value())
+                MaximumSize.x = PrevMaximumWidth.value();
+            PrevMaximumWidth.reset();
+        }
+    }
+
     virtual void layout (UIController* _Controller) override
     {
+        // layout self
+        State.BoundingBox = gs_2d_boxf(
+            State.BoundingBox.Min,
+            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+
+        // layout children
         Helpers::layout_nodes_as_vertical_stack(
             _Controller,
             this,
@@ -1596,6 +1618,9 @@ public:
             gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>())),
             Settings);
     }
+
+    mutable std::optional<float> PrevMinimumWidth {std::optional<float>()};
+    mutable std::optional<float> PrevMaximumWidth {std::optional<float>()};
 };
 
 // UIHorizontalStack
@@ -1605,8 +1630,39 @@ public:
     UIHorizontalStack(std::string_view _ID) : UIPanel(_ID){}
     virtual ~UIHorizontalStack(){}
 
+    virtual void measure (UIController* _Controller) override
+    {
+        UIPanel::measure(_Controller);
+
+        // cache previous layout data
+        if(Settings & Settings_::Settings_ResizeToContentVertically)
+        {
+            if(!PrevMinimumHeight.has_value())
+                PrevMinimumHeight = MinimumSize.y;
+
+            if(!PrevMaximumHeight.has_value())
+                PrevMaximumHeight = MaximumSize.y;
+        }
+        else
+        {
+            if(PrevMinimumHeight.has_value())
+                MinimumSize.y = PrevMinimumHeight.value();
+            PrevMinimumHeight.reset();
+
+            if(PrevMaximumHeight.has_value())
+                MaximumSize.y = PrevMaximumHeight.value();
+            PrevMaximumHeight.reset();
+        }
+    }
+
     virtual void layout (UIController* _Controller) override
     {
+        // layout self
+        State.BoundingBox = gs_2d_boxf(
+            State.BoundingBox.Min,
+            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+
+        // layout children
         Helpers::layout_nodes_as_horizontal_stack(
             _Controller,
             this,
@@ -1615,6 +1671,9 @@ public:
             gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
             Settings);
     }
+
+    mutable std::optional<float> PrevMinimumHeight{std::optional<float>()};
+    mutable std::optional<float> PrevMaximumHeight{std::optional<float>()};
 };
 
 // Widgets
