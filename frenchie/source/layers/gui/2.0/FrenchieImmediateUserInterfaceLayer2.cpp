@@ -1321,10 +1321,16 @@ public:
         if(VerticalScroll.is_scrollable())
         {
             // scroll by slider
-            if(VerticalScrollBarSlider.contains(_Controller->m_Renderer->get_cursor_postion()) && 
+            if(VerticalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()) && 
                 Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
                 VerticalScrollBarSliderMoves          = true;
+
+                VerticalScroll.set_slider_offset(
+                    _Controller->m_Renderer->get_cursor_postion().y -
+                    VerticalScrollBar.Min.y -
+                    VerticalScrollBarSlider.height() * 0.5f);
+
                 VerticalScrollBarSliderPreviousOffset = VerticalScroll.get_slider_offset();
             }
 
@@ -1366,6 +1372,12 @@ public:
                 Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
                 HorizontalScrollBarSliderMoves          = true;
+
+                HorizontalScroll.set_slider_offset(
+                    _Controller->m_Renderer->get_cursor_postion().x -
+                    HorizontalScrollBar.Min.x -
+                    HorizontalScrollBarSlider.width() * 0.5f);
+
                 HorizontalScrollBarSliderPreviousOffset = HorizontalScroll.get_slider_offset();
             }
 
@@ -1414,7 +1426,7 @@ public:
             return true;
         }
 
-        if(VerticalScroll.is_scrollable() && VerticalScrollBarSlider.contains(_Controller->m_Renderer->get_cursor_postion()))
+        if(VerticalScroll.is_scrollable() && VerticalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()))
             return true;
 
         if(HorizontalScroll.is_scrollable() && HorizontalScrollBar.contains(_Controller->m_Renderer->get_cursor_postion()))
@@ -2103,36 +2115,15 @@ public:
         if(_Controller == nullptr)
             return;
 
-        // reset events
-        if(
-            !Frenchie::Application::ApplicationPlatformBackend::is_key_down() &&
-            !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+        // reset events on idle
+        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down() &&
+            !Frenchie::Application::ApplicationPlatformBackend::is_key_down())
         {
-            _Controller->foreach_node([&](UINode* _Node){_Node->Events = UINode::Events_::Events_None;});
-            return;
-        }
-
-        // setup hover and focus
-        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-        {
-            // reset hover
             _Controller->foreach_node([&](UINode* _Node)
             {
-                _Node->Hover = UINode::Hover_::Hover_None;
-                _Node->Order = RenderingOrder_::RenderingOrder_Main;
+                _Node->Hover  = UINode::Hover_::Hover_None;
+                _Node->Events = UINode::Events_::Events_None;
             });
-
-            // setup new hover
-            if(UINode* hoveredNode = find_hovered_node(_Controller); hoveredNode != nullptr)
-            {
-                hoveredNode->Hover = UINode::Hover_::Hover_Hovered;
-
-                for(auto parent = hoveredNode; parent != nullptr; parent = parent->Parent)
-                {
-                    if(parent->Parent == nullptr)
-                        parent->Order = RenderingOrder_::RenderingOrder_Focus;
-                }
-            }
         }
 
         // check if anything already catches events
@@ -2150,30 +2141,34 @@ public:
             if(eventsCatcher == nullptr)
                 return false;
 
-            // catch events
             eventsCatcher->events(_Controller);
-
-            // pass focus
-            for(auto parent = eventsCatcher; parent != nullptr; parent = parent->Parent)
-            {
-                if(parent->Parent == nullptr)
-                    parent->Order = RenderingOrder_::RenderingOrder_Focus;
-            }
 
             return true;
         })())
         {
             return;
         }
-         
-        // find hovered node and catch it's events
+
+        // catch events of a hovered node
         if(UINode* hoveredNode = find_hovered_node(_Controller); hoveredNode != nullptr)
         {
+            // reset all
+            _Controller->foreach_node([&](UINode* _Node)
+            {
+                _Node->Hover  = UINode::Hover_::Hover_None;
+                _Node->Events = UINode::Events_::Events_None;
+            });
+
+            // setup new hover
             hoveredNode->Hover = UINode::Hover_::Hover_Hovered;
             hoveredNode->events(_Controller);
 
-            if((hoveredNode->Events != UINode::Events_::Events_None))
+            // pass focus
+            if((hoveredNode->Events != UINode::Events_::Events_None) ||
+                Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
+                _Controller->foreach_node([&](UINode* _Node){_Node->Order = RenderingOrder_::RenderingOrder_Main;});
+
                 for(auto parent = hoveredNode; parent != nullptr; parent = parent->Parent)
                 {
                     if(parent->Parent == nullptr)
@@ -2193,6 +2188,7 @@ private:
         _Controller->foreach_node(
             [&](UINode* _Node)
             {
+                if(node != nullptr && node->intercept(_Controller)) return;
 
                 if(gs_2d_boxf visibleBox = _Node->visible_box(_Controller);
                     visibleBox.area() > 4.f &&
@@ -2200,7 +2196,7 @@ private:
                         visibleBox.Min - Helpers::gizmo_radius(),
                         visibleBox.Max + Helpers::gizmo_radius())
                         .contains(_Controller->m_Renderer->get_cursor_postion()) &&
-                        _Node->State.Depth > depth)
+                        (node == nullptr || _Node->State.Depth > depth))
                 {
                     depth = _Node->State.Depth;
                     node  = _Node;
