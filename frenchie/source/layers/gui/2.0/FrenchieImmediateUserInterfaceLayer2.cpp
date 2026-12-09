@@ -2188,8 +2188,6 @@ private:
         _Controller->foreach_node(
             [&](UINode* _Node)
             {
-                if(node != nullptr && node->intercept(_Controller)) return;
-
                 if(gs_2d_boxf visibleBox = _Node->visible_box(_Controller);
                     visibleBox.area() > 4.f &&
                     gs_2d_boxf(
@@ -2203,6 +2201,12 @@ private:
                 }
             }
         );
+
+        for(UINode* ancestor = node; ancestor != nullptr; ancestor = ancestor->Parent)
+        {
+            if(ancestor->intercept(_Controller))
+                return ancestor;
+        }
             
         return node;
     }
@@ -2297,6 +2301,7 @@ private:
 
         _Controller->m_Renderer->pop_clip_box();
         _Node->State.GizmoDepth = _Depth + 1;
+        //_Depth += _Node->State.GizmoDepth + 1;
         _Node->gizmos(_Controller);
     }
 };
