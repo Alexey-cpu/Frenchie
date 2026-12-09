@@ -127,6 +127,34 @@ namespace Frenchie
                     };
 
                 } Buttons;
+
+                struct
+                {
+                    mutable UIStyle NormalStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle HoveredStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle PressedStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 32.f, ApplicationRenderingBackendFont()))
+                    };
+
+                } Layouts;
             };
 
             class UINode
@@ -440,8 +468,8 @@ namespace Frenchie
                 void end_horizontal_stack();
 
                 // widgets
-                bool check_box(const std::string_view _ID, bool* _Checked);
                 bool push_button(const std::string_view _ID, const std::string& _Label = "Button");
+                bool check_box(const std::string_view _ID, bool* _Checked);
                 bool radio_button(const std::string_view _ID, bool* _Checked);
                 bool slider_button(const std::string_view _ID, bool* _Checked);
 

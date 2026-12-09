@@ -1260,7 +1260,7 @@ public:
             _Controller->m_Renderer->push_rectangle_filled(
                 VerticalScrollBarSlider.Min,
                 VerticalScrollBarSlider.Max,
-                gs_color_rgb(255, 0, 0),
+                style.Border.color(),
                 _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
                 style.Border.radius());
 
@@ -1292,7 +1292,7 @@ public:
             _Controller->m_Renderer->push_rectangle_filled(
                 HorizontalScrollBarSlider.Min,
                 HorizontalScrollBarSlider.Max,
-                gs_color_rgb(255, 0, 0),
+                style.Border.color(),
                 _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
                 style.Border.radius());
             
@@ -2130,21 +2130,57 @@ std::string UIController::next_node_id(const std::string_view _ID)
 
 bool UIController::begin_panel(const std::string_view _ID)
 {
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(skin().Layouts.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(skin().Layouts.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(skin().Layouts.PressedStyle);
+
     return begin_node<UIPanel>(_ID);
 }
 
 bool UIController::begin_scroll_area(const std::string_view _ID)
 {
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(skin().Layouts.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(skin().Layouts.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(skin().Layouts.PressedStyle);
+
     return begin_node<UIScrollArea>(_ID);
 }
 
 bool UIController::begin_vertical_stack(const std::string_view _ID)
 {
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(skin().Layouts.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(skin().Layouts.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(skin().Layouts.PressedStyle);
+
     return begin_node<UIVerticalStack>(_ID);
 }
 
 bool UIController::begin_horizontal_stack(const std::string_view _ID)
 {
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(skin().Layouts.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(skin().Layouts.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(skin().Layouts.PressedStyle);
+
     return begin_node<UIHorizontalStack>(_ID);
 }
 
@@ -2168,30 +2204,6 @@ void UIController::end_horizontal_stack()
     end_node<UIHorizontalStack>();
 }
 
-bool UIController::check_box(const std::string_view _ID, bool* _Checked)
-{
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Buttons.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Buttons.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Buttons.PressedStyle);
-
-    if(begin_node<UICheckBox>(_ID))
-    {
-        UICheckBox* widget = rendering_stack_top<UICheckBox>();
-        widget->Checked   = _Checked;
-        widget->Settings &= ~UINode::Settings_::Settings_Movable;
-        widget->Settings &= ~UINode::Settings_::Settings_Resizable;
-        end_node<UICheckBox>();
-        return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
-    }
-
-    return false;
-}
-
 bool UIController::push_button(const std::string_view _ID, const std::string& _Label)
 {
     if(!is_next_node_normal_style_overriden())
@@ -2211,6 +2223,30 @@ bool UIController::push_button(const std::string_view _ID, const std::string& _L
         widget->Settings &= ~UINode::Settings_::Settings_Resizable;
         end_node<UIPushButton>();
         return widget != nullptr && widget->Clicked;
+    }
+
+    return false;
+}
+
+bool UIController::check_box(const std::string_view _ID, bool* _Checked)
+{
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(skin().Buttons.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(skin().Buttons.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(skin().Buttons.PressedStyle);
+
+    if(begin_node<UICheckBox>(_ID))
+    {
+        UICheckBox* widget = rendering_stack_top<UICheckBox>();
+        widget->Checked   = _Checked;
+        widget->Settings &= ~UINode::Settings_::Settings_Movable;
+        widget->Settings &= ~UINode::Settings_::Settings_Resizable;
+        end_node<UICheckBox>();
+        return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
 
     return false;
