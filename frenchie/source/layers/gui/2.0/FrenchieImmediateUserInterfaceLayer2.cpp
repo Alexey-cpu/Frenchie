@@ -1538,6 +1538,9 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
+        if(_Controller == nullptr || !visible_box(_Controller).contains(_Controller->m_Renderer->get_cursor_postion()))
+            return;
+
         Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
         UINode::events(_Controller);
     }
@@ -1562,7 +1565,8 @@ public:
 
     virtual void render (UIController* _Controller) override
     {
-        if(_Controller == nullptr) return;
+        if(_Controller == nullptr)
+            return;
 
         auto style = Helpers::render_request_node_style(_Controller, this);
 
@@ -1617,6 +1621,9 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
+        if(_Controller == nullptr || !visible_box(_Controller).contains(_Controller->m_Renderer->get_cursor_postion()))
+            return;
+
         if(Checked != nullptr && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked())
             *Checked = !(*Checked);
         UINode::events(_Controller);
@@ -2009,7 +2016,7 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
-        if(_Controller == nullptr)
+        if(_Controller == nullptr || !visible_box(_Controller).contains(_Controller->m_Renderer->get_cursor_postion()))
             return;
 
         if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
@@ -2092,78 +2099,112 @@ public:
         if(_Controller == nullptr)
             return;
 
-        UINode* eventsCatcher = nullptr;
-         
-        _Controller->foreach_node(
-            [&](UINode* _Node)
+        // reset events
+        if(
+            !Frenchie::Application::ApplicationPlatformBackend::is_key_down() &&
+            !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+        {
+            _Controller->foreach_node([&](UINode* _Node){_Node->Events = UINode::Events_::Events_None;});
+            return;
+        }
+
+        // setup hover and focus
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            // reset hover
+            _Controller->foreach_node([&](UINode* _Node)
             {
                 _Node->Hover = UINode::Hover_::Hover_None;
+                _Node->Order = RenderingOrder_::RenderingOrder_Main;
+            });
 
-                if(
-                    Frenchie::Application::ApplicationPlatformBackend::is_key_pressed() ||
-                    Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+            // setup new hover
+            if(UINode* hoveredNode = find_hovered_node(_Controller); hoveredNode != nullptr)
+            {
+                hoveredNode->Hover = UINode::Hover_::Hover_Hovered;
+
+                for(auto parent = hoveredNode; parent != nullptr; parent = parent->Parent)
                 {
-                    _Node->Order = RenderingOrder_::RenderingOrder_Main;
+                    if(parent->Parent == nullptr)
+                        parent->Order = RenderingOrder_::RenderingOrder_Focus;
                 }
-
-                if(
-                    !Frenchie::Application::ApplicationPlatformBackend::is_key_down() &&
-                    !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-                {
-                    _Node->Events = UINode::Events_::Events_None;
-                }
-
-                if(_Node->Events != UINode::Events_::Events_None)
-                    eventsCatcher = _Node;
             }
-        );
+        }
 
-        // catch evetns
-        if(eventsCatcher == nullptr)
-            eventsCatcher = find_hovered_node(_Controller);
-
-        if(eventsCatcher == nullptr)
-            return;
-
-        eventsCatcher->Hover = UINode::Hover_::Hover_Hovered;
-
-        // catch events
-        eventsCatcher->events(_Controller);
-
-        // pass focus
-        for(auto parent = eventsCatcher; parent != nullptr; parent = parent->Parent)
+        // check if anything already catches events
+        if(([_Controller]()->bool
         {
-            if(parent->Parent == nullptr && parent->Events != UINode::Events_::Events_None)
-                parent->Order = RenderingOrder_::RenderingOrder_Focus;
+            UINode* eventsCatcher = nullptr;
+
+            _Controller->foreach_node(
+                [&](UINode* _Node)
+                {
+                    if(_Node->Events != UINode::Events_::Events_None)
+                        eventsCatcher = _Node;
+                });
+
+            if(eventsCatcher == nullptr)
+                return false;
+
+            // catch events
+            eventsCatcher->events(_Controller);
+
+            // pass focus
+            for(auto parent = eventsCatcher; parent != nullptr; parent = parent->Parent)
+            {
+                if(parent->Parent == nullptr)
+                    parent->Order = RenderingOrder_::RenderingOrder_Focus;
+            }
+
+            return true;
+        })())
+        {
+            return;
+        }
+         
+        // find hovered node and catch it's events
+        if(UINode* hoveredNode = find_hovered_node(_Controller); hoveredNode != nullptr)
+        {
+            hoveredNode->Hover = UINode::Hover_::Hover_Hovered;
+            hoveredNode->events(_Controller);
+
+            if((hoveredNode->Events != UINode::Events_::Events_None))
+            {
+                for(auto parent = hoveredNode; parent != nullptr; parent = parent->Parent)
+                {
+                    if(parent->Parent == nullptr)
+                        parent->Order = RenderingOrder_::RenderingOrder_Focus;
+                }
+            }
         }
     }
 
 private:
+
     UINode* find_hovered_node(UIController* _Controller)
     {
-        UINode* hoveredNode = nullptr;
+        UINode* node  = nullptr;
+        float   depth = 0.f;
 
-        _Controller->foreach_node_of(
-            nullptr,
-            [this, _Controller, &hoveredNode](UINode* _Node){find_hovered_node(_Controller, _Node, &hoveredNode);});
+        _Controller->foreach_node(
+            [&](UINode* _Node)
+            {
+
+                if(gs_2d_boxf visibleBox = _Node->visible_box(_Controller);
+                    visibleBox.area() > 4.f &&
+                    gs_2d_boxf(
+                        visibleBox.Min - Helpers::gizmo_radius(),
+                        visibleBox.Max + Helpers::gizmo_radius())
+                        .contains(_Controller->m_Renderer->get_cursor_postion()) &&
+                        _Node->State.Depth > depth)
+                {
+                    depth = _Node->State.Depth;
+                    node  = _Node;
+                }
+            }
+        );
             
-        return hoveredNode;
-    }
-
-    void find_hovered_node(UIController* _Controller, UINode* _Node, UINode** _Catcher)
-    {
-        if(_Controller == nullptr || _Node == nullptr)
-            return;
-
-        if(gs_2d_boxf visibleBox = _Node->visible_box(_Controller);
-            visibleBox.area() > 4.f &&
-            gs_2d_boxf(visibleBox.Min - Helpers::gizmo_radius(), visibleBox.Max + Helpers::gizmo_radius()).contains(_Controller->m_Renderer->get_cursor_postion()))
-        {
-            *_Catcher = _Node;
-
-            if(!_Node->intercept(_Controller))
-                _Controller->foreach_node_of(_Node, [this, _Controller, _Catcher](UINode* _Node){find_hovered_node(_Controller, _Node, _Catcher);});
-        }
+        return node;
     }
 };
 
@@ -2384,9 +2425,9 @@ UIController::~UIController(){}
 
 bool UIController::awake()
 {
-    push_system<UIEventsSystem>();
     push_system<UILayoutSystem>();
     push_system<UIRenderingSystem>();
+    push_system<UIEventsSystem>();
     push_system<UIMaintananceSystem>();
     return (m_Renderer = Frenchie::Application::App::push_layer<RenderingQueue2D>()) != nullptr;
 }
