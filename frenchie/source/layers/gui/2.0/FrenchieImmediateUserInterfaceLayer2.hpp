@@ -176,6 +176,10 @@ namespace Frenchie
                     Settings_VerticalAlignment_Top      = 1 << 9,
                     Settings_VerticalAlignment_Center   = 1 << 10,
                     Settings_VerticalAlignment_Bottom   = 1 << 11,
+
+                    Settings_ResizeToContentHorizontally = 1 << 12,
+                    Settings_ResizeToContentVertically   = 1 << 13,
+                    Settings_Custom                      = 1 << 14,
                  
                     Settings_Defaults                   =
                       Settings_Movable
