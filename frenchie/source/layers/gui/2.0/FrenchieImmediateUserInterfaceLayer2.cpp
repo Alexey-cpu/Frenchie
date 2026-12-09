@@ -1670,6 +1670,9 @@ public:
 
     virtual void layout (UIController* _Controller) override
     {
+        if(_Controller == nullptr)
+            return;
+
         MinimumSize       = gs_vec2f(
             Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height()) * 2.f,
             Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height()));
@@ -1732,7 +1735,7 @@ class UIProgressBarDefault : public UINode
 public:
     UIProgressBarDefault(const std::string_view _ID) : UINode(_ID)
     {
-        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 128.f));
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 64.f));
     }
 
     virtual ~UIProgressBarDefault(){}
@@ -1811,9 +1814,11 @@ public:
         if(_Controller->begin_node<UIProgressBarDefault<Type>>(_ID))
         {
             UIProgressBarDefault<Type>* widget = _Controller->rendering_stack_top<UIProgressBarDefault<Type>>();
-            widget->Value   = _Input;
-            widget->Minimum = _Min;
-            widget->Maximum = _Max;
+            widget->Value     = _Input;
+            widget->Minimum   = _Min;
+            widget->Maximum   = _Max;
+            widget->Settings &= ~UINode::Settings_::Settings_Movable;
+            widget->Settings &= ~UINode::Settings_::Settings_Resizable;
             _Controller->end_node<UIProgressBarDefault<Type>>();
         }
     }
@@ -1826,13 +1831,14 @@ private:
     float Progress{0.f};
 };
 
+// UIProgressBarCircular
 template<typename Type>
 class UIProgressBarCircular : public UINode
 {
 public:
     UIProgressBarCircular(const std::string_view _ID) : UINode(_ID)
     {
-        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 128.f));
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 256.f));
     }
 
     virtual ~UIProgressBarCircular(){}
@@ -1909,9 +1915,11 @@ public:
         if(_Controller->begin_node<UIProgressBarCircular<Type>>(_ID))
         {
             UIProgressBarCircular<Type>* widget = _Controller->rendering_stack_top<UIProgressBarCircular<Type>>();
-            widget->Value   = _Input;
-            widget->Minimum = _Min;
-            widget->Maximum = _Max;
+            widget->Value     = _Input;
+            widget->Minimum   = _Min;
+            widget->Maximum   = _Max;
+            widget->Settings &= ~UINode::Settings_::Settings_Movable;
+            widget->Settings &= ~UINode::Settings_::Settings_Resizable;
             _Controller->end_node<UIProgressBarCircular<Type>>();
         }
     }
@@ -1922,6 +1930,144 @@ public:
 
 private:
     float Progress{0.f};
+};
+
+// UIInputScalarSlider
+template<typename Type>
+class UIInputScalarSlider : public UINode
+{
+public:
+    UIInputScalarSlider(const std::string_view _ID) : UINode(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 256.f));
+    }
+
+    virtual ~UIInputScalarSlider(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        UIStyle style      = Helpers::render_request_node_style(_Controller, this);
+        float   lineHeight = Helpers::compute_text_line_height(maximum_border_width(), maximum_border_radius(), maximum_font_height());
+
+        State.BoundingBox = gs_2d_boxf(
+            State.BoundingBox.Min,
+            State.BoundingBox.Min + gs_clamp(
+                State.BoundingBox.size(),
+                (MinimumSize = gs_vec2f(MinimumSize.x, lineHeight)),
+                (MaximumSize = gs_vec2f(MaximumSize.x, lineHeight))));
+
+        // calculate geometry
+        SliderPosition =
+            Value != nullptr ?
+                gs_clamp<float>((float)(*Value - Minimum) / (float)(Maximum - Minimum), 0.f, 1.f) :
+                    0.f;
+        
+        SliderBox = gs_2d_boxf(
+            State.BoundingBox.Min + gs_vec2f(SliderPosition * (State.BoundingBox.width() - SliderBox.width()), 0.f),
+            State.BoundingBox.Min + gs_vec2f(SliderPosition * (State.BoundingBox.width() - SliderBox.width()), 0.f) + State.BoundingBox.height());
+    }
+
+    virtual void render (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        UIStyle style = Helpers::render_request_node_style(_Controller, this);
+
+        // border
+        _Controller->m_Renderer->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // slider
+        _Controller->m_Renderer->push_rectangle_filled(
+            SliderBox.Min + style.Border.width(),
+            SliderBox.Max - style.Border.width(),
+            style.Background.color(),
+            _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+    }
+
+    virtual void gizmos (UIController* _Controller) override
+    {
+        (void)_Controller;
+    }
+
+    virtual void events (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            SliderMoved            = true;
+            SliderPreviousPosition = SliderPosition;
+        }
+
+        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down() || Value == nullptr)
+            SliderMoved = false;
+
+        if(SliderMoved)
+        {
+            SliderPosition = gs_clamp(
+                SliderPreviousPosition + Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x / (State.BoundingBox.width() - SliderBox.width()),
+                0.f,
+                1.f);
+
+            Events |= UINode::Events_::Events_Moved;
+
+            if(Value != nullptr)
+                *Value = (Type)((float)Minimum + (float)(Maximum - Minimum) * SliderPosition);
+
+            return;
+        }
+
+        UINode::events(_Controller);
+    }
+
+    static void create(UIController* _Controller, std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+    {
+        if(_Controller == nullptr)
+            return;
+
+        if(!_Controller->is_next_node_normal_style_overriden())
+            _Controller->next_node_normal_style(_Controller->skin().Buttons.NormalStyle);
+
+        if(!_Controller->is_next_node_hovered_style_overriden())
+            _Controller->next_node_hovered_style(_Controller->skin().Buttons.HoveredStyle);
+
+        if(!_Controller->is_next_node_pressed_style_overriden())
+            _Controller->next_node_pressed_style(_Controller->skin().Buttons.PressedStyle);
+
+        if(_Controller->begin_node<UIInputScalarSlider<Type>>(_ID))
+        {
+            UIInputScalarSlider<Type>* widget = _Controller->rendering_stack_top<UIInputScalarSlider<Type>>();
+            widget->Value     = _Input;
+            widget->Minimum   = _Min;
+            widget->Maximum   = _Max;
+            widget->Delta     = _Delta;
+            widget->Settings &= ~UINode::Settings_::Settings_Movable;
+            widget->Settings &= ~UINode::Settings_::Settings_Resizable;
+            _Controller->end_node<UIInputScalarSlider<Type>>();
+        }
+    }
+
+    Type* Value  {nullptr};
+    Type  Minimum{(Type)0};
+    Type  Maximum{(Type)1};
+    int   Delta  {1};
+
+private:
+    gs_2d_boxf SliderBox;
+    bool       SliderMoved            {false};
+    float      SliderPosition         {0.f};
+    float      SliderPreviousPosition {0.f};
 };
 
 // systems
@@ -2553,6 +2699,35 @@ template<> void UIController::progressbar_circular<Type>(std::string_view _ID, T
 
 #define Type unsigned int
 template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max); }
+#undef Type
+
+//
+#define Type float
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+#undef Type
+
+#define Type double
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+#undef Type
+
+#define Type long double
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+#undef Type
+
+#define Type int
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+#undef Type
+
+#define Type short
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+#undef Type
+
+#define Type unsigned short
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+#undef Type
+
+#define Type unsigned int
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
 #undef Type
 
 std::string_view UIController::absorb_text(const std::string_view _Text)
