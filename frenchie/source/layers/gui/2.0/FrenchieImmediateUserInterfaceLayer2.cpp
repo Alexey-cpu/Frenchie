@@ -883,7 +883,7 @@ void UINode::gizmos (UIController* _Controller)
                 selfVisibleBox.top_left() - gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
                 selfVisibleBox.top_right() + gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 Helpers::gizmo_radius());
             break;
 
@@ -892,7 +892,7 @@ void UINode::gizmos (UIController* _Controller)
                 selfVisibleBox.top_left() - gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
                 selfVisibleBox.bottom_left() + gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 Helpers::gizmo_radius());
             break;
 
@@ -901,7 +901,7 @@ void UINode::gizmos (UIController* _Controller)
                 selfVisibleBox.top_right() - gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
                 selfVisibleBox.bottom_right() + gs_vec2f(Helpers::gizmo_radius(), 0.f) * 0.5f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 Helpers::gizmo_radius());
             break;
 
@@ -910,7 +910,7 @@ void UINode::gizmos (UIController* _Controller)
                 selfVisibleBox.bottom_left() - gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
                 selfVisibleBox.bottom_right() + gs_vec2f(0.f, Helpers::gizmo_radius()) * 0.5f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 Helpers::gizmo_radius());
             break;
 
@@ -922,7 +922,7 @@ void UINode::gizmos (UIController* _Controller)
                 0.f,
                 360.f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++));
             break;
         
         case UINode::Events_::Events_ResizedTopRight:
@@ -933,7 +933,7 @@ void UINode::gizmos (UIController* _Controller)
                 0.f,
                 360.f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++));
             break;
 
         case UINode::Events_::Events_ResizedBottomLeft:
@@ -944,7 +944,7 @@ void UINode::gizmos (UIController* _Controller)
                 0.f,
                 360.f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++));
             break;
 
         case UINode::Events_::Events_ResizedBottomRight:
@@ -955,7 +955,7 @@ void UINode::gizmos (UIController* _Controller)
                 0.f,
                 360.f,
                 Helpers::gizmo_color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth()));
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++));
             break;
         }
     }
@@ -1241,7 +1241,6 @@ public:
 
         // render scrollbars        
         UIStyle style = Helpers::render_request_node_style(_Controller, this);
-        int     depth = State.GizmoDepth;
 
         // render vertical scrollbar
         if(
@@ -1254,14 +1253,14 @@ public:
                 VerticalScrollBar.Min,
                 VerticalScrollBar.Max,
                 style.Border.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());  
 
             _Controller->m_Renderer->push_rectangle_filled(
                 VerticalScrollBar.Min + style.Border.width(),
                 VerticalScrollBar.Max - style.Border.width(),
                 style.Background.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());
 
             // scroll bar slider
@@ -1269,7 +1268,7 @@ public:
                 VerticalScrollBarSlider.Min,
                 VerticalScrollBarSlider.Max,
                 style.Border.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());
 
             return;
@@ -1286,14 +1285,14 @@ public:
                 HorizontalScrollBar.Min,
                 HorizontalScrollBar.Max,
                 style.Border.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());  
 
             _Controller->m_Renderer->push_rectangle_filled(
                 HorizontalScrollBar.Min + style.Border.width(),
                 HorizontalScrollBar.Max - style.Border.width(),
                 style.Background.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());
 
             // scroll bar slider
@@ -1301,7 +1300,7 @@ public:
                 HorizontalScrollBarSlider.Min,
                 HorizontalScrollBarSlider.Max,
                 style.Border.color(),
-                _Controller->m_Renderer->calculate_transform_matrix((float)depth++),
+                _Controller->m_Renderer->calculate_transform_matrix((float)State.GizmoDepth++),
                 style.Border.radius());
             
             return;
@@ -2301,7 +2300,7 @@ private:
 
         _Controller->m_Renderer->pop_clip_box();
         _Node->State.GizmoDepth = _Depth + 1;
-        //_Depth += _Node->State.GizmoDepth + 1;
+        _Depth = _Node->State.GizmoDepth + 1;
         _Node->gizmos(_Controller);
     }
 };
