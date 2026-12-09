@@ -466,11 +466,15 @@ namespace Frenchie
                 bool begin_scroll_area(const std::string_view _ID);
                 bool begin_vertical_stack(const std::string_view _ID);
                 bool begin_horizontal_stack(const std::string_view _ID);
+                bool begin_grid(const std::string_view _ID);
+                bool begin_grid_place(const int _Row, const int _Column);
 
                 void end_panel();
                 void end_scroll_area();
                 void end_vertical_stack();
                 void end_horizontal_stack();
+                void end_grid();
+                void end_grid_place();
 
                 // widgets
                 bool push_button  (const std::string_view _ID, const std::string& _Label = "Button");

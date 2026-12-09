@@ -1676,6 +1676,192 @@ public:
     mutable std::optional<float> PrevMaximumHeight{std::optional<float>()};
 };
 
+
+// 
+class UIGridPlace : public UIPanel
+{
+public:
+    UIGridPlace(std::string_view _ID) : UIPanel(_ID){}
+    virtual ~UIGridPlace(){}
+    int Row   {0};
+    int Column{0};
+};
+
+// UIGrid
+class UIGrid : public UIPanel
+{
+public:
+    UIGrid(std::string_view _ID) : UIPanel(_ID){}
+    virtual ~UIGrid(){}
+
+    virtual void layout (UIController* _Context) override
+    {
+        if(_Context == nullptr || _Context->renderer() == nullptr)
+            return;
+
+        // extract padding
+        float topPadding    = Padding.x;
+        float leftPadding   = Padding.y;
+        float rightPadding  = Padding.z;
+        float bottomPadding = Padding.w;
+        
+        // extract margin
+        float topMargin     = Margin.x;
+        float leftMargin    = Margin.y;
+        float rightMargin   = Margin.z;
+        float bottomMargin  = Margin.w;
+
+        // calculate number of rows and columns
+        ColsCount = 0;
+        RowsCount = 0;
+
+        _Context->foreach_node_of(
+            this,
+            [this](const UINode* _Node)
+            {                
+                if(const UIGridPlace* place = dynamic_cast<const UIGridPlace*>(_Node); place != nullptr)
+                {
+                    RowsCount = gs_max(place->Row, RowsCount);
+                    ColsCount = gs_max(place->Column, ColsCount);
+                }
+            });
+        ++ColsCount;
+        ++RowsCount;
+
+        // calculate margin and padding boxes
+        gs_2d_boxf marginBox = gs_2d_boxf(
+            State.BoundingBox.Min + gs_vec2f(leftMargin, topMargin),
+            State.BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
+
+        gs_2d_boxf paddingBox = gs_2d_boxf(
+            marginBox.Min + gs_vec2f(leftPadding, topPadding) * gs_vec2f(RowsCount, ColsCount),
+            marginBox.Max - gs_vec2f(rightPadding, bottomPadding) * gs_vec2f(RowsCount, ColsCount));
+
+        // setup cells
+        Cells.resize(RowsCount * ColsCount);
+
+        for (int row = 0; row < RowsCount; row++)
+        {
+            for (int col = 0; col < ColsCount; col++)
+            {
+                int index = row * ColsCount + col;
+
+                Cells[index] = 
+                    index >= CellsCache.size() ?
+                        gs_2d_boxf(paddingBox.Min, paddingBox.Min + gs_vec2f(paddingBox.width() / ColsCount, paddingBox.height() / RowsCount)) :
+                            CellsCache[index];
+            }
+        }
+
+        _Context->foreach_node_of(
+            this,
+            [this](const UINode* _Node)
+            {
+                const UIGridPlace* place = dynamic_cast<const UIGridPlace*>(_Node);
+
+                if(place == nullptr)
+                    return;
+
+                Cells[place->Row * ColsCount + place->Column] = place->State.BoundingBox;
+
+                for (int row = 0; row < RowsCount; ++row)
+                {
+                    int index = row * ColsCount + place->Column;
+
+                    Cells[index] = gs_2d_boxf(
+                        Cells[index].Min,
+                        Cells[index].Min + gs_vec2f(Cells[place->Row * ColsCount + place->Column].width(), Cells[index].height()));
+                }
+
+                for (int col = 0; col < ColsCount; ++col)
+                {
+                    int index = place->Row * ColsCount + col;
+
+                    Cells[index] = gs_2d_boxf(
+                        Cells[index].Min,
+                        Cells[index].Min + gs_vec2f(Cells[index].width(), Cells[place->Row * ColsCount + place->Column].height()));
+                }
+            });
+
+        // layout colums horizontally
+        for (size_t row = 0; row < RowsCount; row++)
+        {
+            gs_vec2f total = gs_vec2f(0.f);
+
+            for (int col = 0; col < ColsCount; col++)
+                total += Cells[row * ColsCount + col].size();
+
+            for (int col = 0; col < ColsCount; col++)
+            {
+                int index = row * ColsCount + col;
+
+                Cells[index] = gs_2d_boxf(
+                    Cells[index].Min,
+                    Cells[index].Min + gs_vec2f(Cells[index].width() / total.x * paddingBox.width(), Cells[index].height()));
+            }
+        }
+
+        // layout rows vertically
+        for (int col = 0; col < ColsCount; col++)
+        {
+            gs_vec2f total = gs_vec2f(0.f);
+
+            for (int row = 0; row < RowsCount; row++)
+                total += Cells[row * ColsCount + col].size();
+
+            for (int row = 0; row < RowsCount; row++)
+            {
+                int index = row * ColsCount + col;
+
+                Cells[index] = gs_2d_boxf(
+                    Cells[index].Min,
+                    Cells[index].Min + gs_vec2f(Cells[index].width(), Cells[index].height() / total.y * paddingBox.height()));
+            }
+        }
+
+        // layout children
+        gs_vec2f origin   = Helpers::compute_aligned_position(State.BoundingBox, paddingBox, Settings);
+        gs_vec2f position = origin;
+
+        for (int row = 0; row < RowsCount; row++)
+        {
+            for (int col = 0; col < ColsCount; col++)
+            {
+                int index = row * ColsCount + col;
+                Cells[index] = gs_2d_boxf(position, position + Cells[index].size());
+                position += gs_vec2f(Cells[index].width() + (leftPadding + rightPadding) * 0.5f, 0.f);
+            }
+
+            position = gs_vec2f(origin.x, position.y + Cells[row * ColsCount].height() + (topPadding + bottomPadding) * 0.5f);
+        }
+
+        _Context->foreach_node_of(
+            this,
+            [this](const UINode* _Node)
+            {
+                const UIGridPlace* place =
+                    dynamic_cast<const UIGridPlace*>(_Node);
+
+                if(place == nullptr)
+                    return;
+
+                int index = place->Row * ColsCount + place->Column;
+
+                place->State.BoundingBox = gs_2d_boxf(
+                    Cells[index].Min,
+                    Cells[index].Min + gs_clamp(Cells[index].size(), place->MinimumSize, place->MaximumSize));
+            }
+        );
+
+        CellsCache = Cells;
+    }
+
+    std::vector<gs_2d_boxf> Cells     {std::vector<gs_2d_boxf>()};
+    std::vector<gs_2d_boxf> CellsCache{std::vector<gs_2d_boxf>()};
+    int                     ColsCount {4};
+    int                     RowsCount {4};
+};
+
 // Widgets
 
 // UIPushButton
@@ -2772,6 +2958,42 @@ bool UIController::begin_horizontal_stack(const std::string_view _ID)
     return begin_node<UIHorizontalStack>(_ID);
 }
 
+bool UIController::begin_grid(const std::string_view _ID)
+{
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(skin().Layouts.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(skin().Layouts.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(skin().Layouts.PressedStyle);
+
+    return begin_node<UIGrid>(_ID);
+}
+
+bool UIController::begin_grid_place(const int _Row, const int _Column)
+{
+    if(!is_next_node_normal_style_overriden())
+        next_node_normal_style(skin().Layouts.NormalStyle);
+
+    if(!is_next_node_hovered_style_overriden())
+        next_node_hovered_style(skin().Layouts.HoveredStyle);
+
+    if(!is_next_node_pressed_style_overriden())
+        next_node_pressed_style(skin().Layouts.PressedStyle);
+
+    if(begin_node<UIGridPlace>(next_node_id(Frenchie::Core::String::format("Place-%d-%d", _Row, _Column))))
+    {
+        UIGridPlace* place = rendering_stack_top<UIGridPlace>();
+        place->Row    = _Row;
+        place->Column = _Column;
+        return true;
+    }
+
+    return false;
+}
+
 void UIController::end_panel()
 {
     end_node<UIPanel>();
@@ -2790,6 +3012,16 @@ void UIController::end_vertical_stack()
 void UIController::end_horizontal_stack()
 {
     end_node<UIHorizontalStack>();
+}
+
+void UIController::end_grid()
+{
+    end_node<UIGrid>();
+}
+
+void UIController::end_grid_place()
+{
+    end_node<UIGridPlace>();
 }
 
 bool UIController::push_button(const std::string_view _ID, const std::string& _Label)
