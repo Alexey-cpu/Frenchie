@@ -1129,13 +1129,12 @@ public:
         // measure self
         UINode::measure(_Controller);
 
-        gs_vec4f margin = gs_clamp(
-            Margin,
-            Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
+        Padding = gs_clamp(Padding, Helpers::compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
+        Margin  = gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
 
         ContentBox = gs_2d_boxf(
-            ContentBox.Min - gs_vec2f(margin.x, margin.y),
-            ContentBox.Max + gs_vec2f(margin.z, margin.w));
+            ContentBox.Min - gs_vec2f(Margin.x, Margin.y),
+            ContentBox.Max + gs_vec2f(Margin.z, Margin.w));
     }
 
     virtual void layout (UIController* _Controller) override
@@ -1150,8 +1149,8 @@ public:
             _Controller,
             this,
             State.BoundingBox,
-            gs_clamp(Padding, Helpers::compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>())),
-            gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+            Padding,
+            Margin,
             Settings);
     }
 
@@ -1620,8 +1619,8 @@ public:
             _Controller,
             this,
             State.BoundingBox,
-            gs_clamp(Padding, Helpers::compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>())),
-            gs_clamp(Margin, Helpers::compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>())),
+            Padding,
+            Margin,
             Settings);
     }
 
@@ -1673,8 +1672,8 @@ public:
             _Controller,
             this,
             State.BoundingBox,
-            gs_clamp(Padding, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
-            gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
+            Padding,
+            Margin,
             Settings);
     }
 
@@ -1682,8 +1681,7 @@ public:
     mutable std::optional<float> PrevMaximumHeight{std::optional<float>()};
 };
 
-
-// 
+// UIGridPlace
 class UIGridPlace : public UIPanel
 {
 public:
@@ -1731,6 +1729,7 @@ public:
                     ColsCount = gs_max(place->Column, ColsCount);
                 }
             });
+
         ++ColsCount;
         ++RowsCount;
 
@@ -1824,8 +1823,13 @@ public:
             }
         }
 
+        // calculate content box
+        gs_2d_boxf contentBox = Cells.front();
+        for (int i = 0; i < (int)Cells.size(); ++i)
+            contentBox = gs_2d_boxf(contentBox.Min, contentBox.Max, Cells[i].Min, Cells[i].Max);
+        
         // layout children
-        gs_vec2f origin   = Helpers::compute_aligned_position(State.BoundingBox, paddingBox, Settings);
+        gs_vec2f origin   = Helpers::compute_aligned_position(paddingBox, contentBox, Settings);
         gs_vec2f position = origin;
 
         for (int row = 0; row < RowsCount; row++)
@@ -1837,7 +1841,9 @@ public:
                 position += gs_vec2f(Cells[index].width() + (leftPadding + rightPadding) * 0.5f, 0.f);
             }
 
-            position = gs_vec2f(origin.x, position.y + Cells[row * ColsCount].height() + (topPadding + bottomPadding) * 0.5f);
+            position = gs_vec2f(
+                origin.x,
+                position.y + Cells[row * ColsCount].height() + (topPadding + bottomPadding) * 0.5f);
         }
 
         _Context->foreach_node_of(

@@ -237,12 +237,12 @@ namespace Frenchie
                     Settings_ResizeToContentVertically   = 1 << 13,
                     Settings_Custom                      = 1 << 14,
                  
-                    Settings_Defaults                   =
+                    Settings_Defaults                    =
                       Settings_Movable
                     | Settings_Resizable
                     | Settings_ScrollableByWheel
-                    | Settings_HorizontalAlignment_Left
-                    | Settings_VerticalAlignment_Top
+                    | Settings_HorizontalAlignment_Center
+                    | Settings_VerticalAlignment_Center
                 };
 
                 enum Events_ : int
