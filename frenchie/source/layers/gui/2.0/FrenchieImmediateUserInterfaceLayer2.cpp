@@ -1889,9 +1889,9 @@ public:
         gs_2d_boxf textBoundingBox = _Controller->renderer()->calculate_bounding_box(Text.begin(), Text.end(), textStyle.Font.size(), textStyle.Font.font());
         float      textLineHeight  = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
 
-        MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width(), MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
-        MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width(), MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
-        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+        MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
     }
 
     virtual void render (UIController* _Controller) override
@@ -1899,10 +1899,11 @@ public:
         if(_Controller == nullptr)
             return;
 
-        UIStyle textStyle = Helpers::render_request_node_style(_Controller, this);
+        UIStyle    textStyle = Helpers::render_request_node_style(_Controller, this);
+        gs_2d_boxf textBoundingBox = _Controller->renderer()->calculate_bounding_box(Text.begin(), Text.end(), textStyle.Font.size(), textStyle.Font.font());
 
         _Controller->renderer()->push_text_wrapped(
-            State.BoundingBox.Min,
+            gs_vec2f(State.BoundingBox.Min.x, State.BoundingBox.center().y - textBoundingBox.height() * 0.5f),
             Text.begin(),
             Text.end(),
             MaximumSymbolsCount,
@@ -2196,6 +2197,14 @@ public:
                 style.Background.texture());
         }
     }
+};
+
+// UIInputString
+class UIInputString : public UIScrollArea
+{
+public:
+    UIInputString(const std::string_view _ID) : UIScrollArea(_ID){}
+    virtual ~UIInputString(){}
 };
 
 // UIProgressBarDefault
@@ -2823,34 +2832,46 @@ public:
         m_Line = _Line;
     }
 
-    void submit_to_node(UINode* _Node)
+    void submit_to_rendering_node(UIController* _Controller)
     {
-        if(_Node == nullptr)
+        if(_Controller == nullptr)
             return;
 
-        if(m_NormalStyle.has_value())
-            _Node->NormalStyle = m_NormalStyle.value();
-        m_NormalStyle.reset();
+        if(auto node = _Controller->rendering_stack_top(); node != nullptr)
+        {
+            if(m_NormalStyle.has_value())
+                _Controller->rendering_stack_top()->NormalStyle = m_NormalStyle.value();
+            m_NormalStyle.reset();
 
-        if(m_HoveredStyle.has_value())
-            _Node->HoveredStyle = m_HoveredStyle.value();
-        m_HoveredStyle.reset();
+            if(m_HoveredStyle.has_value())
+                _Controller->rendering_stack_top()->HoveredStyle = m_HoveredStyle.value();
+            m_HoveredStyle.reset();
 
-        if(m_PressedStyle.has_value())
-            _Node->PressedStyle = m_PressedStyle.value();
-        m_PressedStyle.reset();
+            if(m_PressedStyle.has_value())
+                _Controller->rendering_stack_top()->PressedStyle = m_PressedStyle.value();
+            m_PressedStyle.reset();
 
-        if(m_Settings.has_value())
-            _Node->Settings = m_Settings.value();
-        m_Settings.reset();
+            if(m_Settings.has_value())
+                _Controller->rendering_stack_top()->Settings = m_Settings.value();
+            m_Settings.reset();
+        }
+    }
 
-        if(m_Line.has_value())
-            _Node->Line = m_Line.value();
-        m_Line.reset();
+    void submit_to_rendered_node(UIController* _Controller)
+    {
+        if(_Controller == nullptr)
+            return;
 
-        if(m_Indent.has_value())
-            _Node->Line = m_Indent.value();
-        m_Indent.reset();
+        if(auto node = _Controller->rendered_stack_top(); node != nullptr)
+        {
+            if(m_Line.has_value())
+                _Controller->rendered_stack_top()->Line = m_Line.value();
+            m_Line.reset();
+
+            if(m_Indent.has_value())
+                _Controller->rendered_stack_top()->Line = m_Indent.value();
+            m_Indent.reset();
+        }
     }
 
 private:
@@ -2949,12 +2970,14 @@ void UIController::setup_node(UINode* _Node)
 {
     if(_Node != nullptr)
     {
-        _Node->set_parent(!m_Stack.empty() && !(_Node->Settings & UINode::Settings_::Settings_Singletone) ? m_Stack.back() : nullptr);
+        _Node->set_parent(!(_Node->Settings & UINode::Settings_::Settings_Singletone) ? rendering_stack_top() : nullptr);
+        _Node->set_scope(rendering_stack_top());
     }
 
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
     {
-        found->submit_to_node(_Node);
+        found->submit_to_rendering_node(this);
+        found->submit_to_rendered_node(this);
         found->reset();
     }
 }
@@ -3127,6 +3150,11 @@ bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
     }
 
     return false;
+}
+
+void UIController::input_string_singleline(const std::string_view _ID, std::string& _Input)
+{
+
 }
 
 #define Type float

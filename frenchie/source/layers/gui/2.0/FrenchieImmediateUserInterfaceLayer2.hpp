@@ -40,9 +40,9 @@ namespace Frenchie
             struct UIBorderStyle final
             {
                 UIBorderStyle(
-                    float    _Width = 4.f,
+                    float    _Width  = 4.f,
                     float    _Radius = 16.f,
-                    gs_color _Color = gs_color_rgb(32, 32, 32)) :
+                    gs_color _Color  = gs_color_rgb(32, 32, 32)) :
                         Width (_Width),
                         Radius(_Radius),
                         Color (_Color){}
@@ -398,6 +398,7 @@ namespace Frenchie
                 {
                     // clean-up
                     m_Stack.clear();
+                    m_Queue.clear();
                     m_Tree.clear();
                     m_Text.clear();
 
@@ -448,7 +449,10 @@ namespace Frenchie
                 void end_node()
                 {
                     if(!m_Stack.empty())
+                    {
+                        m_Queue.push_back(m_Stack.back());
                         m_Stack.pop_back();
+                    }
                 }
 
                 template<typename Type, typename ...Args>
@@ -508,6 +512,12 @@ namespace Frenchie
                     return dynamic_cast<Type*>(!m_Stack.empty() ? m_Stack[m_Stack.size() - 1] : nullptr);
                 }
 
+                template<typename Type = UINode>
+                Type* rendered_stack_top() const
+                {
+                    return dynamic_cast<Type*>(!m_Queue.empty() ? m_Queue[m_Queue.size() - 1] : nullptr);
+                }
+
                 UISkin& skin() const
                 {
                     return m_Skin;
@@ -539,6 +549,8 @@ namespace Frenchie
                 bool radio_button (const std::string_view _ID, bool* _Checked);
                 bool slider_button(const std::string_view _ID, bool* _Checked);
 
+                void input_string_singleline(const std::string_view _ID, std::string& _Input);
+
                 template<typename Type>
                 void progressbar_default (std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
 
@@ -553,6 +565,7 @@ namespace Frenchie
                 mutable UISkin                                         m_Skin;
                 mutable std::map<std::string, std::shared_ptr<UINode>> m_Cache;
                 mutable std::vector<UINode*>                           m_Stack;
+                mutable std::vector<UINode*>                           m_Queue;
                 mutable std::vector<UINode*>                           m_Tree;
                 mutable std::vector<std::shared_ptr<UISystem>>         m_Systems;
                 mutable std::shared_ptr<RenderingQueue2D>              m_Renderer;
