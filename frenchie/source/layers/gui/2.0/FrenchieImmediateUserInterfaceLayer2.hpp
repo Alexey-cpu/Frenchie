@@ -497,6 +497,26 @@ namespace Frenchie
                 bool is_next_node_hovered_style_overriden() const;
                 bool is_next_node_pressed_style_overriden() const;
 
+                bool is_current_node_selected(const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_hovered(const UINode* _Node = nullptr) const;
+                bool does_current_node_has_modifier(const ApplicationPlatformBackendKeyModifier::Modifier& _Modifier, const UINode* _Node = nullptr);
+                bool is_current_node_mouse_down(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_pressed(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_released(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_double_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
+                bool is_current_node_key_pressed(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
+                bool is_current_node_key_clicked(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
+                bool is_current_node_key_down(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
+                bool is_current_node_mouse_down(const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_pressed(const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_released(const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_clicked(const UINode* _Node = nullptr) const;
+                bool is_current_node_mouse_double_clicked(const UINode* _Node = nullptr) const;
+                bool is_current_node_key_pressed(const UINode* _Node = nullptr);
+                bool is_current_node_key_clicked(const UINode* _Node = nullptr);
+                bool is_current_node_key_down(const UINode* _Node = nullptr);
+
                 std::string next_node_id(const std::string_view);
 
                 std::shared_ptr<RenderingQueue2D>& renderer() const
