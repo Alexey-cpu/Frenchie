@@ -33,40 +33,16 @@ namespace Frenchie
                 static gs_vec2f   compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings);
                 static gs_2d_boxf compute_margin_box(const gs_2d_boxf& _Box, const gs_vec4f& _Margin);
 
-                static UIStyle render_request_node_style(const UIController* _Context, const UINode* _Target);
+                static UIStyle    render_request_node_style(const UIController* _Controller, const UINode* _Target);
+                static void       render_setup_button_style(UIController* _Controller);
+                static void       render_setup_layout_style(UIController* _Controller);
+                static void       render_setup_progress_style(UIController* _Controller);
+                static void       render_setup_labels_style(UIController* _Controller);
 
-                static void layout_nodes_as_panel(
-                    const UIController* _Context,
-                    const UINode*       _Target,
-                    const gs_2d_boxf&   _BoundingBox,
-                    const gs_vec4f&     _Padding,
-                    const gs_vec4f&     _Margin,
-                    const int           _Settings);
-
-                static void layout_nodes_as_scroll_area(
-                    const UIController* _Context,
-                    const UINode*       _Target,
-                    const gs_2d_boxf&   _BoundingBox,
-                    const gs_vec2f&     _Offset,
-                    const gs_vec4f&     _Padding,
-                    const gs_vec4f&     _Margin,
-                    const int           _Settings);
-
-                static void layout_nodes_as_vertical_stack(
-                    const UIController* _Context,
-                    const UINode*       _Target,
-                    const gs_2d_boxf&   _BoundingBox,
-                    const gs_vec4f&     _Padding,
-                    const gs_vec4f&     _Margin,
-                    const int           _Settings);
-
-                static void layout_nodes_as_horizontal_stack(
-                    const UIController* _Context,
-                    const UINode*       _Target,
-                    const gs_2d_boxf&   _BoundingBox,
-                    const gs_vec4f&     _Padding,
-                    const gs_vec4f&     _Margin,
-                    const int           _Settings);
+                static void layout_nodes_as_panel(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
+                static void layout_nodes_as_scroll_area(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec2f& _Offset, const gs_vec4f& _Padding, const gs_vec4f& _Margin);
+                static void layout_nodes_as_vertical_stack(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
+                static void layout_nodes_as_horizontal_stack(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
 
                 static auto node_events_catch_resize_event(UIController* _Controller, UINode* _Target);
                 static void node_events_process_resize_event(UINode* _Target, const int _Events);
@@ -153,15 +129,65 @@ UIStyle Helpers::render_request_node_style(const UIController* _Controller, cons
     return _Target->HoveredStyle;
 }
 
-void Helpers::layout_nodes_as_panel(
-    const UIController* _Context,
-    const UINode*       _Target,
-    const gs_2d_boxf&   _BoundingBox,
-    const gs_vec4f&     _Padding,
-    const gs_vec4f&     _Margin,
-    const int           _Settings)
+void Helpers::render_setup_button_style(UIController* _Controller)
 {
-    if(_Context == nullptr || _Target == nullptr)
+    if(_Controller == nullptr) return;
+
+    if(!_Controller->is_next_node_normal_style_overriden())
+        _Controller->next_node_normal_style(_Controller->skin().Buttons.NormalStyle);
+
+    if(!_Controller->is_next_node_hovered_style_overriden())
+        _Controller->next_node_hovered_style(_Controller->skin().Buttons.HoveredStyle);
+
+    if(!_Controller->is_next_node_pressed_style_overriden())
+        _Controller->next_node_pressed_style(_Controller->skin().Buttons.PressedStyle);
+}
+
+void Helpers::render_setup_layout_style(UIController* _Controller)
+{
+    if(_Controller == nullptr) return;
+
+    if(!_Controller->is_next_node_normal_style_overriden())
+        _Controller->next_node_normal_style(_Controller->skin().Layouts.NormalStyle);
+
+    if(!_Controller->is_next_node_hovered_style_overriden())
+        _Controller->next_node_hovered_style(_Controller->skin().Layouts.HoveredStyle);
+
+    if(!_Controller->is_next_node_pressed_style_overriden())
+        _Controller->next_node_pressed_style(_Controller->skin().Layouts.PressedStyle);
+}
+
+void Helpers::render_setup_progress_style(UIController* _Controller)
+{
+    if(_Controller == nullptr) return;
+
+    if(!_Controller->is_next_node_normal_style_overriden())
+        _Controller->next_node_normal_style(_Controller->skin().ProgressBars.NormalStyle);
+
+    if(!_Controller->is_next_node_hovered_style_overriden())
+        _Controller->next_node_hovered_style(_Controller->skin().ProgressBars.HoveredStyle);
+
+    if(!_Controller->is_next_node_pressed_style_overriden())
+        _Controller->next_node_pressed_style(_Controller->skin().ProgressBars.PressedStyle);
+}
+
+void Helpers::render_setup_labels_style(UIController* _Controller)
+{
+    if(_Controller == nullptr) return;
+
+    if(!_Controller->is_next_node_normal_style_overriden())
+        _Controller->next_node_normal_style(_Controller->skin().Labels.NormalStyle);
+
+    if(!_Controller->is_next_node_hovered_style_overriden())
+        _Controller->next_node_hovered_style(_Controller->skin().Labels.HoveredStyle);
+
+    if(!_Controller->is_next_node_pressed_style_overriden())
+        _Controller->next_node_pressed_style(_Controller->skin().Labels.PressedStyle);
+}
+
+void Helpers::layout_nodes_as_panel(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings)
+{
+    if(_Controller == nullptr || _Target == nullptr)
         return;
 
     // layout children
@@ -170,7 +196,7 @@ void Helpers::layout_nodes_as_panel(
     gs_vec2f   position   = paddingBox.Min;
     gs_2d_boxf contentBox = gs_2d_boxf(position, position);
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -192,7 +218,7 @@ void Helpers::layout_nodes_as_panel(
     // align children within padding box
     position = compute_aligned_position(paddingBox, contentBox, _Settings);
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -206,16 +232,9 @@ void Helpers::layout_nodes_as_panel(
     );
 }
 
-void Helpers::layout_nodes_as_scroll_area(
-    const UIController* _Context,
-    const UINode*       _Target,
-    const gs_2d_boxf&   _BoundingBox,
-    const gs_vec2f&     _Offset,
-    const gs_vec4f&     _Padding,
-    const gs_vec4f&     _Margin,
-    const int           _Settings)
+void Helpers::layout_nodes_as_scroll_area(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec2f& _Offset, const gs_vec4f& _Padding, const gs_vec4f& _Margin)
 {
-    if(_Context == nullptr || _Target == nullptr)
+    if(_Controller == nullptr || _Target == nullptr)
         return;
     
     // extract padding
@@ -230,7 +249,7 @@ void Helpers::layout_nodes_as_scroll_area(
     gs_vec2f   position  = origin;
     float      maxHeight = 0.f;
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -252,15 +271,9 @@ void Helpers::layout_nodes_as_scroll_area(
         });
 }
 
-void Helpers::layout_nodes_as_vertical_stack(
-    const UIController* _Context,
-    const UINode*       _Target,
-    const gs_2d_boxf&   _BoundingBox,
-    const gs_vec4f&     _Padding,
-    const gs_vec4f&     _Margin,
-    const int           _Settings)
+void Helpers::layout_nodes_as_vertical_stack(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings)
 {
-    if(_Context == nullptr || _Target == nullptr)
+    if(_Controller == nullptr || _Target == nullptr)
         return;
 
     // extract padding
@@ -271,7 +284,7 @@ void Helpers::layout_nodes_as_vertical_stack(
     gs_vec2f totalsize  = gs_vec2f(0.f, 0.f);
     int      childCount = 0;
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -291,7 +304,7 @@ void Helpers::layout_nodes_as_vertical_stack(
     gs_vec2f   position   = paddingBox.Min;
     gs_2d_boxf contentBox = gs_2d_boxf(position, position);
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -316,7 +329,7 @@ void Helpers::layout_nodes_as_vertical_stack(
     // align children within padding box
     position = compute_aligned_position(paddingBox, contentBox, _Settings);
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -331,15 +344,9 @@ void Helpers::layout_nodes_as_vertical_stack(
         });
 }
 
-void Helpers::layout_nodes_as_horizontal_stack(
-    const UIController* _Context,
-    const UINode*       _Target,
-    const gs_2d_boxf&   _BoundingBox,
-    const gs_vec4f&     _Padding,
-    const gs_vec4f&     _Margin,
-    const int           _Settings)
+void Helpers::layout_nodes_as_horizontal_stack(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings)
 {
-    if(_Context == nullptr || _Target == nullptr)
+    if(_Controller == nullptr || _Target == nullptr)
         return;
 
     // extract padding
@@ -350,7 +357,7 @@ void Helpers::layout_nodes_as_horizontal_stack(
     gs_vec2f totalsize  = gs_vec2f(0.f, 0.f);
     int      childCount = 0;
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -370,7 +377,7 @@ void Helpers::layout_nodes_as_horizontal_stack(
     gs_vec2f   position   = paddingBox.Min;
     gs_2d_boxf contentBox = gs_2d_boxf(position, position);
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -395,7 +402,7 @@ void Helpers::layout_nodes_as_horizontal_stack(
     // align children within padding box
     position = compute_aligned_position(paddingBox, contentBox, _Settings);
 
-    _Context->foreach_node_of(
+    _Controller->foreach_node_of(
         _Target,
         [&](const UINode* _Node)
         {
@@ -747,8 +754,8 @@ void Helpers::node_events_process_resize_event(UINode* _Target, const int _Event
 bool Helpers::node_events_if_wants_resize_event(UINode* _Target, const int _Events)
 {
     return
-        _Target != nullptr                              &&
-        ((_Events & UINode::Events_::Events_ResizedTop)        ||
+             _Target != nullptr                                   &&
+           ((_Events & UINode::Events_::Events_ResizedTop)        ||
             (_Events & UINode::Events_::Events_ResizedLeft)       ||
             (_Events & UINode::Events_::Events_ResizedRight)      ||
             (_Events & UINode::Events_::Events_ResizedBottom)     ||
@@ -1042,7 +1049,7 @@ float UINode::get_maximum_border_radius() const
     return gs_max(NormalStyle.Border.radius(), HoveredStyle.Border.radius(), PressedStyle.Border.radius());
 }
 
-float UINode::get_maximum_font_height() const
+float UINode::get_maximum_font_size() const
 {
     return gs_max(NormalStyle.Font.size(), HoveredStyle.Font.size(), PressedStyle.Font.size());
 }
@@ -1329,8 +1336,7 @@ public:
             State.BoundingBox,
             gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position()),
             gs_clamp(Padding, Helpers::compute_default_padding(NormalStyle.Border.width()), gs_vec4f(gs_huge<float>())),
-            gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())),
-            Settings);
+            gs_clamp(Margin, Helpers::compute_default_margin(NormalStyle.Border.width(), NormalStyle.Border.radius()), gs_vec4f(gs_huge<float>())));
     }
 
     virtual void gizmos (UIController* _Controller) override
@@ -1863,6 +1869,50 @@ public:
 
 // Widgets
 
+class UILabel : public UINode
+{
+public:
+    UILabel(const std::string_view _ID) : UINode(_ID){}
+    virtual ~UILabel(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        if(_Controller == nullptr) return;
+
+        UIStyle    textStyle       = Helpers::render_request_node_style(_Controller, this);
+        gs_2d_boxf textBoundingBox = _Controller->renderer()->calculate_bounding_box(Text.begin(), Text.end(), textStyle.Font.size(), textStyle.Font.font());
+        float      textLineHeight  = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+        MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width(), MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width(), MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+    }
+
+    virtual void render (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        UIStyle textStyle = Helpers::render_request_node_style(_Controller, this);
+
+        _Controller->renderer()->push_text_wrapped(
+            State.BoundingBox.Min,
+            Text.begin(),
+            Text.end(),
+            MaximumSymbolsCount,
+            textStyle.Font.size(),
+            textStyle.Font.color(),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
+            textStyle.Font.font());
+    }
+
+    virtual void gizmos (UIController* _Controller) override{(void)_Controller;}
+    virtual void events (UIController* _Controller) override{(void)_Controller;}
+    
+    std::string_view Text               {std::string_view()};
+    int              MaximumSymbolsCount{gs_huge<int>()};
+};
+
 // UIPushButton
 class UIPushButton : public UINode
 {
@@ -1945,7 +1995,7 @@ public:
 
     virtual void layout (UIController* _Controller) override
     {
-        MinimumSize       = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_height());
+        MinimumSize       = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
         MaximumSize       = MinimumSize;
         State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
     }
@@ -2079,8 +2129,8 @@ public:
             return;
 
         MinimumSize       = gs_vec2f(
-            Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_height()) * 2.f,
-            Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_height()));
+            Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size()) * 2.f,
+            Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size()));
         
         MaximumSize       = MinimumSize;
         State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
@@ -2100,18 +2150,18 @@ public:
             _Controller->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius());
 
-        // fill
-        _Controller->renderer()->push_rectangle_filled(
-            State.BoundingBox.Min + style.Border.width(),
-            State.BoundingBox.Max - style.Border.width(),
-            style.Background.color(),
-            _Controller->renderer()->calculate_transform_matrix((float)depth()),
-            style.Border.radius(),
-            style.Background.texture());
-
-        // radio ellipse
         if(Checked != nullptr && *Checked)
         {
+            // fill
+            _Controller->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min + HoveredStyle.Border.width(),
+                State.BoundingBox.Max - HoveredStyle.Border.width(),
+                HoveredStyle.Background.color(),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()),
+                HoveredStyle.Border.radius(),
+                HoveredStyle.Background.texture());
+
+            // radio ellipse
             _Controller->renderer()->push_rectangle_filled(
                 gs_vec2f(State.BoundingBox.center().x, State.BoundingBox.Min.y) + gs_vec2f(0.f, style.Border.width()),
                 State.BoundingBox.Max - style.Border.width(),
@@ -2122,6 +2172,15 @@ public:
         }
         else
         {
+            // fill
+            _Controller->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min + NormalStyle.Border.width(),
+                State.BoundingBox.Max - NormalStyle.Border.width(),
+                NormalStyle.Background.color(),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()),
+                NormalStyle.Border.radius(),
+                NormalStyle.Background.texture());
+
             _Controller->renderer()->push_rectangle_filled(
                 State.BoundingBox.Min + style.Border.width(),
                 gs_vec2f(State.BoundingBox.center().x, State.BoundingBox.Max.y) - gs_vec2f(0.f, style.Border.width()),
@@ -2355,7 +2414,7 @@ public:
             return;
 
         UIStyle style      = Helpers::render_request_node_style(_Controller, this);
-        float   lineHeight = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_height());
+        float   lineHeight = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
 
         State.BoundingBox = gs_2d_boxf(
             State.BoundingBox.Min,
@@ -2903,84 +2962,37 @@ std::string UIController::next_node_id(const std::string_view _ID)
 
 bool UIController::begin_panel(const std::string_view _ID)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Layouts.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Layouts.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Layouts.PressedStyle);
-
+    Helpers::render_setup_layout_style(this);
     return begin_node<UIPanel>(_ID);
 }
 
 bool UIController::begin_scroll_area(const std::string_view _ID)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Layouts.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Layouts.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Layouts.PressedStyle);
-
+    Helpers::render_setup_layout_style(this);
     return begin_node<UIScrollArea>(_ID);
 }
 
 bool UIController::begin_vertical_stack(const std::string_view _ID)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Layouts.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Layouts.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Layouts.PressedStyle);
-
+    Helpers::render_setup_layout_style(this);
     return begin_node<UIVerticalStack>(_ID);
 }
 
 bool UIController::begin_horizontal_stack(const std::string_view _ID)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Layouts.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Layouts.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Layouts.PressedStyle);
-
+    Helpers::render_setup_layout_style(this);
     return begin_node<UIHorizontalStack>(_ID);
 }
 
 bool UIController::begin_grid(const std::string_view _ID)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Layouts.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Layouts.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Layouts.PressedStyle);
-
+    Helpers::render_setup_layout_style(this);
     return begin_node<UIGrid>(_ID);
 }
 
 bool UIController::begin_grid_place(const int _Row, const int _Column)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Layouts.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Layouts.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Layouts.PressedStyle);
+    Helpers::render_setup_layout_style(this);
 
     if(begin_node<UIGridPlace>(next_node_id(Frenchie::Core::String::format("Place-%d-%d", _Row, _Column))))
     {
@@ -3023,16 +3035,25 @@ void UIController::end_grid_place()
     end_node<UIGridPlace>();
 }
 
+void UIController::label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount)
+{
+    Helpers::render_setup_labels_style(this);
+
+    if(begin_node<UILabel>(_ID))
+    {
+        UILabel* widget = rendering_stack_top<UILabel>();
+        widget->Text                = absorb_text(_Text);
+        widget->MaximumSymbolsCount = _MaximumSymbolsCount;
+        widget->Settings           &= ~UINode::Settings_::Settings_Movable;
+        widget->Settings           &= ~UINode::Settings_::Settings_Resizable;
+        widget->Settings           &= ~UINode::Settings_::Settings_Singletone;
+        end_node<UILabel>();
+    }
+}
+
 bool UIController::push_button(const std::string_view _ID, const std::string& _Label)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Buttons.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Buttons.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Buttons.PressedStyle);
+    Helpers::render_setup_button_style(this);
 
     if(begin_node<UIPushButton>(_ID))
     {
@@ -3040,6 +3061,7 @@ bool UIController::push_button(const std::string_view _ID, const std::string& _L
         widget->Label     = absorb_text(_Label);
         widget->Settings &= ~UINode::Settings_::Settings_Movable;
         widget->Settings &= ~UINode::Settings_::Settings_Resizable;
+        widget->Settings &= ~UINode::Settings_::Settings_Singletone;
         end_node<UIPushButton>();
         return widget != nullptr && widget->Clicked;
     }
@@ -3049,14 +3071,7 @@ bool UIController::push_button(const std::string_view _ID, const std::string& _L
 
 bool UIController::check_box(const std::string_view _ID, bool* _Checked)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Buttons.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Buttons.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Buttons.PressedStyle);
+    Helpers::render_setup_button_style(this);
 
     if(begin_node<UICheckBox>(_ID))
     {
@@ -3064,6 +3079,7 @@ bool UIController::check_box(const std::string_view _ID, bool* _Checked)
         widget->Checked   = _Checked;
         widget->Settings &= ~UINode::Settings_::Settings_Movable;
         widget->Settings &= ~UINode::Settings_::Settings_Resizable;
+        widget->Settings &= ~UINode::Settings_::Settings_Singletone;
         end_node<UICheckBox>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
@@ -3073,14 +3089,7 @@ bool UIController::check_box(const std::string_view _ID, bool* _Checked)
 
 bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Buttons.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Buttons.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Buttons.PressedStyle);
+    Helpers::render_setup_button_style(this);
 
     if(begin_node<UIRadioButton>(_ID))
     {
@@ -3088,6 +3097,7 @@ bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
         widget->Checked   = _Checked;
         widget->Settings &= ~UINode::Settings_::Settings_Movable;
         widget->Settings &= ~UINode::Settings_::Settings_Resizable;
+        widget->Settings &= ~UINode::Settings_::Settings_Singletone;
         end_node<UIRadioButton>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
@@ -3097,14 +3107,7 @@ bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
 
 bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
 {
-    if(!is_next_node_normal_style_overriden())
-        next_node_normal_style(skin().Buttons.NormalStyle);
-
-    if(!is_next_node_hovered_style_overriden())
-        next_node_hovered_style(skin().Buttons.HoveredStyle);
-
-    if(!is_next_node_pressed_style_overriden())
-        next_node_pressed_style(skin().Buttons.PressedStyle);
+    Helpers::render_setup_button_style(this);
 
     if(begin_node<UISliderButton>(_ID))
     {
@@ -3112,6 +3115,7 @@ bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
         widget->Checked   = _Checked;
         widget->Settings &= ~UINode::Settings_::Settings_Movable;
         widget->Settings &= ~UINode::Settings_::Settings_Resizable;
+        widget->Settings &= ~UINode::Settings_::Settings_Singletone;
         end_node<UISliderButton>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
@@ -3120,88 +3124,171 @@ bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
 }
 
 #define Type float
-template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type double
-template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type long double
-template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type int
-template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type short
-template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type unsigned short
-template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type unsigned int
-template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type float
-template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type double
-template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type long double
-template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type int
-template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type short
-template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type unsigned short
-template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
 #define Type unsigned int
-template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max) { UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max); }
+template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    Helpers::render_setup_progress_style(this);
+    UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
+}
 #undef Type
 
-//
 #define Type float
-template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    Helpers::render_setup_button_style(this);
+    UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
+}
 #undef Type
 
 #define Type double
-template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    Helpers::render_setup_button_style(this);
+    UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
+}
 #undef Type
 
 #define Type long double
-template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    Helpers::render_setup_button_style(this);
+    UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
+}
 #undef Type
 
 #define Type int
-template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    Helpers::render_setup_button_style(this);
+    UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
+}
 #undef Type
 
 #define Type short
-template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    Helpers::render_setup_button_style(this);
+    UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
+}
 #undef Type
 
 #define Type unsigned short
-template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    Helpers::render_setup_button_style(this);
+    UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
+}
 #undef Type
 
 #define Type unsigned int
-template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta) { UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta); }
+template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    Helpers::render_setup_button_style(this);
+    UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
+}
 #undef Type
 
 std::string_view UIController::absorb_text(const std::string_view _Text)

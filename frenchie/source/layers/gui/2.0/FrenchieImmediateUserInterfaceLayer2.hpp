@@ -126,6 +126,34 @@ namespace Frenchie
                             UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
 
+                } Layouts;
+
+                struct
+                {
+                    mutable UIStyle NormalStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle HoveredStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle PressedStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+
                 } Buttons;
 
                 struct
@@ -154,7 +182,35 @@ namespace Frenchie
                             UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
 
-                } Layouts;
+                } ProgressBars;
+
+                struct
+                {
+                    mutable UIStyle NormalStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle HoveredStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle PressedStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+
+                } Labels;
             };
 
             class UINode
@@ -236,7 +292,7 @@ namespace Frenchie
 
                 float get_maximum_border_width()  const;
                 float get_maximum_border_radius() const;
-                float get_maximum_font_height()   const;
+                float get_maximum_font_size()   const;
 
                 gs_2d_boxf       get_clipping_box(const UIController* _Context) const;
                 gs_2d_boxf       get_visible_box(const UIController* _Context) const;
@@ -477,6 +533,7 @@ namespace Frenchie
                 void end_grid_place();
 
                 // widgets
+                void label(const std::string_view _ID, const std::string& _Text = "Default text", const int _MaximumSymbolsCount = gs_huge<int>());
                 bool push_button  (const std::string_view _ID, const std::string& _Label = "Button");
                 bool check_box    (const std::string_view _ID, bool* _Checked);
                 bool radio_button (const std::string_view _ID, bool* _Checked);
@@ -504,12 +561,12 @@ namespace Frenchie
             };
         }
 
-        class AppUI final
+        class GUI final
         {
         public:
 
             template<typename Callback>
-            AppUI(const Callback& _Callback)
+            GUI(const Callback& _Callback)
             {
                 Frenchie::Application::App::push_layer<UserInterface::UIController>()->submit(_Callback);
             }
