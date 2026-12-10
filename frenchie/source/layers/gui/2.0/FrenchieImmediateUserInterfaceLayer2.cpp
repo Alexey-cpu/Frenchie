@@ -1753,9 +1753,11 @@ public:
             }
         }
 
+        const UIGridPlace* leadingCell = nullptr;
+
         _Context->foreach_node_of(
             this,
-            [this](const UINode* _Node)
+            [this, &leadingCell](const UINode* _Node)
             {
                 const UIGridPlace* place = dynamic_cast<const UIGridPlace*>(_Node);
 
@@ -1764,58 +1766,55 @@ public:
 
                 Cells[place->Row * ColsCount + place->Column] = place->State.BoundingBox;
 
-                for (int row = 0; row < RowsCount; ++row)
-                {
-                    int index = row * ColsCount + place->Column;
-
-                    Cells[index] = gs_2d_boxf(
-                        Cells[index].Min,
-                        Cells[index].Min + gs_vec2f(Cells[place->Row * ColsCount + place->Column].width(), Cells[index].height()));
-                }
-
-                for (int col = 0; col < ColsCount; ++col)
-                {
-                    int index = place->Row * ColsCount + col;
-
-                    Cells[index] = gs_2d_boxf(
-                        Cells[index].Min,
-                        Cells[index].Min + gs_vec2f(Cells[index].width(), Cells[place->Row * ColsCount + place->Column].height()));
-                }
+                if(leadingCell == nullptr && place->Events != UINode::Events_None)
+                    leadingCell = place;
             });
 
         // layout colums horizontally
-        for (size_t row = 0; row < RowsCount; row++)
         {
-            gs_vec2f total = gs_vec2f(0.f);
+            int      leadingRow          = leadingCell != nullptr ? leadingCell->Row : 0;
+            gs_vec2f leadingRowTotalSize = gs_vec2f(0.f);
 
-            for (int col = 0; col < ColsCount; col++)
-                total += Cells[row * ColsCount + col].size();
+            for (int col = 0; col < ColsCount; ++col)
+                leadingRowTotalSize += Cells[leadingRow * ColsCount + col].size();
 
-            for (int col = 0; col < ColsCount; col++)
+            for (int row = 0; row < RowsCount; ++row)
             {
-                int index = row * ColsCount + col;
+                for (int col = 0; col < ColsCount; ++col)
+                {
+                    int defaultIndex = row * ColsCount + col;
+                    int leadingIndex = leadingRow * ColsCount + col;
 
-                Cells[index] = gs_2d_boxf(
-                    Cells[index].Min,
-                    Cells[index].Min + gs_vec2f(Cells[index].width() / total.x * paddingBox.width(), Cells[index].height()));
+                    Cells[defaultIndex] = gs_2d_boxf(
+                        Cells[defaultIndex].Min,
+                        Cells[defaultIndex].Min + gs_vec2f(
+                            Cells[leadingIndex].width() / leadingRowTotalSize.x * paddingBox.width(),
+                            Cells[defaultIndex].height()));
+                }
             }
         }
 
         // layout rows vertically
-        for (int col = 0; col < ColsCount; col++)
         {
-            gs_vec2f total = gs_vec2f(0.f);
+            int      leadingCol          = leadingCell != nullptr ? leadingCell->Column : 0;
+            gs_vec2f leadingColTotalSize = gs_vec2f(0.f);
 
-            for (int row = 0; row < RowsCount; row++)
-                total += Cells[row * ColsCount + col].size();
+            for (int row = 0; row < RowsCount; ++row)
+                leadingColTotalSize += Cells[row * ColsCount + leadingCol].size();
 
-            for (int row = 0; row < RowsCount; row++)
+            for (int col = 0; col < ColsCount; ++col)
             {
-                int index = row * ColsCount + col;
+                for (int row = 0; row < RowsCount; ++row)
+                {
+                    int defaultIndex = row * ColsCount + col;
+                    int leadingIndex = row * ColsCount + leadingCol;
 
-                Cells[index] = gs_2d_boxf(
-                    Cells[index].Min,
-                    Cells[index].Min + gs_vec2f(Cells[index].width(), Cells[index].height() / total.y * paddingBox.height()));
+                    Cells[defaultIndex] = gs_2d_boxf(
+                        Cells[defaultIndex].Min,
+                        Cells[defaultIndex].Min + gs_vec2f(
+                            Cells[defaultIndex].width(),
+                            Cells[leadingIndex].height() / leadingColTotalSize.y * paddingBox.height()));
+                }
             }
         }
 
@@ -2986,8 +2985,8 @@ bool UIController::begin_grid_place(const int _Row, const int _Column)
     if(begin_node<UIGridPlace>(next_node_id(Frenchie::Core::String::format("Place-%d-%d", _Row, _Column))))
     {
         UIGridPlace* place = rendering_stack_top<UIGridPlace>();
-        place->Row    = _Row;
-        place->Column = _Column;
+        place->Row    = gs_max(_Row, 0);
+        place->Column = gs_max(_Column, 0);
         return true;
     }
 
