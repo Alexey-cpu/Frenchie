@@ -316,6 +316,7 @@ namespace Frenchie
                 mutable int        Order          {0};
                 mutable int        Indent         {0};
                 mutable int        Line           {1};
+                mutable bool       Selected       {false};
                 mutable gs_2d_boxf ContentBox     {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
                 mutable gs_vec2f   MinimumSize    {gs_vec2f(4.f, 4.f)};
                 mutable gs_vec2f   MaximumSize    {gs_vec2f(2048.f, 1024.f)};
@@ -500,19 +501,23 @@ namespace Frenchie
                 bool is_current_node_selected(const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_hovered(const UINode* _Node = nullptr) const;
                 bool does_current_node_has_modifier(const ApplicationPlatformBackendKeyModifier::Modifier& _Modifier, const UINode* _Node = nullptr);
+                
                 bool is_current_node_mouse_down(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_pressed(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_released(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_double_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
+                
                 bool is_current_node_key_pressed(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
                 bool is_current_node_key_clicked(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
                 bool is_current_node_key_down(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
+
                 bool is_current_node_mouse_down(const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_pressed(const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_released(const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_clicked(const UINode* _Node = nullptr) const;
                 bool is_current_node_mouse_double_clicked(const UINode* _Node = nullptr) const;
+
                 bool is_current_node_key_pressed(const UINode* _Node = nullptr);
                 bool is_current_node_key_clicked(const UINode* _Node = nullptr);
                 bool is_current_node_key_down(const UINode* _Node = nullptr);
@@ -569,7 +574,7 @@ namespace Frenchie
                 bool radio_button (const std::string_view _ID, bool* _Checked);
                 bool slider_button(const std::string_view _ID, bool* _Checked);
 
-                void input_string_singleline(const std::string_view _ID, std::string& _Input);
+                void input_string_mutiline(const std::string_view _ID, std::string* _Input);
 
                 template<typename Type>
                 void progressbar_default (std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
