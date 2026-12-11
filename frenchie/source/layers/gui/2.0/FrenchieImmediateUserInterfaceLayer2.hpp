@@ -80,7 +80,7 @@ namespace Frenchie
                 ApplicationRenderingBackendFont Font  {ApplicationRenderingBackendFont()};
             };
 
-            class UIStyle final
+            class  UIStyle final
             {
             public:
                 UIBackgroundStyle Background;
@@ -97,7 +97,7 @@ namespace Frenchie
                 ~UIStyle(){}
             };
 
-            class UISkin final
+            class  UISkin final
             {
             public:
                 struct
@@ -215,24 +215,25 @@ namespace Frenchie
 
             enum UINodeSettings_ : int
             {
-                UINodeSettings_Movable                    = 1 << 0,
-                UINodeSettings_Resizable                  = 1 << 1,
-                UINodeSettings_Singletone                 = 1 << 2,
+                UINodeSettings_Movable                     = 1 << 0,
+                UINodeSettings_Resizable                   = 1 << 1,
+                UINodeSettings_Singletone                  = 1 << 2,
 
-                UINodeSettings_ScrollableByDrag           = 1 << 3,
-                UINodeSettings_ScrollableByWheel          = 1 << 4,
-                UINodeSettings_ScrollableByArrows         = 1 << 5,
+                UINodeSettings_ScrollInvisible             = 1 << 3,
+                UINodeSettings_ScrollableByDrag            = 1 << 4,
+                UINodeSettings_ScrollableByWheel           = 1 << 5,
+                UINodeSettings_ScrollableByArrows          = 1 << 6,
 
-                UINodeSettings_HorizontalAlignment_Left   = 1 << 6,
-                UINodeSettings_HorizontalAlignment_Center = 1 << 7,
-                UINodeSettings_HorizontalAlignment_Right  = 1 << 8,
-                UINodeSettings_VerticalAlignment_Top      = 1 << 9,
-                UINodeSettings_VerticalAlignment_Center   = 1 << 10,
-                UINodeSettings_VerticalAlignment_Bottom   = 1 << 11,
+                UINodeSettings_HorizontalAlignment_Left    = 1 << 7,
+                UINodeSettings_HorizontalAlignment_Center  = 1 << 8,
+                UINodeSettings_HorizontalAlignment_Right   = 1 << 9,
+                UINodeSettings_VerticalAlignment_Top       = 1 << 10,
+                UINodeSettings_VerticalAlignment_Center    = 1 << 11,
+                UINodeSettings_VerticalAlignment_Bottom    = 1 << 12,
 
-                UINodeSettings_ResizeToContentHorizontally = 1 << 12,
-                UINodeSettings_ResizeToContentVertically   = 1 << 13,
-                UINodeSettings_Custom                      = 1 << 14,
+                UINodeSettings_ResizeToContentHorizontally = 1 << 13,
+                UINodeSettings_ResizeToContentVertically   = 1 << 14,
+                UINodeSettings_Custom                      = 1 << 15,
                 
                 UINodeSettings_Defaults                    =
                     UINodeSettings_Movable
@@ -240,6 +241,22 @@ namespace Frenchie
                 | UINodeSettings_ScrollableByWheel
                 | UINodeSettings_HorizontalAlignment_Center
                 | UINodeSettings_VerticalAlignment_Center
+            };
+
+            enum UIInputStringSettings_ : int
+            {
+                UIInputStringSettings_NoInput           = 1 << 0,
+                UIInputStringSettings_Password          = 1 << 1,
+                UIInputStringSettings_NoSelection       = 1 << 2,
+                UIInputStringSettings_NoClipBoard       = 1 << 3,
+                UIInputStringSettings_ReturnTrueOnEdit  = 1 << 4,
+                UIInputStringSettings_StopEditOnEscape  = 1 << 5,
+                UIInputStringSettings_ReturnTrueOnEnter = 1 << 6,
+
+
+                UIInputStringSettings_Defaults          =
+                      UIInputStringSettings_ReturnTrueOnEnter
+                    | UIInputStringSettings_StopEditOnEscape
             };
 
             enum UINodeEvents_ : int
@@ -344,6 +361,32 @@ namespace Frenchie
                 virtual bool awake() override;
                 virtual bool allows_multiple_instances() const override;
 
+                virtual void frame_start() override
+                {
+                    // clean-up
+                    m_Stack.clear();
+                    m_Queue.clear();
+                    m_Tree.clear();
+                    m_Text.clear();
+                }
+
+                virtual void frame_input() override
+                {
+                    std::stable_sort(
+                        m_Tree.begin(),
+                        m_Tree.end(),
+                        [this](const UINode* _Left, const UINode* _Right)
+                        {
+                            return std::less<const UINode*>()(_Left->get_parent(), _Right->get_parent());
+                        });
+
+                    for(auto system : m_Systems)
+                    {
+                        if(system != nullptr)
+                            system->execute(this);
+                    }
+                }
+                
                 auto begin_nodes_of(const UINode* _Node) const
                 {
                     return std::lower_bound(
@@ -392,35 +435,6 @@ namespace Frenchie
                     size_t count = 0;
                     foreach_node_of(_Node, [&count](const UINode*){++count;});
                     return count;
-                }
-
-                template<typename Callback>
-                void submit(const Callback& _Callback)
-                {
-                    // clean-up
-                    m_Stack.clear();
-                    m_Queue.clear();
-                    m_Tree.clear();
-                    m_Text.clear();
-
-                    // build UI
-                    _Callback(this);
-
-                    // build hierarchy
-                    std::stable_sort(
-                        m_Tree.begin(),
-                        m_Tree.end(),
-                        [this](const UINode* _Left, const UINode* _Right)
-                        {
-                            return std::less<const UINode*>()(_Left->get_parent(), _Right->get_parent());
-                        });
-
-                    // process different UI systems
-                    for(auto system : m_Systems)
-                    {
-                        if(system != nullptr)
-                            system->execute(this);
-                    }
                 }
 
                 void setup_node(UINode*, const int);
@@ -573,7 +587,17 @@ namespace Frenchie
                 bool radio_button (const std::string_view _ID, bool* _Checked);
                 bool slider_button(const std::string_view _ID, bool* _Checked);
 
-                void input_string_mutiline(const std::string_view _ID, std::string* _Input);
+                bool input_string_mutiline(
+                    const std::string_view _ID,
+                    std::string*           _Input,
+                    const int              _Settings = UIInputStringSettings_Defaults,
+                    bool                 (*_Filter)(const unsigned int) = nullptr);
+                
+                bool input_string_singleline(
+                    const std::string_view _ID,
+                    std::string*           _Input,
+                    const int              _Settings = UIInputStringSettings_Defaults,
+                    bool                 (*_Filter)(const unsigned int) = nullptr);
 
                 template<typename Type>
                 void progressbar_default (std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
@@ -598,15 +622,6 @@ namespace Frenchie
             };
         }
 
-        class GUI final
-        {
-        public:
-
-            template<typename Callback>
-            GUI(const Callback& _Callback)
-            {
-                Frenchie::Application::App::push_layer<UserInterface::UIController>()->submit(_Callback);
-            }
-        };
+        std::shared_ptr<Frenchie::Application::UserInterface::UIController> GUI();
     }
 }
