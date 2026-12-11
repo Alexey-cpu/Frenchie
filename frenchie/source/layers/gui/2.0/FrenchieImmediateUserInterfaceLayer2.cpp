@@ -3741,6 +3741,15 @@ public:
         m_PressedStyle.reset();
         m_Line.reset();
         m_Indent.reset();
+        m_Position.reset();
+        m_Width.reset();
+        m_Height.reset();
+        m_MinimumWidth.reset();
+        m_MinimumHeight.reset();
+        m_MaximumWidth.reset();
+        m_MaximumHeight.reset();
+        m_ContentMargin.reset();
+        m_ContentPadding.reset();
     }
 
     bool has_normal_style() const
@@ -3783,6 +3792,63 @@ public:
         m_Line = _Line;
     }
 
+    void set_position(const gs_vec2f& _Position)
+    {
+        m_Position = _Position;
+    }
+
+    void set_width(const float _Width)
+    {
+        m_Width = _Width;
+    }
+
+    void set_height(const float _Height)
+    {
+        m_Height = _Height;
+    }
+
+    void set_minimum_width(const float _Width)
+    {
+        m_MinimumWidth = _Width;
+    }
+
+    void set_minimum_height(const float _Height)
+    {
+        m_MinimumHeight = _Height;
+    }
+
+    void set_minimum_size(const gs_vec2f& _Size)
+    {
+        m_MinimumWidth  = _Size.x;
+        m_MinimumHeight = _Size.y;
+    }
+
+    void set_maximum_width(const float _Width)
+    {
+        m_MaximumWidth = _Width;
+    }
+
+    void set_maximum_height(const float _Height)
+    {
+        m_MaximumHeight = _Height;
+    }
+
+    void set_maximum_size(const gs_vec2f& _Size)
+    {
+        m_MaximumWidth  = _Size.x;
+        m_MaximumHeight = _Size.y;
+    }
+
+    void set_content_margin(const gs_vec4f& _Margin)
+    {
+        m_ContentMargin = _Margin;
+    }
+
+    void set_content_padding(const gs_vec4f& _Padding)
+    {
+        m_ContentPadding = _Padding;
+    }
+
     void submit_to_rendering_node(UIController* _Controller)
     {
         if(_Controller == nullptr)
@@ -3801,6 +3867,62 @@ public:
             if(m_PressedStyle.has_value())
                 _Controller->rendering_stack_top()->PressedStyle = m_PressedStyle.value();
             m_PressedStyle.reset();
+
+            if(m_MinimumWidth.has_value())
+                node->MinimumSize.x = m_MinimumWidth.value();
+            m_MinimumWidth.reset();
+
+            if(m_MinimumHeight.has_value())
+                node->MinimumSize.y = m_MinimumHeight.value();
+            m_MinimumHeight.reset();
+
+            if(m_MaximumWidth.has_value())
+                node->MaximumSize.x = m_MaximumWidth.value();
+            m_MaximumWidth.reset();
+
+            if(m_MaximumHeight.has_value())
+                node->MaximumSize.y = m_MaximumHeight.value();
+            m_MaximumHeight.reset();
+
+            if(m_Position.has_value())
+            {
+                node->State.BoundingBox = gs_2d_boxf(
+                    m_Position.value(),
+                    m_Position.value() + gs_clamp(node->State.BoundingBox.size(), node->MinimumSize, node->MaximumSize));
+            }
+            m_Position.reset();
+
+            if(m_Width.has_value())
+            {
+                node->State.BoundingBox = gs_2d_boxf(
+                    node->State.BoundingBox.Min,
+                    node->State.BoundingBox.Min + gs_clamp(
+                        gs_vec2f(m_Width.value(), node->State.BoundingBox.size().y),
+                        node->MinimumSize,
+                        node->MaximumSize));
+            }
+            m_Width.reset();
+
+            if(m_Height.has_value())
+            {
+                node->State.BoundingBox = gs_2d_boxf(
+                    node->State.BoundingBox.Min,
+                    node->State.BoundingBox.Min + gs_clamp(
+                        gs_vec2f(node->State.BoundingBox.size().x, m_Height.value()),
+                        node->MinimumSize,
+                        node->MaximumSize));
+            }
+            m_Height.reset();
+
+            if(auto panel = dynamic_cast<UIPanel*>(node); panel != nullptr)
+            {
+                if(m_ContentMargin.has_value())
+                    panel->Margin = m_ContentMargin.value();
+                if(m_ContentPadding.has_value())
+                    panel->Padding = m_ContentPadding.value();
+            }
+            m_ContentMargin.reset();
+            m_ContentPadding.reset();
         }
     }
 
@@ -3822,12 +3944,21 @@ public:
     }
 
 private:
-    std::optional<UIStyle> m_NormalStyle;
-    std::optional<UIStyle> m_HoveredStyle;
-    std::optional<UIStyle> m_PressedStyle;
+    std::optional<UIStyle>  m_NormalStyle;
+    std::optional<UIStyle>  m_HoveredStyle;
+    std::optional<UIStyle>  m_PressedStyle;
 
-    std::optional<int>     m_Line;
-    std::optional<int>     m_Indent;
+    std::optional<int>      m_Line;
+    std::optional<int>      m_Indent;
+    std::optional<gs_vec2f> m_Position;
+    std::optional<float>    m_Width;
+    std::optional<float>    m_Height;
+    std::optional<float>    m_MinimumWidth;
+    std::optional<float>    m_MinimumHeight;
+    std::optional<float>    m_MaximumWidth;
+    std::optional<float>    m_MaximumHeight;
+    std::optional<gs_vec4f> m_ContentMargin;
+    std::optional<gs_vec4f> m_ContentPadding;
 };
 
 // UIController
@@ -3893,50 +4024,82 @@ void UIController::same_line()
 
 void UIController::next_width(const float& _Value)
 {
+    next_minimum_width(_Value);
+    next_maximum_width(_Value);
+
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_width(_Value);
 }
 
 void UIController::next_height(const float& _Value)
 {
+    next_minimum_height(_Value);
+    next_maximum_height(_Value);
+
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_height(_Value);
 }
 
 void UIController::next_size(const gs_vec2f& _Value)
 {
+    next_minimum_size(_Value);
+    next_maximum_size(_Value);
+    next_width(_Value.x);
+    next_height(_Value.y);
 }
 
 void UIController::next_position(const gs_vec2f& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_position(_Value);
 }
 
 void UIController::next_minimum_width(const float& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_minimum_width(_Value);
 }
 
 void UIController::next_minimum_height(const float& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_minimum_height(_Value);
 }
 
 void UIController::next_minimum_size(const gs_vec2f& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_minimum_size(_Value);
 }
 
 void UIController::next_maximum_width(const float& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_maximum_width(_Value);
 }
 
 void UIController::next_maximum_height(const float& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_maximum_height(_Value);
 }
 
 void UIController::next_maximum_size(const gs_vec2f& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_maximum_size(_Value);
 }
 
 void UIController::next_content_margin(const gs_vec4f& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_content_margin(_Value);
 }
 
 void UIController::next_content_padding(const gs_vec4f& _Value)
 {
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_content_padding(_Value);
 }
 
 bool UIController::is_next_node_normal_style_overriden() const
