@@ -452,9 +452,11 @@ namespace Frenchie
 
                     if(UINode* node = request_node(_ID); node != nullptr)
                     {
-                        setup_node(node, _Settings);
+                        node->set_parent(!(node->Settings & UINodeSettings_Singletone) ? rendering_stack_top() : nullptr);
+                        node->set_scope(rendering_stack_top());
                         m_Stack.push_back(node);
                         m_Tree.push_back(node);
+                        setup_node(node, _Settings);
                         return true;
                     }
 

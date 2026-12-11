@@ -116,20 +116,6 @@ gs_2d_boxf Helpers::compute_margin_box(const gs_2d_boxf& _BoundingBox, const gs_
     return gs_2d_boxf(_BoundingBox.Min + gs_vec2f(leftMargin, topMargin), _BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
 }
 
-UIStyle Helpers::render_request_node_style(const UIController* _Controller, const UINode* _Target)
-{
-    if(_Controller == nullptr || _Target == nullptr || _Target->Hover == UINodeHover_None)
-        return UIStyle();
-
-    if(!_Target->get_visible_box(_Controller).contains(_Controller->renderer()->get_cursor_postion()))
-        return _Target->NormalStyle;
-
-    if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-        return _Target->PressedStyle;
-
-    return _Target->HoveredStyle;
-}
-
 void Helpers::render_setup_button_style(UIController* _Controller)
 {
     if(_Controller == nullptr) return;
@@ -1875,7 +1861,6 @@ public:
 };
 
 // Widgets
-
 class UILabel : public UINode
 {
 public:
@@ -2201,7 +2186,6 @@ public:
 };
 
 // UIInputString
-
 template<bool Multiline = true>
 class UIInputString : public UIScrollArea
 {
@@ -2249,14 +2233,30 @@ public:
         if(_Controller == nullptr)
             return;
 
-        // render scroll area
-        UIScrollArea::render(_Controller);
-
+        // render text
         std::string& text        = *TextRef;
         UIStyle      style       = Helpers::render_request_node_style(_Controller, this);
         float        fontScale   = style.Font.font().get_scale(style.Font.size());
         gs_2d_boxf   clippingBox = get_clipping_box(_Controller);
 
+        // border
+        _Controller->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        _Controller->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // text
         _Controller->renderer()->push_clip_box(
             gs_2d_boxf(
                 clippingBox.Min + get_maximum_border_width(),
@@ -3358,7 +3358,10 @@ public:
             return;
 
         // find hovered node
+        _Controller->foreach_node([&](UINode* _Node){_Node->Hover = UINodeHover_None;});
         UINode* hoveredNode = find_hovered_node(_Controller);
+        if(hoveredNode != nullptr)
+            hoveredNode->Hover = UINodeHover_Hovered;
 
         // select hovered node on click
         if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed() ||
@@ -3384,7 +3387,6 @@ public:
                 if(!_Node->Selected)
                     return;
 
-                _Node->Hover  = UINodeHover_None;
                 _Node->Events = UINodeEvents_None;
             });
         }
@@ -3455,11 +3457,8 @@ private:
             {
                 if(gs_2d_boxf visibleBox = _Node->get_visible_box(_Controller);
                     visibleBox.area() > 4.f &&
-                    gs_2d_boxf(
-                        visibleBox.Min - Helpers::gizmo_radius(),
-                        visibleBox.Max + Helpers::gizmo_radius())
-                        .contains(_Controller->renderer()->get_cursor_postion()) &&
-                        (node == nullptr || _Node->State.Depth > depth))
+                    visibleBox.contains(_Controller->renderer()->get_cursor_postion()) &&
+                    (node == nullptr || _Node->State.Depth > depth))
                 {
                     depth = _Node->State.Depth;
                     node  = _Node;
@@ -3903,14 +3902,11 @@ bool UIController::is_current_node_key_down(const UINode* _Node)
 
 void UIController::setup_node(UINode* _Node, const int _Settings)
 {
+    // setup settings
     if(_Node != nullptr)
-    {
         _Node->Settings = _Settings;
 
-        _Node->set_parent(!(_Node->Settings & UINodeSettings_Singletone) ? rendering_stack_top() : nullptr);
-        _Node->set_scope(rendering_stack_top());
-    }
-
+    // setup submited paramters
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
     {
         found->submit_to_rendering_node(this);
@@ -4328,4 +4324,19 @@ std::string_view UIController::absorb_text(const std::string_view _Text)
 std::shared_ptr<Frenchie::Application::UserInterface::UIController> Frenchie::Application::GUI()
 {
     return Frenchie::Application::App::push_layer<UserInterface::UIController>();
+}
+
+UIStyle Helpers::render_request_node_style(const UIController* _Controller, const UINode* _Target)
+{
+    if(_Controller == nullptr || _Target == nullptr || _Target->Hover == UINodeHover_None)
+        return UIStyle();
+
+    if(_Target->get_visible_box(_Controller).contains(_Controller->renderer()->get_cursor_postion()) || _Target->Selected)
+    {
+        //if(dynamic_cast<const UIPushButton*>(_Target)) std::cout << "I AM HERE !!!\n";
+
+        return Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down() ? _Target->PressedStyle : _Target->HoveredStyle;
+    }
+
+    return _Target->NormalStyle;
 }
