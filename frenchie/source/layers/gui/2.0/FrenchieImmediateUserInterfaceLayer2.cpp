@@ -25,8 +25,8 @@ namespace Frenchie
             {
             public:
 
-                static float    gizmo_radius();
-                static gs_color gizmo_color();
+                static float      gizmo_radius();
+                static gs_color   gizmo_color();
 
                 static gs_vec4f   compute_default_margin(float _BorderWidth, float _BorderRadius);
                 static gs_vec4f   compute_default_padding(float _BorderWidth);
@@ -40,18 +40,18 @@ namespace Frenchie
                 static void       render_setup_progress_style(UIController* _Controller);
                 static void       render_setup_labels_style(UIController* _Controller);
 
-                static void layout_nodes_as_panel(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
-                static void layout_nodes_as_scroll_area(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec2f& _Offset, const gs_vec4f& _Padding, const gs_vec4f& _Margin);
-                static void layout_nodes_as_vertical_stack(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
-                static void layout_nodes_as_horizontal_stack(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
+                static void       layout_nodes_as_panel(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
+                static void       layout_nodes_as_scroll_area(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec2f& _Offset, const gs_vec4f& _Padding, const gs_vec4f& _Margin);
+                static void       layout_nodes_as_vertical_stack(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
+                static void       layout_nodes_as_horizontal_stack(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
 
-                static auto node_events_catch_resize_event(UIController* _Controller, UINode* _Target);
-                static void node_events_process_resize_event(UINode* _Target, const int _Events);
-                static bool node_events_if_wants_resize_event(UINode* _Target, const int _Events);
+                static auto       node_events_catch_resize_event(UIController* _Controller, UINode* _Target);
+                static void       node_events_process_resize_event(UINode* _Target, const int _Events);
+                static bool       node_events_if_wants_resize_event(UINode* _Target, const int _Events);
 
-                static auto node_events_catch_move_event(UIController* _Controller, UINode* _Target);
-                static void node_events_process_move_event(UINode* _Target, const int _Events);
-                static bool node_events_if_wants_move_event(UINode* _Target, const int _Events);
+                static auto       node_events_catch_move_event(UIController* _Controller, UINode* _Target);
+                static void       node_events_process_move_event(UINode* _Target, const int _Events);
+                static bool       node_events_if_wants_move_event(UINode* _Target, const int _Events);
             };
         }
     }
