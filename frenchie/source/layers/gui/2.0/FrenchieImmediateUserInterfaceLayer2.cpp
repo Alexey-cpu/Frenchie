@@ -2205,7 +2205,294 @@ class UIInputString : public UIScrollArea
 {
 public:
 
-    // nested types
+    UIInputString(const std::string_view _ID) : UIScrollArea(_ID){}
+    virtual ~UIInputString(){}
+
+    virtual void measure (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        // measure self
+        UIScrollArea::measure(_Controller);
+
+        if(TextRef == nullptr)
+            return;
+        
+        gs_2d_boxf marginBox  = Helpers::compute_margin_box(State.BoundingBox, Margin);
+        gs_2d_boxf paddingBox = Helpers::compute_margin_box(marginBox, Padding);
+        UIStyle    style      = Helpers::render_request_node_style(_Controller, this);
+        
+        TextPosition = paddingBox.Min + gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position());
+
+        ContentBox   = gs_2d_boxf(
+            TextPosition,
+            TextPosition + _Controller->renderer()->calculate_bounding_box(
+                (*TextRef).begin(), (*TextRef).end(), style.Font.size(),
+                style.Font.font()).size());
+    }
+
+    virtual void render (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        // render scroll area
+        UIScrollArea::render(_Controller);
+
+        std::string& text        = *TextRef;
+        UIStyle      style       = Helpers::render_request_node_style(_Controller, this);
+        float        fontScale   = style.Font.font().get_scale(style.Font.size());
+        gs_2d_boxf   clippingBox = get_clipping_box(_Controller);
+
+        _Controller->renderer()->push_clip_box(
+            gs_2d_boxf(
+                clippingBox.Min + get_maximum_border_width(),
+                clippingBox.Max - get_maximum_border_width()));
+
+        CursorRenderingData.CursorPosition = TextPosition;
+        CursorRenderingData.HoveredSymbolUtf8CursorPosition.reset();
+
+        // render text
+        if(text.empty())
+        {
+            // restore text rendering data
+            CursorRenderingData.HoveredSymbolBoundingBox        = gs_2d_boxf(TextPosition, TextPosition);
+            CursorRenderingData.HoveredSymbolUtf8CursorPosition = 0;
+
+            // restore widget state
+            Cursor.setup(0, 0, text);
+        }
+        else
+        {
+            // render text
+            _Controller->renderer()->push_text(
+                TextPosition,
+                text.begin(),
+                text.end(),
+                style.Font.size(),
+                style.Font.color(),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()),
+                style.Font.font(),
+                false,
+                [&](const gs_2d_boxf& _CurrentSymbolBoundingBox, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int&)
+                {
+                    // calculate hovered symbol position and bounding box
+                    if(_CurrentSymbolBoundingBox.contains(_Controller->renderer()->get_cursor_postion()))
+                    {
+                        CursorRenderingData.HoveredSymbolBoundingBox        = _CurrentSymbolBoundingBox;
+                        CursorRenderingData.HoveredSymbolUtf8CursorPosition = _Utf8IteratorPosition;
+                    }
+
+                    // calculate cursor geometrical position
+                    if(Cursor.get_left() == _Utf8IteratorPosition)
+                        CursorRenderingData.CursorPosition = _CursorPosition;
+                });
+        }
+
+        // render selection bounding box
+        if(Cursor.has_selection(text))
+        {
+            _Controller->renderer()->push_text(
+                TextPosition,
+                text.begin(),
+                text.end(),
+                style.Font.size(),
+                style.Font.color(),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()),
+                style.Font.font(),
+                true,
+                [&](const gs_2d_boxf&, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int& _Symbol)
+                {
+                    if(_Utf8IteratorPosition >= Cursor.get_left() && _Utf8IteratorPosition <= Cursor.get_right())
+                    {
+                        _Controller->renderer()->push_rectangle_filled(
+                            _CursorPosition,
+                            _CursorPosition + gs_vec2f(
+                                (style.Font.font().contains_glyph(_Symbol) ? style.Font.font().retrieve_glyph(_Symbol).Advance * fontScale : 0.f),
+                                style.Font.size()),
+                            Helpers::gizmo_color(),
+                            _Controller->renderer()->calculate_transform_matrix((float)depth()));
+                    }
+                });
+        }
+
+        // render hovered symbol bounding box
+        if(_Controller->is_current_node_mouse_hovered(this) && CursorRenderingData.HoveredSymbolBoundingBox.has_value())
+        {
+            _Controller->renderer()->push_rectangle_filled(
+                CursorRenderingData.HoveredSymbolBoundingBox.value().Min,
+                CursorRenderingData.HoveredSymbolBoundingBox.value().Max,
+                Helpers::gizmo_color(),
+                _Controller->renderer()->calculate_transform_matrix((float)depth()));
+            CursorRenderingData.HoveredSymbolBoundingBox.reset();
+        }
+
+        // render cursor
+        if(_Controller->is_current_node_selected(this))
+        {
+            if(CursorAnimtionTimer == Frenchie::Core::Clock::TimePoint())
+                CursorAnimtionTimer = Frenchie::Core::Clock::tic();
+
+            double renderCursorTime = Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Milliseconds>(CursorAnimtionTimer, Frenchie::Core::Clock::tic());
+            bool   renderCursor     = false;
+
+            if(renderCursorTime > 300)
+            {
+                if(renderCursorTime < 700)
+                    renderCursor = true;
+                else
+                    CursorAnimtionTimer = Frenchie::Core::Clock::TimePoint();
+            }
+
+            if(renderCursor || _Controller->is_current_node_key_down(this) || _Controller->is_current_node_mouse_down(this))
+            {
+                _Controller->renderer()->push_rectangle_filled(
+                    CursorRenderingData.CursorPosition,
+                    CursorRenderingData.CursorPosition + gs_vec2f(4.f, style.Font.size()),
+                    style.Font.color(),
+                    _Controller->renderer()->calculate_transform_matrix((float)depth()));
+            }
+        }
+
+        _Controller->renderer()->pop_clip_box();
+    }
+
+    virtual void gizmos (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        UIScrollArea::gizmos(_Controller);
+    }
+
+    virtual void events (UIController* _Controller) override
+    {
+        if(_Controller == nullptr || TextRef == nullptr)
+            return;
+
+        // catch scroll area events
+        UIScrollArea::events(_Controller);
+
+        // catch textual events
+        const int cursorMovementInterval = 80; // TODO: this MUST BE a setting !!!
+
+        // deselect
+        if( Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Escape) ||
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            if(!CursorRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
+            {
+                Cursor.deselect();
+                return;
+            }
+        }
+
+        // setup cursor postion
+        if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed() ||
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+        {
+            if(CursorRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
+            {
+                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+                {
+                    Cursor.set_left(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
+                    Cursor.set_right(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
+                }
+
+                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+                    Cursor.set_right(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
+            }
+
+            return;
+        }
+
+        // move cursor
+        if( Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow) ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow)    ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+        {
+            if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
+                Cursor.move_left(*TextRef);
+            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
+                Cursor.move_right(*TextRef);
+            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
+                Cursor.move_up(*TextRef);
+            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+                Cursor.move_down(*TextRef);
+            return;
+        }
+
+        if( Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow) ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow)    ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+        {
+            if(CursorMovementTimer == Frenchie::Core::Clock::TimePoint())
+            {
+                CursorMovementTimer = Frenchie::Core::Clock::tic();
+            }
+            else if(Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Milliseconds>(CursorMovementTimer, Frenchie::Core::Clock::tic()) > cursorMovementInterval)
+            {
+                if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
+                    Cursor.move_left(*TextRef);
+                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
+                    Cursor.move_right(*TextRef);
+                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
+                    Cursor.move_up(*TextRef);
+                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+                    Cursor.move_down(*TextRef);
+
+                CursorMovementTimer = Frenchie::Core::Clock::TimePoint();
+            }
+    
+            return;
+        }
+        // insert text
+        if(Frenchie::Application::ApplicationPlatformBackend::has_input_text())
+        {
+            Cursor.insert(Frenchie::Application::ApplicationPlatformBackend::input_text(), *TextRef);
+            return;
+        }
+
+        // remove single symbol
+        if(Frenchie::Application::ApplicationPlatformBackend::is_key_released(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Backspace))
+        {
+            if(Cursor.has_selection(*TextRef))
+                Cursor.remove_selection(*TextRef);
+            else
+                Cursor.remove_single_symbol(*TextRef);
+            return;
+        }
+
+        // select all
+        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed (ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_A))
+        {
+            Cursor.select_all(*TextRef);
+            return;
+        }
+
+        // copy
+        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_C))
+        {
+            Frenchie::Application::ApplicationPlatformBackend::set_clipboard_text(Cursor.get_selection(*TextRef));
+            return;
+        }
+
+        // paste
+        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_V))
+        {
+            Cursor.insert(Frenchie::Application::ApplicationPlatformBackend::get_clipboard_text(), *TextRef);
+            return;
+        }
+
+        UIScrollArea::events(_Controller);
+    }
+
     class UTF8Cursor
     {
     public:
@@ -2468,296 +2755,19 @@ public:
         }
     };
 
-    struct RenderingData
+    struct RendererCursor
     {
         gs_vec2f                  CursorPosition;
         std::optional<gs_2d_boxf> HoveredSymbolBoundingBox;
         std::optional<int>        HoveredSymbolUtf8CursorPosition;
     };
 
-    UTF8Cursor Cursor;
-
-    Frenchie::Core::Clock::TimePoint CursorAnimtionTimer    {Frenchie::Core::Clock::TimePoint()};
-    Frenchie::Core::Clock::TimePoint CursorMovementTimer    {Frenchie::Core::Clock::TimePoint()};
-    RenderingData                    StringRenderingData    {RenderingData()};
-
-    std::string* TextRef{nullptr};
-
-    UIInputString(const std::string_view _ID) : UIScrollArea(_ID){}
-    virtual ~UIInputString(){}
-
-    virtual void measure (UIController* _Controller) override
-    {
-        if(_Controller == nullptr)
-            return;
-
-        // measure self
-        UIScrollArea::measure(_Controller);
-
-        // measure text
-        UIStyle      style = Helpers::render_request_node_style(_Controller, this);
-        std::string& text  = *TextRef;
-        gs_vec2f     pos   = State.BoundingBox.Min + gs_vec2f(Margin);;
-
-        // setup content box
-        ContentBox = gs_2d_boxf(
-            pos,
-            pos + _Controller->renderer()->calculate_bounding_box(text.begin(), text.end(), style.Font.size(), style.Font.font()).size());
-    }
-
-    virtual void render (UIController* _Context) override
-    {
-        if(_Context == nullptr)
-            return;
-
-        // render scroll area
-        UIScrollArea::render(_Context);
-
-        std::string& text         = *TextRef;
-        UIStyle      style        = Helpers::render_request_node_style(_Context, this);
-        float        fontScale    = style.Font.font().get_scale(style.Font.size());
-        gs_2d_boxf   boundingBox  = State.BoundingBox;
-        gs_vec2f     textPosition = boundingBox.Min + gs_vec2f(Margin);
-
-        StringRenderingData.CursorPosition = textPosition;
-        StringRenderingData.HoveredSymbolUtf8CursorPosition.reset();
-
-        // render text
-        if(text.empty())
-        {
-            // restore text rendering data
-            StringRenderingData.HoveredSymbolBoundingBox        = gs_2d_boxf(textPosition, textPosition);
-            StringRenderingData.HoveredSymbolUtf8CursorPosition = 0;
-
-            // restore widget state
-            Cursor.setup(0, 0, text);
-        }
-        else
-        {
-            // render text
-            _Context->renderer()->push_text(
-                textPosition,
-                text.begin(),
-                text.end(),
-                style.Font.size(),
-                style.Font.color(),
-                _Context->renderer()->calculate_transform_matrix((float)depth()),
-                style.Font.font(),
-                false,
-                [&](const gs_2d_boxf& _CurrentSymbolBoundingBox, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int&)
-                {
-                    // calculate hovered symbol position and bounding box
-                    if(_CurrentSymbolBoundingBox.contains(_Context->renderer()->get_cursor_postion()))
-                    {
-                        StringRenderingData.HoveredSymbolBoundingBox        = _CurrentSymbolBoundingBox;
-                        StringRenderingData.HoveredSymbolUtf8CursorPosition = _Utf8IteratorPosition;
-                    }
-
-                    // calculate cursor geometrical position
-                    if(Cursor.get_left() == _Utf8IteratorPosition)
-                        StringRenderingData.CursorPosition = _CursorPosition;
-                });
-        }
-
-        // render selection bounding box
-        if(Cursor.has_selection(text))
-        {
-            _Context->renderer()->push_text(
-                textPosition,
-                text.begin(),
-                text.end(),
-                style.Font.size(),
-                style.Font.color(),
-                _Context->renderer()->calculate_transform_matrix((float)depth()),
-                style.Font.font(),
-                true,
-                [&](const gs_2d_boxf&, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int& _Symbol)
-                {
-                    if(_Utf8IteratorPosition >= Cursor.get_left() && _Utf8IteratorPosition <= Cursor.get_right())
-                    {
-                        _Context->renderer()->push_rectangle_filled(
-                            _CursorPosition,
-                            _CursorPosition + gs_vec2f(
-                                (style.Font.font().contains_glyph(_Symbol) ? style.Font.font().retrieve_glyph(_Symbol).Advance * fontScale : 0.f),
-                                style.Font.size()),
-                            Helpers::gizmo_color(),
-                            _Context->renderer()->calculate_transform_matrix((float)depth()));
-                    }
-                });
-        }
-
-        // render hovered symbol bounding box
-        if(_Context->is_current_node_mouse_hovered(this) && StringRenderingData.HoveredSymbolBoundingBox.has_value())
-        {
-            _Context->renderer()->push_rectangle_filled(
-                StringRenderingData.HoveredSymbolBoundingBox.value().Min,
-                StringRenderingData.HoveredSymbolBoundingBox.value().Max,
-                Helpers::gizmo_color(),
-                _Context->renderer()->calculate_transform_matrix((float)depth()));
-            StringRenderingData.HoveredSymbolBoundingBox.reset();
-        }
-
-        // render cursor
-        if(_Context->is_current_node_selected(this))
-        {
-            if(CursorAnimtionTimer == Frenchie::Core::Clock::TimePoint())
-                CursorAnimtionTimer = Frenchie::Core::Clock::tic();
-
-            double renderCursorTime = Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Milliseconds>(CursorAnimtionTimer, Frenchie::Core::Clock::tic());
-            bool   renderCursor     = false;
-
-            if(renderCursorTime > 300)
-            {
-                if(renderCursorTime < 700)
-                    renderCursor = true;
-                else
-                    CursorAnimtionTimer = Frenchie::Core::Clock::TimePoint();
-            }
-
-            if(renderCursor || _Context->is_current_node_key_down(this) || _Context->is_current_node_mouse_down(this))
-            {
-                _Context->renderer()->push_rectangle_filled(
-                    StringRenderingData.CursorPosition,
-                    StringRenderingData.CursorPosition + gs_vec2f(4.f, style.Font.size()),
-                    style.Font.color(),
-                    _Context->renderer()->calculate_transform_matrix((float)depth()));
-            }
-        }
-    }
-
-    virtual void gizmos (UIController* _Controller) override
-    {
-        if(_Controller == nullptr)
-            return;
-
-        UIScrollArea::gizmos(_Controller);
-    }
-
-    virtual void events (UIController* _Controller) override
-    {
-        if(_Controller == nullptr || TextRef == nullptr)
-        {
-            UIScrollArea::events(_Controller);
-            return;
-        }
-
-        const int cursorMovementInterval = 80; // TODO: this MUST BE a setting !!!
-
-        // deselect
-        if( Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Escape) ||
-            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-        {
-            if(!StringRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
-            {
-                Cursor.deselect();
-                return;
-            }
-        }
-
-        // setup cursor postion
-        if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed() ||
-            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-        {
-            if(StringRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
-            {
-                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-                {
-                    Cursor.set_left(StringRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
-                    Cursor.set_right(StringRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
-                }
-
-                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-                    Cursor.set_right(StringRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
-            }
-
-            return;
-        }
-
-        // move cursor
-        if( Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow) ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow)    ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
-        {
-            if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
-                Cursor.move_left(*TextRef);
-            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
-                Cursor.move_right(*TextRef);
-            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
-                Cursor.move_up(*TextRef);
-            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
-                Cursor.move_down(*TextRef);
-            return;
-        }
-
-        if( Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow) ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow)    ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
-        {
-            if(CursorMovementTimer == Frenchie::Core::Clock::TimePoint())
-            {
-                CursorMovementTimer = Frenchie::Core::Clock::tic();
-            }
-            else if(Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Milliseconds>(CursorMovementTimer, Frenchie::Core::Clock::tic()) > cursorMovementInterval)
-            {
-                if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
-                    Cursor.move_left(*TextRef);
-                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
-                    Cursor.move_right(*TextRef);
-                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
-                    Cursor.move_up(*TextRef);
-                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
-                    Cursor.move_down(*TextRef);
-
-                CursorMovementTimer = Frenchie::Core::Clock::TimePoint();
-            }
-    
-            return;
-        }
-        // insert text
-        if(Frenchie::Application::ApplicationPlatformBackend::has_input_text())
-        {
-            Cursor.insert(Frenchie::Application::ApplicationPlatformBackend::input_text(), *TextRef);
-            return;
-        }
-
-        // remove single symbol
-        if(Frenchie::Application::ApplicationPlatformBackend::is_key_released(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Backspace))
-        {
-            if(Cursor.has_selection(*TextRef))
-                Cursor.remove_selection(*TextRef);
-            else
-                Cursor.remove_single_symbol(*TextRef);
-            return;
-        }
-
-        // select all
-        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed (ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_A))
-        {
-            Cursor.select_all(*TextRef);
-            return;
-        }
-
-        // copy
-        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_C))
-        {
-            Frenchie::Application::ApplicationPlatformBackend::set_clipboard_text(Cursor.get_selection(*TextRef));
-            return;
-        }
-
-        // paste
-        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_V))
-        {
-            Cursor.insert(Frenchie::Application::ApplicationPlatformBackend::get_clipboard_text(), *TextRef);
-            return;
-        }
-
-        UIScrollArea::events(_Controller);
-    }
+    UTF8Cursor                       Cursor             {UTF8Cursor()};
+    RendererCursor                   CursorRenderingData{RendererCursor()};
+    Frenchie::Core::Clock::TimePoint CursorAnimtionTimer{Frenchie::Core::Clock::TimePoint()};
+    Frenchie::Core::Clock::TimePoint CursorMovementTimer{Frenchie::Core::Clock::TimePoint()};
+    gs_vec2f                         TextPosition       {gs_vec2f(0.0, 0.f)};
+    std::string*                     TextRef            {nullptr};
 };
 
 // UIProgressBarDefault
@@ -3365,7 +3375,6 @@ public:
         m_NormalStyle.reset();
         m_HoveredStyle.reset();
         m_PressedStyle.reset();
-
         m_Line.reset();
         m_Indent.reset();
     }
@@ -3400,11 +3409,6 @@ public:
         m_PressedStyle = _Style;
     }
 
-    void set_settings(const int _Settings)
-    {
-        m_Settings = _Settings;
-    }
-
     void set_indent(const int _Indent)
     {
         m_Indent = _Indent;
@@ -3433,10 +3437,6 @@ public:
             if(m_PressedStyle.has_value())
                 _Controller->rendering_stack_top()->PressedStyle = m_PressedStyle.value();
             m_PressedStyle.reset();
-
-            if(m_Settings.has_value())
-                _Controller->rendering_stack_top()->Settings = m_Settings.value();
-            m_Settings.reset();
         }
     }
 
@@ -3461,8 +3461,6 @@ private:
     std::optional<UIStyle> m_NormalStyle;
     std::optional<UIStyle> m_HoveredStyle;
     std::optional<UIStyle> m_PressedStyle;
-
-    std::optional<int>     m_Settings;
 
     std::optional<int>     m_Line;
     std::optional<int>     m_Indent;
@@ -3502,12 +3500,6 @@ void UIController::next_node_pressed_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_normal_style(_Style);
-}
-
-void UIController::next_node_settings(const int _Settings)
-{
-    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
-        found->set_settings(_Settings);
 }
 
 void UIController::next_indent(const int _Value)
@@ -3663,10 +3655,12 @@ bool UIController::is_current_node_key_down(const UINode* _Node)
     return is_current_node_mouse_hovered(node) && Frenchie::Application::ApplicationPlatformBackend::is_key_down();
 }
 
-void UIController::setup_node(UINode* _Node)
+void UIController::setup_node(UINode* _Node, const int _Settings)
 {
     if(_Node != nullptr)
     {
+        _Node->Settings = _Settings;
+
         _Node->set_parent(!(_Node->Settings & UINodeSettings_Singletone) ? rendering_stack_top() : nullptr);
         _Node->set_scope(rendering_stack_top());
     }
@@ -3686,41 +3680,41 @@ std::string UIController::next_node_id(const std::string_view _ID)
     return std::string(_ID);
 }
 
-bool UIController::begin_panel(const std::string_view _ID)
+bool UIController::begin_panel(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
-    return begin_node<UIPanel>(_ID);
+    return begin_node<UIPanel>(_ID, _Settings);
 }
 
-bool UIController::begin_scroll_area(const std::string_view _ID)
+bool UIController::begin_scroll_area(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
-    return begin_node<UIScrollArea>(_ID);
+    return begin_node<UIScrollArea>(_ID, _Settings);
 }
 
-bool UIController::begin_vertical_stack(const std::string_view _ID)
+bool UIController::begin_vertical_stack(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
-    return begin_node<UIVerticalStack>(_ID);
+    return begin_node<UIVerticalStack>(_ID, _Settings);
 }
 
-bool UIController::begin_horizontal_stack(const std::string_view _ID)
+bool UIController::begin_horizontal_stack(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
-    return begin_node<UIHorizontalStack>(_ID);
+    return begin_node<UIHorizontalStack>(_ID, _Settings);
 }
 
-bool UIController::begin_grid(const std::string_view _ID)
+bool UIController::begin_grid(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
-    return begin_node<UIGrid>(_ID);
+    return begin_node<UIGrid>(_ID, _Settings);
 }
 
-bool UIController::begin_grid_place(const int _Row, const int _Column)
+bool UIController::begin_grid_place(const int _Row, const int _Column, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
 
-    if(begin_node<UIGridPlace>(next_node_id(Frenchie::Core::String::format("Place-%d-%d", _Row, _Column))))
+    if(begin_node<UIGridPlace>(next_node_id(Frenchie::Core::String::format("Place-%d-%d", _Row, _Column)), _Settings))
     {
         UIGridPlace* place = rendering_stack_top<UIGridPlace>();
         place->Row    = gs_max(_Row, 0);

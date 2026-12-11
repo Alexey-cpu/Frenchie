@@ -423,10 +423,10 @@ namespace Frenchie
                     }
                 }
 
-                void setup_node(UINode*);
+                void setup_node(UINode*, const int);
 
                 template<typename Type>
-                bool begin_node(std::string_view _ID)
+                bool begin_node(std::string_view _ID, const int _Settings = UINodeSettings_Defaults)
                 {
                     auto request_node = [this](std::string_view _ID)->Type*
                     {
@@ -437,7 +437,7 @@ namespace Frenchie
 
                     if(UINode* node = request_node(_ID); node != nullptr)
                     {
-                        setup_node(node);
+                        setup_node(node, _Settings);
                         m_Stack.push_back(node);
                         m_Tree.push_back(node);
                         return true;
@@ -488,7 +488,6 @@ namespace Frenchie
                 void next_node_normal_style (const UIStyle&);
                 void next_node_hovered_style(const UIStyle&);
                 void next_node_pressed_style(const UIStyle&);
-                void next_node_settings(const int);
 
                 void next_indent(const int = 64);
                 void next_line(const int = 1);
@@ -553,12 +552,12 @@ namespace Frenchie
                 //------------------------------------------------------------------------------------------------------
                 
                 // layouts
-                bool begin_panel(const std::string_view _ID);
-                bool begin_scroll_area(const std::string_view _ID);
-                bool begin_vertical_stack(const std::string_view _ID);
-                bool begin_horizontal_stack(const std::string_view _ID);
-                bool begin_grid(const std::string_view _ID);
-                bool begin_grid_place(const int _Row, const int _Column);
+                bool begin_panel(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
+                bool begin_scroll_area(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
+                bool begin_vertical_stack(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
+                bool begin_horizontal_stack(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
+                bool begin_grid(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
+                bool begin_grid_place(const int _Row, const int _Column, const int _Settings = UINodeSettings_Defaults);
 
                 void end_panel();
                 void end_scroll_area();
