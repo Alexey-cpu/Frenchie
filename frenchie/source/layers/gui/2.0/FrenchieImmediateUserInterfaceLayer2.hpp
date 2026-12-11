@@ -500,12 +500,13 @@ namespace Frenchie
                 //------------------------------------------------------------------------------------------------------
                 // nodes API
                 //------------------------------------------------------------------------------------------------------
-                void next_node_normal_style (const UIStyle&);
-                void next_node_hovered_style(const UIStyle&);
-                void next_node_pressed_style(const UIStyle&);
+                void next_normal_style (const UIStyle&);
+                void next_hovered_style(const UIStyle&);
+                void next_pressed_style(const UIStyle&);
+                std::string next_id(const std::string_view);
 
                 void next_indent(const int = 64);
-                void next_line(const int = 1);
+                void next_line  (const int = 1);
                 void same_line();
 
                 bool is_next_node_normal_style_overriden () const;
@@ -535,8 +536,6 @@ namespace Frenchie
                 bool is_current_node_key_pressed(const UINode* _Node = nullptr);
                 bool is_current_node_key_clicked(const UINode* _Node = nullptr);
                 bool is_current_node_key_down(const UINode* _Node = nullptr);
-
-                std::string next_node_id(const std::string_view);
 
                 std::shared_ptr<RenderingQueue2D>& renderer() const
                 {

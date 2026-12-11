@@ -135,13 +135,13 @@ void Helpers::render_setup_button_style(UIController* _Controller)
     if(_Controller == nullptr) return;
 
     if(!_Controller->is_next_node_normal_style_overriden())
-        _Controller->next_node_normal_style(_Controller->skin().Buttons.NormalStyle);
+        _Controller->next_normal_style(_Controller->skin().Buttons.NormalStyle);
 
     if(!_Controller->is_next_node_hovered_style_overriden())
-        _Controller->next_node_hovered_style(_Controller->skin().Buttons.HoveredStyle);
+        _Controller->next_hovered_style(_Controller->skin().Buttons.HoveredStyle);
 
     if(!_Controller->is_next_node_pressed_style_overriden())
-        _Controller->next_node_pressed_style(_Controller->skin().Buttons.PressedStyle);
+        _Controller->next_pressed_style(_Controller->skin().Buttons.PressedStyle);
 }
 
 void Helpers::render_setup_layout_style(UIController* _Controller)
@@ -149,13 +149,13 @@ void Helpers::render_setup_layout_style(UIController* _Controller)
     if(_Controller == nullptr) return;
 
     if(!_Controller->is_next_node_normal_style_overriden())
-        _Controller->next_node_normal_style(_Controller->skin().Layouts.NormalStyle);
+        _Controller->next_normal_style(_Controller->skin().Layouts.NormalStyle);
 
     if(!_Controller->is_next_node_hovered_style_overriden())
-        _Controller->next_node_hovered_style(_Controller->skin().Layouts.HoveredStyle);
+        _Controller->next_hovered_style(_Controller->skin().Layouts.HoveredStyle);
 
     if(!_Controller->is_next_node_pressed_style_overriden())
-        _Controller->next_node_pressed_style(_Controller->skin().Layouts.PressedStyle);
+        _Controller->next_pressed_style(_Controller->skin().Layouts.PressedStyle);
 }
 
 void Helpers::render_setup_progress_style(UIController* _Controller)
@@ -163,13 +163,13 @@ void Helpers::render_setup_progress_style(UIController* _Controller)
     if(_Controller == nullptr) return;
 
     if(!_Controller->is_next_node_normal_style_overriden())
-        _Controller->next_node_normal_style(_Controller->skin().ProgressBars.NormalStyle);
+        _Controller->next_normal_style(_Controller->skin().ProgressBars.NormalStyle);
 
     if(!_Controller->is_next_node_hovered_style_overriden())
-        _Controller->next_node_hovered_style(_Controller->skin().ProgressBars.HoveredStyle);
+        _Controller->next_hovered_style(_Controller->skin().ProgressBars.HoveredStyle);
 
     if(!_Controller->is_next_node_pressed_style_overriden())
-        _Controller->next_node_pressed_style(_Controller->skin().ProgressBars.PressedStyle);
+        _Controller->next_pressed_style(_Controller->skin().ProgressBars.PressedStyle);
 }
 
 void Helpers::render_setup_labels_style(UIController* _Controller)
@@ -177,13 +177,13 @@ void Helpers::render_setup_labels_style(UIController* _Controller)
     if(_Controller == nullptr) return;
 
     if(!_Controller->is_next_node_normal_style_overriden())
-        _Controller->next_node_normal_style(_Controller->skin().Labels.NormalStyle);
+        _Controller->next_normal_style(_Controller->skin().Labels.NormalStyle);
 
     if(!_Controller->is_next_node_hovered_style_overriden())
-        _Controller->next_node_hovered_style(_Controller->skin().Labels.HoveredStyle);
+        _Controller->next_hovered_style(_Controller->skin().Labels.HoveredStyle);
 
     if(!_Controller->is_next_node_pressed_style_overriden())
-        _Controller->next_node_pressed_style(_Controller->skin().Labels.PressedStyle);
+        _Controller->next_pressed_style(_Controller->skin().Labels.PressedStyle);
 }
 
 void Helpers::layout_nodes_as_panel(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings)
@@ -3223,13 +3223,13 @@ public:
             return;
 
         if(!_Controller->is_next_node_normal_style_overriden())
-            _Controller->next_node_normal_style(_Controller->skin().Buttons.NormalStyle);
+            _Controller->next_normal_style(_Controller->skin().Buttons.NormalStyle);
 
         if(!_Controller->is_next_node_hovered_style_overriden())
-            _Controller->next_node_hovered_style(_Controller->skin().Buttons.HoveredStyle);
+            _Controller->next_hovered_style(_Controller->skin().Buttons.HoveredStyle);
 
         if(!_Controller->is_next_node_pressed_style_overriden())
-            _Controller->next_node_pressed_style(_Controller->skin().Buttons.PressedStyle);
+            _Controller->next_pressed_style(_Controller->skin().Buttons.PressedStyle);
 
         if(_Controller->begin_node<UIInputScalarSlider<Type>>(_ID))
         {
@@ -3294,6 +3294,9 @@ public:
         {
             _Controller->foreach_node([&](UINode* _Node)
             {
+                if(!_Node->Selected)
+                    return;
+
                 _Node->Hover  = UINodeHover_None;
                 _Node->Events = UINodeEvents_None;
             });
@@ -3633,22 +3636,29 @@ bool UIController::allows_multiple_instances() const
     return false;
 }
 
-void UIController::next_node_normal_style(const UIStyle& _Style)
+void UIController::next_normal_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_normal_style(_Style);
 }
 
-void UIController::next_node_hovered_style(const UIStyle& _Style)
+void UIController::next_hovered_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_hovered_style(_Style);
 }
 
-void UIController::next_node_pressed_style(const UIStyle& _Style)
+void UIController::next_pressed_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_normal_style(_Style);
+}
+
+std::string UIController::next_id(const std::string_view _ID)
+{
+    if(auto top = rendering_stack_top(); top != nullptr)
+        return std::string(top->get_id()).append("/").append(std::string(_ID));
+    return std::string(_ID);
 }
 
 void UIController::next_indent(const int _Value)
@@ -3822,13 +3832,6 @@ void UIController::setup_node(UINode* _Node, const int _Settings)
     }
 }
 
-std::string UIController::next_node_id(const std::string_view _ID)
-{
-    if(auto top = rendering_stack_top(); top != nullptr)
-        return std::string(top->get_id()).append("/").append(std::string(_ID));
-    return std::string(_ID);
-}
-
 bool UIController::begin_panel(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
@@ -3863,7 +3866,7 @@ bool UIController::begin_grid_place(const int _Row, const int _Column, const int
 {
     Helpers::render_setup_layout_style(this);
 
-    if(begin_node<UIGridPlace>(next_node_id(Frenchie::Core::String::format("Place-%d-%d", _Row, _Column)), _Settings))
+    if(begin_node<UIGridPlace>(next_id(Frenchie::Core::String::format("Place-%d-%d", _Row, _Column)), _Settings))
     {
         UIGridPlace* place = rendering_stack_top<UIGridPlace>();
         place->Row    = gs_max(_Row, 0);
