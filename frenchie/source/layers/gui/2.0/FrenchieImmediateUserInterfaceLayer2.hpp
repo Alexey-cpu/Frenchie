@@ -470,16 +470,17 @@ namespace Frenchie
                 void setup_node(UINode*, const int);
 
                 template<typename Type>
+                Type* request_node(std::string_view _ID)
+                {
+                    if(auto found = m_Cache.find(std::string(_ID)); found != m_Cache.end())
+                        return dynamic_cast<Type*>(found->second.get());
+                    return dynamic_cast<Type*>((m_Cache[std::string(_ID)] = std::make_shared<Type>(_ID)).get());
+                };
+
+                template<typename Type>
                 bool begin_node(std::string_view _ID, const int _Settings = UINodeSettings_Defaults)
                 {
-                    auto request_node = [this](std::string_view _ID)->Type*
-                    {
-                        if(auto found = m_Cache.find(std::string(_ID)); found != m_Cache.end())
-                            return dynamic_cast<Type*>(found->second.get());
-                        return dynamic_cast<Type*>((m_Cache[std::string(_ID)] = std::make_shared<Type>(_ID)).get());
-                    };
-
-                    if(UINode* node = request_node(_ID); node != nullptr)
+                    if(UINode* node = request_node<Type>(_ID); node != nullptr)
                     {
                         node->set_parent(!(node->Settings & UINodeSettings_Singletone) ? rendering_stack_top() : nullptr);
                         node->set_scope(rendering_stack_top());
@@ -534,11 +535,25 @@ namespace Frenchie
                 void next_normal_style (const UIStyle&);
                 void next_hovered_style(const UIStyle&);
                 void next_pressed_style(const UIStyle&);
+
                 std::string next_id(const std::string_view);
 
                 void next_indent(const int = 64);
                 void next_line  (const int = 1);
                 void same_line();
+
+                void next_width(const float& _Value);
+                void next_height(const float& _Value);
+                void next_size(const gs_vec2f& _Value);
+                void next_position(const gs_vec2f& _Value);
+                void next_minimum_width(const float& _Value);
+                void next_minimum_height(const float& _Value);
+                void next_minimum_size(const gs_vec2f& _Value);
+                void next_maximum_width(const float& _Value);
+                void next_maximum_height(const float& _Value);
+                void next_maximum_size(const gs_vec2f& _Value);
+                void next_content_margin(const gs_vec4f& _Value);
+                void next_content_padding(const gs_vec4f& _Value);
 
                 bool is_next_node_normal_style_overriden () const;
                 bool is_next_node_hovered_style_overriden() const;
@@ -598,18 +613,25 @@ namespace Frenchie
                 
                 // layouts
                 bool begin_panel(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                bool begin_scroll_area(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                bool begin_vertical_stack(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                bool begin_horizontal_stack(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                bool begin_grid(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                bool begin_grid_place(const int _Row, const int _Column, const int _Settings = UINodeSettings_Defaults);
-
                 void end_panel();
+
+                bool begin_scroll_area(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
                 void end_scroll_area();
+
+                bool begin_vertical_stack(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
                 void end_vertical_stack();
+
+                bool begin_horizontal_stack(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
                 void end_horizontal_stack();
+
+                bool begin_grid(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
                 void end_grid();
+
+                bool begin_grid_place(const int _Row, const int _Column, const int _Settings = UINodeSettings_Defaults);
                 void end_grid_place();
+
+                bool begin_popup(const std::string_view _ID, bool _Show, bool _Hide, const int _Settings = UINodeSettings_Defaults);
+                void end_popup();
 
                 // widgets
                 void label(const std::string_view _ID, const std::string& _Text = "Default text", const int _MaximumSymbolsCount = gs_huge<int>());

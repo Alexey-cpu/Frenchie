@@ -1875,6 +1875,15 @@ public:
     int                     RowsCount {4};
 };
 
+// UIPopup
+class UIPopup : public UIPanel
+{
+public:
+    UIPopup(std::string_view _ID) : UIPanel(_ID){}
+    virtual ~UIPopup(){}
+    bool Shown{false};
+};
+
 // Widgets
 class UILabel : public UINode
 {
@@ -3703,7 +3712,7 @@ private:
     }
 };
 
-// UICacheSystem
+// UIMaintananceSystem
 class UIMaintananceSystem : public UISystem
 {
 public:
@@ -3882,6 +3891,54 @@ void UIController::same_line()
         found->set_line(0);
 }
 
+void UIController::next_width(const float& _Value)
+{
+}
+
+void UIController::next_height(const float& _Value)
+{
+}
+
+void UIController::next_size(const gs_vec2f& _Value)
+{
+}
+
+void UIController::next_position(const gs_vec2f& _Value)
+{
+}
+
+void UIController::next_minimum_width(const float& _Value)
+{
+}
+
+void UIController::next_minimum_height(const float& _Value)
+{
+}
+
+void UIController::next_minimum_size(const gs_vec2f& _Value)
+{
+}
+
+void UIController::next_maximum_width(const float& _Value)
+{
+}
+
+void UIController::next_maximum_height(const float& _Value)
+{
+}
+
+void UIController::next_maximum_size(const gs_vec2f& _Value)
+{
+}
+
+void UIController::next_content_margin(const gs_vec4f& _Value)
+{
+}
+
+void UIController::next_content_padding(const gs_vec4f& _Value)
+{
+}
+
 bool UIController::is_next_node_normal_style_overriden() const
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
@@ -4038,10 +4095,20 @@ bool UIController::begin_panel(const std::string_view _ID, const int _Settings)
     return begin_node<UIPanel>(_ID, _Settings);
 }
 
+void UIController::end_panel()
+{
+    end_node<UIPanel>();
+}
+
 bool UIController::begin_scroll_area(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
     return begin_node<UIScrollArea>(_ID, _Settings);
+}
+
+void UIController::end_scroll_area()
+{
+    end_node<UIScrollArea>();
 }
 
 bool UIController::begin_vertical_stack(const std::string_view _ID, const int _Settings)
@@ -4050,16 +4117,31 @@ bool UIController::begin_vertical_stack(const std::string_view _ID, const int _S
     return begin_node<UIVerticalStack>(_ID, _Settings);
 }
 
+void UIController::end_vertical_stack()
+{
+    end_node<UIVerticalStack>();
+}
+
 bool UIController::begin_horizontal_stack(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
     return begin_node<UIHorizontalStack>(_ID, _Settings);
 }
 
+void UIController::end_horizontal_stack()
+{
+    end_node<UIHorizontalStack>();
+}
+
 bool UIController::begin_grid(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
     return begin_node<UIGrid>(_ID, _Settings);
+}
+
+void UIController::end_grid()
+{
+    end_node<UIGrid>();
 }
 
 bool UIController::begin_grid_place(const int _Row, const int _Column, const int _Settings)
@@ -4077,34 +4159,38 @@ bool UIController::begin_grid_place(const int _Row, const int _Column, const int
     return false;
 }
 
-void UIController::end_panel()
-{
-    end_node<UIPanel>();
-}
-
-void UIController::end_scroll_area()
-{
-    end_node<UIScrollArea>();
-}
-
-void UIController::end_vertical_stack()
-{
-    end_node<UIVerticalStack>();
-}
-
-void UIController::end_horizontal_stack()
-{
-    end_node<UIHorizontalStack>();
-}
-
-void UIController::end_grid()
-{
-    end_node<UIGrid>();
-}
-
 void UIController::end_grid_place()
 {
     end_node<UIGridPlace>();
+}
+
+bool UIController::begin_popup(const std::string_view _ID, bool _Show, bool _Hide, const int _Settings)
+{
+    if(auto node = request_node<UIPopup>(_ID); node != nullptr)
+    {
+        if(!node->Shown)
+            node->disable();
+        else
+            node->enable();
+    }
+
+    if(begin_node<UIPopup>(_ID, _Settings))
+    {
+        if(UIPopup* node = rendering_stack_top<UIPopup>(); node != nullptr)
+        {
+            if(_Show) node->Shown = true;
+            if(_Hide) node->Shown = false;
+        }
+
+        return true;
+    }
+
+    return false;
+}
+
+void UIController::end_popup()
+{
+    end_node<UIPopup>();
 }
 
 void UIController::label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount)
