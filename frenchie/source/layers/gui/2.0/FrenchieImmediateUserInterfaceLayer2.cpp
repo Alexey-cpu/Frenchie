@@ -2228,8 +2228,10 @@ public:
         ContentBox   = gs_2d_boxf(
             TextPosition,
             TextPosition + _Controller->renderer()->calculate_bounding_box(
-                (*TextRef).begin(), (*TextRef).end(), style.Font.size(),
-                style.Font.font()).size());
+                (*TextRef).begin(),
+                (*TextRef).end(),
+                style.Font.size(),
+                style.Font.font()).size() + get_maximum_font_size() * 2.f);
     }
 
     virtual void render (UIController* _Controller) override
@@ -2368,11 +2370,15 @@ public:
 
     virtual void events (UIController* _Controller) override
     {
-        if(_Controller == nullptr || TextRef == nullptr)
-            return;
-
-        // catch scroll area events
+        if(catch_textual_events(_Controller))
+            adjust_scroll_bar();
         UIScrollArea::events(_Controller);
+    }
+
+    bool catch_textual_events(UIController* _Controller)
+    {
+        if(_Controller == nullptr || TextRef == nullptr)
+            return false;
 
         // catch textual events
         const int cursorMovementInterval = 80; // TODO: this MUST BE a setting !!!
@@ -2384,7 +2390,7 @@ public:
             if(!CursorRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
             {
                 Cursor.deselect();
-                return;
+                return true;
             }
         }
 
@@ -2404,7 +2410,7 @@ public:
                     Cursor.set_right(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
             }
 
-            return;
+            return true;
         }
 
         // move cursor
@@ -2421,7 +2427,7 @@ public:
                 Cursor.move_up(*TextRef);
             else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
                 Cursor.move_down(*TextRef);
-            return;
+            return true;
         }
 
         if( Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
@@ -2447,13 +2453,13 @@ public:
                 CursorMovementTimer = Frenchie::Core::Clock::TimePoint();
             }
     
-            return;
+            return true;
         }
         // insert text
         if(Frenchie::Application::ApplicationPlatformBackend::has_input_text())
         {
             Cursor.insert(Frenchie::Application::ApplicationPlatformBackend::input_text(), *TextRef);
-            return;
+            return true;
         }
 
         // remove single symbol
@@ -2463,7 +2469,7 @@ public:
                 Cursor.remove_selection(*TextRef);
             else
                 Cursor.remove_single_symbol(*TextRef);
-            return;
+            return true;
         }
 
         // select all
@@ -2471,7 +2477,7 @@ public:
             Frenchie::Application::ApplicationPlatformBackend::is_key_pressed (ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_A))
         {
             Cursor.select_all(*TextRef);
-            return;
+            return true;
         }
 
         // copy
@@ -2479,7 +2485,7 @@ public:
             Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_C))
         {
             Frenchie::Application::ApplicationPlatformBackend::set_clipboard_text(Cursor.get_selection(*TextRef));
-            return;
+            return true;
         }
 
         // paste
@@ -2487,10 +2493,44 @@ public:
             Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_V))
         {
             Cursor.insert(Frenchie::Application::ApplicationPlatformBackend::get_clipboard_text(), *TextRef);
+            return true;
+        }
+
+        return false;
+    }
+
+    void adjust_scroll_bar()
+    {
+        if(  Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_hold() &&
+            !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            HorizontalScroll.set_slider_offset(
+                HorizontalScrollBarSliderPreviousOffset +
+                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
+
+            VerticalScroll.set_slider_offset(
+                VerticalScrollBarSliderPreviousOffset +
+                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().y);
             return;
         }
 
-        UIScrollArea::events(_Controller);
+        gs_2d_boxf marginBox  = Helpers::compute_margin_box(State.BoundingBox, Margin);
+        gs_2d_boxf paddingBox = Helpers::compute_margin_box(marginBox, Padding);
+
+        if(!paddingBox.contains(CursorRenderingData.CursorPosition))
+        {
+            // adjust horizontal scrollbar
+            if(CursorRenderingData.CursorPosition.x > paddingBox.Max.x)
+                HorizontalScroll.set_slider_offset(CursorRenderingData.CursorPosition.x - paddingBox.Max.x + get_maximum_font_size());
+            if(CursorRenderingData.CursorPosition.x < paddingBox.Min.x)
+                HorizontalScroll.set_slider_offset(CursorRenderingData.CursorPosition.x - paddingBox.Min.x + get_maximum_font_size());
+
+            // adjust vertical scrollbar position
+            if(CursorRenderingData.CursorPosition.y > paddingBox.Max.y)
+                VerticalScroll.set_slider_offset(CursorRenderingData.CursorPosition.y - paddingBox.Max.y + get_maximum_font_size());
+            if(CursorRenderingData.CursorPosition.y < paddingBox.Min.y)
+                VerticalScroll.set_slider_offset(CursorRenderingData.CursorPosition.y - paddingBox.Min.y + get_maximum_font_size());
+        }
     }
 
     class UTF8Cursor
