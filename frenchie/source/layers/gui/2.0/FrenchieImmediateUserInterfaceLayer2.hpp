@@ -211,10 +211,39 @@ namespace Frenchie
                     };
 
                 } Labels;
+
+                struct
+                {
+                    mutable UIStyle NormalStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle HoveredStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+                    
+                    mutable UIStyle PressedStyle
+                    {
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
+                    };
+
+                } Inputs;
             };
 
             enum UINodeSettings_ : int
             {
+                UINodeSettings_None                        = 0,
                 UINodeSettings_Movable                     = 1 << 0,
                 UINodeSettings_Resizable                   = 1 << 1,
                 UINodeSettings_Singletone                  = 1 << 2,

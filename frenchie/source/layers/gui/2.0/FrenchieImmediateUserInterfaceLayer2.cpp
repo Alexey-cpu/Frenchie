@@ -39,6 +39,7 @@ namespace Frenchie
                 static void       render_setup_layout_style(UIController* _Controller);
                 static void       render_setup_progress_style(UIController* _Controller);
                 static void       render_setup_labels_style(UIController* _Controller);
+                static void       render_setup_inputs_style(UIController* _Controller);
 
                 static void       layout_nodes_as_panel(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
                 static void       layout_nodes_as_scroll_area(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec2f& _Offset, const gs_vec4f& _Padding, const gs_vec4f& _Margin);
@@ -170,6 +171,20 @@ void Helpers::render_setup_labels_style(UIController* _Controller)
 
     if(!_Controller->is_next_node_pressed_style_overriden())
         _Controller->next_pressed_style(_Controller->skin().Labels.PressedStyle);
+}
+
+void Helpers::render_setup_inputs_style(UIController* _Controller)
+{
+    if(_Controller == nullptr) return;
+
+    if(!_Controller->is_next_node_normal_style_overriden())
+        _Controller->next_normal_style(_Controller->skin().Inputs.NormalStyle);
+
+    if(!_Controller->is_next_node_hovered_style_overriden())
+        _Controller->next_hovered_style(_Controller->skin().Inputs.HoveredStyle);
+
+    if(!_Controller->is_next_node_pressed_style_overriden())
+        _Controller->next_pressed_style(_Controller->skin().Inputs.PressedStyle);
 }
 
 void Helpers::layout_nodes_as_panel(const UIController* _Controller, const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings)
@@ -2374,10 +2389,8 @@ public:
 
     virtual void gizmos (UIController* _Controller) override
     {
-        if(_Controller == nullptr)
-            return;
-
-        UIScrollArea::gizmos(_Controller);
+        if(Multiline)
+            UIScrollArea::gizmos(_Controller);
     }
 
     virtual void events (UIController* _Controller) override
@@ -2402,7 +2415,8 @@ public:
             Edited = false;
         }
 
-        UIScrollArea::events(_Controller);
+        if(Multiline)
+            UIScrollArea::events(_Controller);
     }
 
     bool catch_textual_events(UIController* _Controller)
@@ -3005,11 +3019,10 @@ public:
         if(_Controller->begin_node<UIProgressBarDefault<Type>>(_ID))
         {
             UIProgressBarDefault<Type>* widget = _Controller->rendering_stack_top<UIProgressBarDefault<Type>>();
-            widget->Value     = _Input;
-            widget->Minimum   = _Min;
-            widget->Maximum   = _Max;
-            widget->Settings &= ~UINodeSettings_Movable;
-            widget->Settings &= ~UINodeSettings_Resizable;
+            widget->Value    = _Input;
+            widget->Minimum  = _Min;
+            widget->Maximum  = _Max;
+            widget->Settings = UINodeSettings_None;
             _Controller->end_node<UIProgressBarDefault<Type>>();
         }
     }
@@ -3034,7 +3047,10 @@ public:
 
     virtual ~UIProgressBarCircular(){}
 
-    virtual void layout (UIController* _Controller) override{(void)_Controller;}
+    virtual void layout (UIController* _Controller) override
+    {
+        (void)_Controller;
+    }
 
     virtual void render (UIController* _Controller) override
     {
@@ -3093,11 +3109,6 @@ public:
         (void)_Controller;
     }
 
-    virtual void events (UIController* _Controller) override
-    {
-        UINode::events(_Controller);
-    }
-
     static void create(UIController* _Controller, std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
     {
         if(_Controller == nullptr)
@@ -3111,8 +3122,7 @@ public:
             widget->Value     = _Input;
             widget->Minimum   = _Min;
             widget->Maximum   = _Max;
-            widget->Settings &= ~UINodeSettings_Movable;
-            widget->Settings &= ~UINodeSettings_Resizable;
+            widget->Settings = UINodeSettings_None;
             _Controller->end_node<UIProgressBarCircular<Type>>();
         }
     }
@@ -3235,12 +3245,11 @@ public:
         if(_Controller->begin_node<UIInputScalarSlider<Type>>(_ID))
         {
             UIInputScalarSlider<Type>* widget = _Controller->rendering_stack_top<UIInputScalarSlider<Type>>();
-            widget->Value     = _Input;
-            widget->Minimum   = _Min;
-            widget->Maximum   = _Max;
-            widget->Delta     = _Delta;
-            widget->Settings &= ~UINodeSettings_Movable;
-            widget->Settings &= ~UINodeSettings_Resizable;
+            widget->Value    = _Input;
+            widget->Minimum  = _Min;
+            widget->Maximum  = _Max;
+            widget->Delta    = _Delta;
+            widget->Settings = UINodeSettings_None;
             _Controller->end_node<UIInputScalarSlider<Type>>();
         }
     }
@@ -3313,7 +3322,7 @@ public:
         if(_Controller == nullptr)
             return;
 
-        Helpers::render_setup_button_style(_Controller);
+        Helpers::render_setup_inputs_style(_Controller);
 
         if(_Controller->begin_node<UIInputScalar<Type>>(_ID))
         {
@@ -3323,9 +3332,7 @@ public:
             widget->Maximum   = _Max;
             widget->Delta     = _Delta;
             widget->Format    = _Format;
-            widget->Settings &= ~UINodeSettings_Movable;
-            widget->Settings &= ~UINodeSettings_Resizable;
-            widget->Settings &= ~UINodeSettings_Singletone;
+            widget->Settings  = UINodeSettings_None;
             widget->Settings |= UINodeSettings_SelectOnDoubleClick;
             widget->Config   |= UIInputStringSettings_ReturnTrueOnEnter | UIInputStringSettings_StopEditOnEscape;
             _Controller->end_node<UIInputScalar<Type>>();
@@ -3629,7 +3636,7 @@ public:
 
     bool has_pressed_style() const
     {
-        return m_HoveredStyle.has_value();
+        return m_PressedStyle.has_value();
     }
 
     void set_normal_style(const UIStyle& _Style)
@@ -3737,7 +3744,7 @@ void UIController::next_hovered_style(const UIStyle& _Style)
 void UIController::next_pressed_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
-        found->set_normal_style(_Style);
+        found->set_pressed_style(_Style);
 }
 
 std::string UIController::next_id(const std::string_view _ID)
@@ -3999,9 +4006,7 @@ void UIController::label(const std::string_view _ID, const std::string& _Text, c
         UILabel* widget = rendering_stack_top<UILabel>();
         widget->Text                = absorb_text(_Text);
         widget->MaximumSymbolsCount = _MaximumSymbolsCount;
-        widget->Settings           &= ~UINodeSettings_Movable;
-        widget->Settings           &= ~UINodeSettings_Resizable;
-        widget->Settings           &= ~UINodeSettings_Singletone;
+        widget->Settings            = UINodeSettings_None;
         end_node<UILabel>();
     }
 }
@@ -4013,10 +4018,8 @@ bool UIController::push_button(const std::string_view _ID, const std::string& _L
     if(begin_node<UIPushButton>(_ID))
     {
         UIPushButton* widget = rendering_stack_top<UIPushButton>();
-        widget->Label     = absorb_text(_Label);
-        widget->Settings &= ~UINodeSettings_Movable;
-        widget->Settings &= ~UINodeSettings_Resizable;
-        widget->Settings &= ~UINodeSettings_Singletone;
+        widget->Label    = absorb_text(_Label);
+        widget->Settings = UINodeSettings_None;
         end_node<UIPushButton>();
         return widget != nullptr && widget->Clicked;
     }
@@ -4031,10 +4034,8 @@ bool UIController::check_box(const std::string_view _ID, bool* _Checked)
     if(begin_node<UICheckBox>(_ID))
     {
         UICheckBox* widget = rendering_stack_top<UICheckBox>();
-        widget->Checked   = _Checked;
-        widget->Settings &= ~UINodeSettings_Movable;
-        widget->Settings &= ~UINodeSettings_Resizable;
-        widget->Settings &= ~UINodeSettings_Singletone;
+        widget->Checked  = _Checked;
+        widget->Settings = UINodeSettings_None;
         end_node<UICheckBox>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
@@ -4049,10 +4050,8 @@ bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
     if(begin_node<UIRadioButton>(_ID))
     {
         UIRadioButton* widget = rendering_stack_top<UIRadioButton>();
-        widget->Checked   = _Checked;
-        widget->Settings &= ~UINodeSettings_Movable;
-        widget->Settings &= ~UINodeSettings_Resizable;
-        widget->Settings &= ~UINodeSettings_Singletone;
+        widget->Checked  = _Checked;
+        widget->Settings = UINodeSettings_None;
         end_node<UIRadioButton>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
@@ -4067,10 +4066,8 @@ bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
     if(begin_node<UISliderButton>(_ID))
     {
         UISliderButton* widget = rendering_stack_top<UISliderButton>();
-        widget->Checked   = _Checked;
-        widget->Settings &= ~UINodeSettings_Movable;
-        widget->Settings &= ~UINodeSettings_Resizable;
-        widget->Settings &= ~UINodeSettings_Singletone;
+        widget->Checked  = _Checked;
+        widget->Settings = UINodeSettings_None;
         end_node<UISliderButton>();
         return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
     }
@@ -4080,17 +4077,15 @@ bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
 
 bool UIController::input_string_mutiline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
 {
-    Helpers::render_setup_button_style(this);
+    Helpers::render_setup_inputs_style(this);
     
     if(begin_node<UIInputString<true>>(_ID))
     {
         UIInputString<true>* widget = rendering_stack_top<UIInputString<true>>();
-        widget->TextRef   = _Input;
-        widget->Config    = _Settings;
-        widget->Filter    = _Filter;
-        widget->Settings &= ~UINodeSettings_Movable;
-        widget->Settings &= ~UINodeSettings_Resizable;
-        widget->Settings &= ~UINodeSettings_Singletone;
+        widget->TextRef  = _Input;
+        widget->Config   = _Settings;
+        widget->Filter   = _Filter;
+        widget->Settings = UINodeSettings_None;
         end_node<UIInputString<false>>();
         return widget->Edited;
     }
@@ -4100,17 +4095,15 @@ bool UIController::input_string_mutiline(const std::string_view _ID, std::string
 
 bool UIController::input_string_singleline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
 {
-    Helpers::render_setup_button_style(this);
+    Helpers::render_setup_inputs_style(this);
     
     if(begin_node<UIInputString<false>>(_ID))
     {
         UIInputString<false>* widget = rendering_stack_top<UIInputString<false>>();
-        widget->TextRef   = _Input;
-        widget->Config    = _Settings;
-        widget->Filter    = _Filter;
-        widget->Settings &= ~UINodeSettings_Movable;
-        widget->Settings &= ~UINodeSettings_Resizable;
-        widget->Settings &= ~UINodeSettings_Singletone;
+        widget->TextRef  = _Input;
+        widget->Config   = _Settings;
+        widget->Filter   = _Filter;
+        widget->Settings = UINodeSettings_None;
         end_node<UIInputString<false>>();
         return widget->Edited;
     }
@@ -4328,15 +4321,14 @@ std::shared_ptr<Frenchie::Application::UserInterface::UIController> Frenchie::Ap
 
 UIStyle Helpers::render_request_node_style(const UIController* _Controller, const UINode* _Target)
 {
-    if(_Controller == nullptr || _Target == nullptr || _Target->Hover == UINodeHover_None)
+    if(_Controller == nullptr || _Target == nullptr)
         return UIStyle();
 
-    if(_Target->get_visible_box(_Controller).contains(_Controller->renderer()->get_cursor_postion()) || _Target->Selected)
-    {
-        //if(dynamic_cast<const UIPushButton*>(_Target)) std::cout << "I AM HERE !!!\n";
+    if(_Target->Hover == UINodeHover_None && !_Target->Selected)
+        return _Target->NormalStyle;
 
+    if(_Target->get_visible_box(_Controller).contains(_Controller->renderer()->get_cursor_postion()) || _Target->Selected)
         return Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down() ? _Target->PressedStyle : _Target->HoveredStyle;
-    }
 
     return _Target->NormalStyle;
 }
