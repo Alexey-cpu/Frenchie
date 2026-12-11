@@ -3008,27 +3008,18 @@ public:
         std::optional<int>        HoveredSymbolUtf8CursorPosition;
     };
 
-    UTF8Cursor                       Cursor                      {UTF8Cursor()};
-    RendererCursor                   CursorRenderingData         {RendererCursor()};
-    Frenchie::Core::Clock::TimePoint CursorAnimtionTimer         {Frenchie::Core::Clock::TimePoint()};
-    Frenchie::Core::Clock::TimePoint CursorMovementTimer         {Frenchie::Core::Clock::TimePoint()};
-    gs_vec2f                         TextPosition                {gs_vec2f(0.0, 0.f)};
-    std::string*                     TextRef                     {nullptr};
-    bool                             Edited                      {false};
-    int                              Config                      {UIInputStringSettings_Defaults};
-    bool                            (*Filter)(const unsigned int){nullptr};
-    
-    std::function<unsigned char(unsigned char)> SymbolChanger = [this](unsigned char _Symbol)
-    {
-        return Config & UIInputStringSettings_Password ? '*' : _Symbol;
-    };
+    UTF8Cursor                                  Cursor                      {UTF8Cursor()};
+    RendererCursor                              CursorRenderingData         {RendererCursor()};
+    Frenchie::Core::Clock::TimePoint            CursorAnimtionTimer         {Frenchie::Core::Clock::TimePoint()};
+    Frenchie::Core::Clock::TimePoint            CursorMovementTimer         {Frenchie::Core::Clock::TimePoint()};
+    gs_vec2f                                    TextPosition                {gs_vec2f(0.0, 0.f)};
+    std::string*                                TextRef                     {nullptr};
+    bool                                        Edited                      {false};
+    int                                         Config                      {UIInputStringSettings_Defaults};
+    bool                                       (*Filter)(const unsigned int){nullptr};
+    std::function<unsigned char(unsigned char)> SymbolChanger               {[this](unsigned char _Symbol){return Config & UIInputStringSettings_Password ? '*' : _Symbol;}};
 
-    static bool create(
-        UIController* _Controller,
-        std::string_view _ID,
-        std::string* _Input,
-        const int _Settings,
-        bool (*_Filter)(const unsigned int))
+    static bool create(UIController* _Controller, std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
     {
         if(_Controller == nullptr)
             return false;
