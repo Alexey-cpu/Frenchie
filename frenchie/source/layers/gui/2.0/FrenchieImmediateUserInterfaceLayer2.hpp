@@ -213,58 +213,58 @@ namespace Frenchie
                 } Labels;
             };
 
+            enum UINodeSettings_ : int
+            {
+                UINodeSettings_Movable                    = 1 << 0,
+                UINodeSettings_Resizable                  = 1 << 1,
+                UINodeSettings_Singletone                 = 1 << 2,
+
+                UINodeSettings_ScrollableByDrag           = 1 << 3,
+                UINodeSettings_ScrollableByWheel          = 1 << 4,
+                UINodeSettings_ScrollableByArrows         = 1 << 5,
+
+                UINodeSettings_HorizontalAlignment_Left   = 1 << 6,
+                UINodeSettings_HorizontalAlignment_Center = 1 << 7,
+                UINodeSettings_HorizontalAlignment_Right  = 1 << 8,
+                UINodeSettings_VerticalAlignment_Top      = 1 << 9,
+                UINodeSettings_VerticalAlignment_Center   = 1 << 10,
+                UINodeSettings_VerticalAlignment_Bottom   = 1 << 11,
+
+                UINodeSettings_ResizeToContentHorizontally = 1 << 12,
+                UINodeSettings_ResizeToContentVertically   = 1 << 13,
+                UINodeSettings_Custom                      = 1 << 14,
+                
+                UINodeSettings_Defaults                    =
+                    UINodeSettings_Movable
+                | UINodeSettings_Resizable
+                | UINodeSettings_ScrollableByWheel
+                | UINodeSettings_HorizontalAlignment_Center
+                | UINodeSettings_VerticalAlignment_Center
+            };
+
+            enum UINodeEvents_ : int
+            {
+                UINodeEvents_None               = 0,
+                UINodeEvents_Moved              = 1 << 0,
+                UINodeEvents_ResizedTop         = 1 << 1,
+                UINodeEvents_ResizedLeft        = 1 << 2,
+                UINodeEvents_ResizedRight       = 1 << 3,
+                UINodeEvents_ResizedBottom      = 1 << 4,
+                UINodeEvents_ResizedTopLeft     = 1 << 5,
+                UINodeEvents_ResizedTopRight    = 1 << 6,
+                UINodeEvents_ResizedBottomLeft  = 1 << 7,
+                UINodeEvents_ResizedBottomRight = 1 << 8,
+            };
+
+            enum UINodeHover_ : int
+            {
+                UINodeHover_None    = 0,
+                UINodeHover_Hovered = 1
+            };
+
             class UINode
             {
             public:
-                enum Settings_ : int
-                {
-                    Settings_Movable                    = 1 << 0,
-                    Settings_Resizable                  = 1 << 1,
-                    Settings_Singletone                 = 1 << 2,
-
-                    Settings_ScrollableByDrag           = 1 << 3,
-                    Settings_ScrollableByWheel          = 1 << 4,
-                    Settings_ScrollableByArrows         = 1 << 5,
-
-                    Settings_HorizontalAlignment_Left   = 1 << 6,
-                    Settings_HorizontalAlignment_Center = 1 << 7,
-                    Settings_HorizontalAlignment_Right  = 1 << 8,
-                    Settings_VerticalAlignment_Top      = 1 << 9,
-                    Settings_VerticalAlignment_Center   = 1 << 10,
-                    Settings_VerticalAlignment_Bottom   = 1 << 11,
-
-                    Settings_ResizeToContentHorizontally = 1 << 12,
-                    Settings_ResizeToContentVertically   = 1 << 13,
-                    Settings_Custom                      = 1 << 14,
-                 
-                    Settings_Defaults                    =
-                      Settings_Movable
-                    | Settings_Resizable
-                    | Settings_ScrollableByWheel
-                    | Settings_HorizontalAlignment_Center
-                    | Settings_VerticalAlignment_Center
-                };
-
-                enum Events_ : int
-                {
-                    Events_None               = 0,
-                    Events_Moved              = 1 << 0,
-                    Events_ResizedTop         = 1 << 1,
-                    Events_ResizedLeft        = 1 << 2,
-                    Events_ResizedRight       = 1 << 3,
-                    Events_ResizedBottom      = 1 << 4,
-                    Events_ResizedTopLeft     = 1 << 5,
-                    Events_ResizedTopRight    = 1 << 6,
-                    Events_ResizedBottomLeft  = 1 << 7,
-                    Events_ResizedBottomRight = 1 << 8,
-                };
-
-                enum Hover_ : int
-                {
-                    Hover_None    = 0,
-                    Hover_Hovered = 1
-                };
-
                 struct Data final
                 {
                     gs_2d_boxf BoundingBox{gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(512.f, 512.f))};
@@ -310,9 +310,9 @@ namespace Frenchie
                 mutable UIStyle    NormalStyle;
                 mutable UIStyle    HoveredStyle;
                 mutable UIStyle    PressedStyle;
-                mutable int        Settings       {Settings_::Settings_Defaults};
-                mutable int        Events         {Events_::Events_None};
-                mutable int        Hover          {Hover_::Hover_None};
+                mutable int        Settings       {UINodeSettings_::UINodeSettings_Defaults};
+                mutable int        Events         {UINodeEvents_::UINodeEvents_None};
+                mutable int        Hover          {UINodeHover_::UINodeHover_None};
                 mutable int        Order          {0};
                 mutable int        Indent         {0};
                 mutable int        Line           {1};
