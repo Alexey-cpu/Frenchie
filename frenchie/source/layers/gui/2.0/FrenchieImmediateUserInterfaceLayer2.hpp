@@ -468,6 +468,7 @@ namespace Frenchie
                 }
 
                 void setup_node(UINode*, const int);
+                void reset_node();
 
                 template<typename Type>
                 Type* request_node(std::string_view _ID)
@@ -501,6 +502,8 @@ namespace Frenchie
                         m_Queue.push_back(m_Stack.back());
                         m_Stack.pop_back();
                     }
+
+                    reset_node();
                 }
 
                 template<typename Type, typename ...Args>
@@ -632,6 +635,9 @@ namespace Frenchie
 
                 bool begin_popup(const std::string_view _ID, bool _Show, bool _Hide, const int _Settings = UINodeSettings_Defaults);
                 void end_popup();
+
+                bool begin_menu(const std::string_view _ID);
+                void end_menu();
 
                 // widgets
                 void label(const std::string_view _ID, const std::string& _Text = "Default text", const int _MaximumSymbolsCount = gs_huge<int>());

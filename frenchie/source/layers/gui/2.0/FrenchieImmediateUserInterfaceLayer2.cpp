@@ -1876,10 +1876,10 @@ public:
 };
 
 // UIPopup
-class UIPopup : public UIPanel
+class UIPopup : public UIScrollArea
 {
 public:
-    UIPopup(std::string_view _ID) : UIPanel(_ID){}
+    UIPopup(std::string_view _ID) : UIScrollArea(_ID){}
     virtual ~UIPopup(){}
     bool Shown{false};
 };
@@ -4252,6 +4252,12 @@ void UIController::setup_node(UINode* _Node, const int _Settings)
     }
 }
 
+void UIController::reset_node()
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->reset();
+}
+
 bool UIController::begin_panel(const std::string_view _ID, const int _Settings)
 {
     Helpers::render_setup_layout_style(this);
@@ -4349,6 +4355,38 @@ bool UIController::begin_popup(const std::string_view _ID, bool _Show, bool _Hid
     }
 
     return false;
+}
+
+bool UIController::begin_menu(const std::string_view _ID)
+{
+    if(rendering_stack_top())
+    {
+        if(begin_scroll_area(
+            _ID,
+              UINodeSettings_ResizeToContentHorizontally
+            | UINodeSettings_ResizeToContentVertically))
+        {
+            end_scroll_area();
+        }
+    }
+    else
+    {
+        if(begin_scroll_area(
+            _ID,
+              UINodeSettings_ResizeToContentHorizontally
+            | UINodeSettings_ScrollableByWheel
+            | UINodeSettings_ScrollableByArrows))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void UIController::end_menu()
+{
+    end_scroll_area();
 }
 
 void UIController::end_popup()
