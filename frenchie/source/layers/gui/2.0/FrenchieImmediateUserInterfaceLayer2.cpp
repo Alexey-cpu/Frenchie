@@ -2205,14 +2205,7 @@ class UIInputString : public UIScrollArea
 {
 public:
 
-    // info
-    struct RenderingData
-    {
-        gs_vec2f                  CursorPosition;
-        std::optional<gs_2d_boxf> HoveredSymbolBoundingBox;
-        std::optional<int>        HoveredSymbolUtf8CursorPosition;
-    };
-
+    // nested types
     class UTF8Cursor
     {
     public:
@@ -2220,90 +2213,125 @@ public:
         // getters
         int get_left() const
         {
-            return Utf8LeftCursorPosition;
+            return gs_min(m_Left, m_Right);
         }
 
         int get_right() const
         {
-            return Utf8RightCursorPosition;
+            return gs_max(m_Left, m_Right);
+        }
+
+        std::string get_selection(const std::string& _Text) const
+        {
+            if(!has_selection(_Text))
+                return std::string();
+
+            return std::string(
+                _Text.begin() + m_Left,
+                _Text.begin() + gs_clamp(move_cursor_right(m_Right, _Text), 0, (int)_Text.size()));
         }
 
         // setters
         void set_left(const int _Value, const std::string& _Text)
         {
-            Utf8LeftCursorPosition = gs_clamp<int>(_Value, 0, _Text.size());
+            m_Left = gs_clamp<int>(_Value, 0, _Text.size());
         }
 
         void set_right(const int _Value, const std::string& _Text)
         {
-            Utf8LeftCursorPosition  = gs_clamp<int>(_Value, 0, _Text.size());
+            m_Right = gs_clamp<int>(_Value, 0, _Text.size());
         }
 
         // API
+        void deselect()
+        {
+            m_Right = m_Left;
+        }
+
+        void setup(const int _Left, const int _Right, const std::string& _Text)
+        {
+            m_Left  = gs_clamp(_Left, 0, (int)_Text.size());
+            m_Right = gs_clamp(_Right, 0, (int)_Text.size());
+        }
+
         void move_left(const std::string& _Text)
         {
-            Utf8LeftCursorPosition  = UTF8Cursor::move_cursor_left(Utf8LeftCursorPosition, _Text);
-            Utf8RightCursorPosition = Utf8LeftCursorPosition;
+            m_Left  = UTF8Cursor::move_cursor_left(m_Left, _Text);
+            m_Right = m_Left;
         }
 
         void move_right(const std::string& _Text)
         {
-            Utf8LeftCursorPosition  = UTF8Cursor::move_cursor_right(Utf8LeftCursorPosition, _Text);
-            Utf8RightCursorPosition = Utf8LeftCursorPosition;
+            m_Left  = UTF8Cursor::move_cursor_right(m_Left, _Text);
+            m_Right = m_Left;
         }
 
         void move_up(const std::string& _Text)
         {
-            Utf8LeftCursorPosition  = UTF8Cursor::move_cursor_up(Utf8LeftCursorPosition, _Text);
-            Utf8RightCursorPosition = Utf8LeftCursorPosition;
+            m_Left  = UTF8Cursor::move_cursor_up(m_Left, _Text);
+            m_Right = m_Left;
         }
 
         void move_down(const std::string& _Text)
         {
-            Utf8LeftCursorPosition  = UTF8Cursor::move_cursor_down(Utf8LeftCursorPosition, _Text);
-            Utf8RightCursorPosition = Utf8LeftCursorPosition;
+            m_Left  = UTF8Cursor::move_cursor_down(m_Left, _Text);
+            m_Right = m_Left;
         }
 
         void remove_selection(std::string& _Text)
         {
-            // remove selection
-            if(gs_abs(Utf8RightCursorPosition - Utf8LeftCursorPosition) > 0 && Utf8LeftCursorPosition >= 0 && Utf8RightCursorPosition >= 0)
-            {
-                int first = Utf8LeftCursorPosition;
-                int last  = gs_abs(UTF8Cursor::move_cursor_right(Utf8RightCursorPosition, _Text) - Utf8LeftCursorPosition);
+            if(!has_selection(_Text))
+                return;
 
-                if(first >= 0 && last < (int)_Text.size())
-                    _Text.erase(first, last);
+            int first = m_Left;
+            int last  = gs_abs(UTF8Cursor::move_cursor_right(m_Right, _Text) - m_Left);
 
-                Utf8RightCursorPosition = Utf8LeftCursorPosition;
-            }
+            if(first >= 0 && last < (int)_Text.size())
+                _Text.erase(first, last);
+
+            m_Right = m_Left;
         }
 
         void remove_single_symbol(std::string& _Text)
         {
-            int previousCursorPosition = Utf8LeftCursorPosition;
-            Utf8LeftCursorPosition     = UTF8Cursor::move_cursor_left(Utf8LeftCursorPosition, _Text);
-            Utf8RightCursorPosition    = Utf8LeftCursorPosition;
+            int previousCursorPosition = m_Left;
+            m_Left     = UTF8Cursor::move_cursor_left(m_Left, _Text);
+            m_Right    = m_Left;
 
-            if(previousCursorPosition - Utf8LeftCursorPosition > 0)
-                _Text.erase(Utf8LeftCursorPosition, previousCursorPosition - Utf8LeftCursorPosition);
+            if(previousCursorPosition - m_Left > 0)
+                _Text.erase(m_Left, previousCursorPosition - m_Left);
         }
 
-        void insert(std::string& _Text, const std::string& _Insertion)
+        void select_all(const std::string& _Text)
+        {
+            m_Left  = 0;
+            m_Right = (int)_Text.size();
+        }
+
+        void insert(const std::string& _Insertion, std::string& _Text)
         {
             remove_selection(_Text);
 
-            if(Utf8LeftCursorPosition >= 0 && Utf8LeftCursorPosition < _Text.size())
-            {
-                _Text.insert(Utf8LeftCursorPosition, _Insertion);
-                Utf8LeftCursorPosition  = UTF8Cursor::move_cursor_right(Utf8LeftCursorPosition, _Text);
-                Utf8RightCursorPosition = Utf8LeftCursorPosition;
-            }
+            if(m_Left < 0 || m_Left > _Text.size())
+                return;
+
+            _Text.insert(m_Left, _Insertion);
+            for(int i = 0; i < (int)_Insertion.size(); i++)
+                m_Left = UTF8Cursor::move_cursor_right(m_Left, _Text);
+            m_Right = m_Left;
+        }
+
+        bool has_selection(const std::string& _Text) const
+        {
+            return
+                gs_abs(m_Right - m_Left) > 0                 &&
+                (m_Left  >= 0 && m_Left  <= (int)_Text.size()) &&
+                (m_Right >= 0 && m_Right <= (int)_Text.size());
         }
 
     private:
-        int Utf8LeftCursorPosition {0};
-        int Utf8RightCursorPosition{0};
+        int m_Left {0};
+        int m_Right{0};
 
         // service methods
         static int move_cursor_left(const int& _Cursor, const std::string& _Text)
@@ -2440,8 +2468,14 @@ public:
         }
     };
 
-    int                              Utf8LeftCursorPosition {0};
-    int                              Utf8RightCursorPosition{0};
+    struct RenderingData
+    {
+        gs_vec2f                  CursorPosition;
+        std::optional<gs_2d_boxf> HoveredSymbolBoundingBox;
+        std::optional<int>        HoveredSymbolUtf8CursorPosition;
+    };
+
+    UTF8Cursor Cursor;
 
     Frenchie::Core::Clock::TimePoint CursorAnimtionTimer    {Frenchie::Core::Clock::TimePoint()};
     Frenchie::Core::Clock::TimePoint CursorMovementTimer    {Frenchie::Core::Clock::TimePoint()};
@@ -2463,10 +2497,12 @@ public:
         // measure text
         UIStyle      style = Helpers::render_request_node_style(_Controller, this);
         std::string& text  = *TextRef;
-        gs_2d_boxf   box   = _Controller->renderer()->calculate_bounding_box(text.begin(), text.end(), style.Font.size(), style.Font.font());
+        gs_vec2f     pos   = State.BoundingBox.Min + gs_vec2f(Margin);;
 
         // setup content box
-        ContentBox = gs_2d_boxf(ContentBox.Min, ContentBox.Max, box.Min, box.Max);
+        ContentBox = gs_2d_boxf(
+            pos,
+            pos + _Controller->renderer()->calculate_bounding_box(text.begin(), text.end(), style.Font.size(), style.Font.font()).size());
     }
 
     virtual void render (UIController* _Context) override
@@ -2487,52 +2523,44 @@ public:
         StringRenderingData.HoveredSymbolUtf8CursorPosition.reset();
 
         // render text
+        if(text.empty())
         {
-            if(text.empty())
-            {
-                // restore text rendering data
-                StringRenderingData.HoveredSymbolBoundingBox        = gs_2d_boxf(textPosition, textPosition);
-                StringRenderingData.HoveredSymbolUtf8CursorPosition = 0;
+            // restore text rendering data
+            StringRenderingData.HoveredSymbolBoundingBox        = gs_2d_boxf(textPosition, textPosition);
+            StringRenderingData.HoveredSymbolUtf8CursorPosition = 0;
 
-                // restore widget state
-                Utf8LeftCursorPosition  = 0;
-                Utf8RightCursorPosition = 0;
-            }
-            else
-            {
-                _Context->renderer()->push_text(
-                    textPosition,
-                    text.begin(),
-                    text.end(),
-                    style.Font.size(),
-                    style.Font.color(),
-                    _Context->renderer()->calculate_transform_matrix((float)depth()),
-                    style.Font.font(),
-                    false,
-                    [&](const gs_2d_boxf& _CurrentSymbolBoundingBox, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int&)
+            // restore widget state
+            Cursor.setup(0, 0, text);
+        }
+        else
+        {
+            // render text
+            _Context->renderer()->push_text(
+                textPosition,
+                text.begin(),
+                text.end(),
+                style.Font.size(),
+                style.Font.color(),
+                _Context->renderer()->calculate_transform_matrix((float)depth()),
+                style.Font.font(),
+                false,
+                [&](const gs_2d_boxf& _CurrentSymbolBoundingBox, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int&)
+                {
+                    // calculate hovered symbol position and bounding box
+                    if(_CurrentSymbolBoundingBox.contains(_Context->renderer()->get_cursor_postion()))
                     {
-                        // calculate hovered symbol position and bounding box
-                        if(_CurrentSymbolBoundingBox.contains(_Context->renderer()->get_cursor_postion()))
-                        {
-                            StringRenderingData.HoveredSymbolBoundingBox        = _CurrentSymbolBoundingBox;
-                            StringRenderingData.HoveredSymbolUtf8CursorPosition = _Utf8IteratorPosition;
-                        }
+                        StringRenderingData.HoveredSymbolBoundingBox        = _CurrentSymbolBoundingBox;
+                        StringRenderingData.HoveredSymbolUtf8CursorPosition = _Utf8IteratorPosition;
+                    }
 
-                        // calculate cursor geometrical position
-                        if(Utf8LeftCursorPosition == _Utf8IteratorPosition)
-                            StringRenderingData.CursorPosition = _CursorPosition;
-                    });
-            }
-
-            if(Utf8LeftCursorPosition > (int)text.size())
-                Utf8LeftCursorPosition = (int)text.size();
-
-            if(Utf8RightCursorPosition > (int)text.size())
-                Utf8RightCursorPosition = (int)text.size();
+                    // calculate cursor geometrical position
+                    if(Cursor.get_left() == _Utf8IteratorPosition)
+                        StringRenderingData.CursorPosition = _CursorPosition;
+                });
         }
 
         // render selection bounding box
-        if(Utf8LeftCursorPosition != Utf8RightCursorPosition && !text.empty())
+        if(Cursor.has_selection(text))
         {
             _Context->renderer()->push_text(
                 textPosition,
@@ -2545,13 +2573,13 @@ public:
                 true,
                 [&](const gs_2d_boxf&, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int& _Symbol)
                 {
-                    if(_Utf8IteratorPosition >= Utf8LeftCursorPosition   &&
-                        _Utf8IteratorPosition <= Utf8RightCursorPosition &&
-                        (Utf8LeftCursorPosition != Utf8RightCursorPosition))
+                    if(_Utf8IteratorPosition >= Cursor.get_left() && _Utf8IteratorPosition <= Cursor.get_right())
                     {
                         _Context->renderer()->push_rectangle_filled(
                             _CursorPosition,
-                            _CursorPosition + gs_vec2f((style.Font.font().contains_glyph(_Symbol) ? style.Font.font().retrieve_glyph(_Symbol).Advance * fontScale : 0.f), style.Font.size()),
+                            _CursorPosition + gs_vec2f(
+                                (style.Font.font().contains_glyph(_Symbol) ? style.Font.font().retrieve_glyph(_Symbol).Advance * fontScale : 0.f),
+                                style.Font.size()),
                             Helpers::gizmo_color(),
                             _Context->renderer()->calculate_transform_matrix((float)depth()));
                     }
@@ -2564,8 +2592,9 @@ public:
             _Context->renderer()->push_rectangle_filled(
                 StringRenderingData.HoveredSymbolBoundingBox.value().Min,
                 StringRenderingData.HoveredSymbolBoundingBox.value().Max,
-                gs_color_rgba(255, 0, 0, 128),
+                Helpers::gizmo_color(),
                 _Context->renderer()->calculate_transform_matrix((float)depth()));
+            StringRenderingData.HoveredSymbolBoundingBox.reset();
         }
 
         // render cursor
@@ -2594,6 +2623,140 @@ public:
                     _Context->renderer()->calculate_transform_matrix((float)depth()));
             }
         }
+    }
+
+    virtual void gizmos (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        UIScrollArea::gizmos(_Controller);
+    }
+
+    virtual void events (UIController* _Controller) override
+    {
+        if(_Controller == nullptr || TextRef == nullptr)
+        {
+            UIScrollArea::events(_Controller);
+            return;
+        }
+
+        const int cursorMovementInterval = 80; // TODO: this MUST BE a setting !!!
+
+        // deselect
+        if( Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Escape) ||
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            if(!StringRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
+            {
+                Cursor.deselect();
+                return;
+            }
+        }
+
+        // setup cursor postion
+        if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed() ||
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+        {
+            if(StringRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
+            {
+                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+                {
+                    Cursor.set_left(StringRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
+                    Cursor.set_right(StringRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
+                }
+
+                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+                    Cursor.set_right(StringRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
+            }
+
+            return;
+        }
+
+        // move cursor
+        if( Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow) ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow)    ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+        {
+            if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
+                Cursor.move_left(*TextRef);
+            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
+                Cursor.move_right(*TextRef);
+            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
+                Cursor.move_up(*TextRef);
+            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+                Cursor.move_down(*TextRef);
+            return;
+        }
+
+        if( Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow) ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow)    ||
+            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+        {
+            if(CursorMovementTimer == Frenchie::Core::Clock::TimePoint())
+            {
+                CursorMovementTimer = Frenchie::Core::Clock::tic();
+            }
+            else if(Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Milliseconds>(CursorMovementTimer, Frenchie::Core::Clock::tic()) > cursorMovementInterval)
+            {
+                if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
+                    Cursor.move_left(*TextRef);
+                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
+                    Cursor.move_right(*TextRef);
+                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
+                    Cursor.move_up(*TextRef);
+                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+                    Cursor.move_down(*TextRef);
+
+                CursorMovementTimer = Frenchie::Core::Clock::TimePoint();
+            }
+    
+            return;
+        }
+        // insert text
+        if(Frenchie::Application::ApplicationPlatformBackend::has_input_text())
+        {
+            Cursor.insert(Frenchie::Application::ApplicationPlatformBackend::input_text(), *TextRef);
+            return;
+        }
+
+        // remove single symbol
+        if(Frenchie::Application::ApplicationPlatformBackend::is_key_released(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Backspace))
+        {
+            if(Cursor.has_selection(*TextRef))
+                Cursor.remove_selection(*TextRef);
+            else
+                Cursor.remove_single_symbol(*TextRef);
+            return;
+        }
+
+        // select all
+        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed (ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_A))
+        {
+            Cursor.select_all(*TextRef);
+            return;
+        }
+
+        // copy
+        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_C))
+        {
+            Frenchie::Application::ApplicationPlatformBackend::set_clipboard_text(Cursor.get_selection(*TextRef));
+            return;
+        }
+
+        // paste
+        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
+            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_V))
+        {
+            Cursor.insert(Frenchie::Application::ApplicationPlatformBackend::get_clipboard_text(), *TextRef);
+            return;
+        }
+
+        UIScrollArea::events(_Controller);
     }
 };
 
@@ -2961,12 +3124,9 @@ public:
         if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
         {
             _Controller->foreach_node([&](UINode* _Node){_Node->Selected = false;});
+            
             if(hoveredNode != nullptr)
-            {
                 hoveredNode->Selected = true;
-
-                std::cout << "selected node " << hoveredNode->get_id() << "\n";
-            }
         }
 
         // reset events on idle
@@ -3004,8 +3164,11 @@ public:
         }
 
         // catch events of a hovered node
-        if(hoveredNode != nullptr)
+
+        if(UINode* eventsCatcher = hoveredNode != nullptr ? hoveredNode : find_selected_node(_Controller); eventsCatcher != nullptr)
         {
+            std::cout << "eventsCatcher " << eventsCatcher->get_id() << "\n";
+
             // reset all
             _Controller->foreach_node([&](UINode* _Node)
             {
@@ -3014,16 +3177,17 @@ public:
             });
 
             // setup new hover
-            hoveredNode->Hover = UINode::Hover_::Hover_Hovered;
-            hoveredNode->events(_Controller);
+            eventsCatcher->Hover = UINode::Hover_::Hover_Hovered;
+            eventsCatcher->events(_Controller);
 
             // pass focus
-            if((hoveredNode->Events != UINode::Events_::Events_None) ||
-                Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+            if((eventsCatcher->Events != UINode::Events_::Events_None)
+                || eventsCatcher->Selected
+                || Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
                 _Controller->foreach_node([&](UINode* _Node){_Node->Order = RenderingOrder_::RenderingOrder_Main;});
 
-                for(auto parent = hoveredNode; parent != nullptr; parent = parent->get_parent())
+                for(auto parent = eventsCatcher; parent != nullptr; parent = parent->get_parent())
                 {
                     if(parent->get_parent() == nullptr)
                         parent->Order = RenderingOrder_::RenderingOrder_Focus;
@@ -3063,6 +3227,22 @@ private:
         }
             
         return node;
+    }
+
+    UINode* find_selected_node(UIController* _Controller)
+    {
+        if(_Controller == nullptr)
+            return nullptr;
+
+        UINode* selected = nullptr;
+
+        _Controller->foreach_node([&](UINode* _Node)
+        {
+            if(selected == nullptr && _Node->Selected)
+                selected = _Node;
+        });
+
+        return selected;
     }
 };
 

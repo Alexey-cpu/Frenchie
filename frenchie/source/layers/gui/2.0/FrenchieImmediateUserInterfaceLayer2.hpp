@@ -72,7 +72,7 @@ namespace Frenchie
 
                 gs_color                        color() const { return Color; }
                 float                           size()  const { return gs_clamp(Size, 24.f, 64.f);}
-                ApplicationRenderingBackendFont font()  const { return Font;}
+                ApplicationRenderingBackendFont font()  const { return Font.is_null() ? Frenchie::Application::ApplicationRenderingBackend::get_default_font() : Font;}
 
             private:
                 gs_color                        Color {gs_color_rgb(255, 255, 255)};
