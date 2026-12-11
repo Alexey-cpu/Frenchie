@@ -608,6 +608,9 @@ namespace Frenchie
                 template<typename Type>
                 void input_scalar_slider(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
 
+                template<typename Type>
+                void input_scalar(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
+
             private:
                 mutable std::string                                    m_Text;
                 mutable UISkin                                         m_Skin;

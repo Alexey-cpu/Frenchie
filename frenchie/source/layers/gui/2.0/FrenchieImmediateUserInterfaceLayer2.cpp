@@ -1341,7 +1341,7 @@ public:
 
     virtual void gizmos (UIController* _Controller) override
     {
-        if(_Controller == nullptr || (Hover == UINodeHover_::UINodeHover_None))
+        if(_Controller == nullptr || ((Hover == UINodeHover_None) && !Selected))
             return;
 
         // render default gizmos
@@ -2241,7 +2241,7 @@ public:
                 (*TextRef).end(),
                 style.Font.size(),
                 style.Font.font(),
-                SymbolChanger).size() + get_maximum_font_size() * 2.f);
+                SymbolChanger).size());
     }
 
     virtual void render (UIController* _Controller) override
@@ -2390,7 +2390,11 @@ public:
             if(!Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(
                 Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter))
             {
-                Edited = false;
+                Edited   = false;
+            }
+            else
+            {
+                Selected = false;
             }
         }
         else if(!(Config & UIInputStringSettings_ReturnTrueOnEdit))
@@ -2996,6 +3000,8 @@ public:
         if(_Controller == nullptr)
             return;
 
+        Helpers::render_setup_button_style(_Controller);
+
         if(_Controller->begin_node<UIProgressBarDefault<Type>>(_ID))
         {
             UIProgressBarDefault<Type>* widget = _Controller->rendering_stack_top<UIProgressBarDefault<Type>>();
@@ -3096,6 +3102,8 @@ public:
     {
         if(_Controller == nullptr)
             return;
+
+        Helpers::render_setup_button_style(_Controller);
 
         if(_Controller->begin_node<UIProgressBarCircular<Type>>(_ID))
         {
@@ -3222,14 +3230,7 @@ public:
         if(_Controller == nullptr)
             return;
 
-        if(!_Controller->is_next_node_normal_style_overriden())
-            _Controller->next_normal_style(_Controller->skin().Buttons.NormalStyle);
-
-        if(!_Controller->is_next_node_hovered_style_overriden())
-            _Controller->next_hovered_style(_Controller->skin().Buttons.HoveredStyle);
-
-        if(!_Controller->is_next_node_pressed_style_overriden())
-            _Controller->next_pressed_style(_Controller->skin().Buttons.PressedStyle);
+        Helpers::render_setup_button_style(_Controller);
 
         if(_Controller->begin_node<UIInputScalarSlider<Type>>(_ID))
         {
@@ -3254,6 +3255,92 @@ private:
     bool       SliderMoved            {false};
     float      SliderPosition         {0.f};
     float      SliderPreviousPosition {0.f};
+};
+
+template<typename Type>
+class UIInputScalar : public UIInputString<false>
+{
+public:
+    UIInputScalar(const std::string_view _ID) : UIInputString<false>(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 256.f));
+        TextRef           = &Text;        
+    }
+
+    virtual ~UIInputScalar(){}
+
+    virtual void measure(UIController* _Controller) override
+    {
+        UIInputString<false>::measure(_Controller);
+    }
+
+    virtual void events(UIController* _Controller) override
+    {
+        if(_Controller == nullptr || Value == nullptr)
+            return;
+
+        UIInputString<false>::events(_Controller);
+
+        if(!Selected)
+        {
+            Text = Frenchie::Core::String::format(Format, *Value);
+
+            if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+            {
+                Pressed  = true;
+                Previous = *Value;
+            }
+
+            gs_vec2f delta = Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta();
+
+            if(Pressed)
+                *Value = gs_clamp<Type>(Previous + delta.x / State.BoundingBox.width() * (Maximum - Minimum), Minimum, Maximum);
+
+            if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+            {
+                Pressed = false;
+                *Value  = gs_clamp(Frenchie::Core::String::from_string<Type>(Text), Minimum, Maximum);
+            }
+        }
+        else
+        {
+            *Value = gs_clamp(Frenchie::Core::String::from_string<Type>(Text), Minimum, Maximum);
+        }
+    }
+
+    static void create(UIController* _Controller, std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::string& _Format)
+    {
+        if(_Controller == nullptr)
+            return;
+
+        Helpers::render_setup_button_style(_Controller);
+
+        if(_Controller->begin_node<UIInputScalar<Type>>(_ID))
+        {
+            UIInputScalar<Type>* widget = _Controller->rendering_stack_top<UIInputScalar<Type>>();
+            widget->Value     = _Input;
+            widget->Minimum   = _Min;
+            widget->Maximum   = _Max;
+            widget->Delta     = _Delta;
+            widget->Format    = _Format;
+            widget->Settings &= ~UINodeSettings_Movable;
+            widget->Settings &= ~UINodeSettings_Resizable;
+            widget->Settings &= ~UINodeSettings_Singletone;
+            widget->Settings |= UINodeSettings_SelectOnDoubleClick;
+            widget->Config   |= UIInputStringSettings_ReturnTrueOnEnter | UIInputStringSettings_StopEditOnEscape;
+            _Controller->end_node<UIInputScalar<Type>>();
+        }
+    }
+
+private:
+    Type*       Value   {nullptr};
+    Type        Minimum {(Type)0};
+    Type        Maximum {(Type)1};
+    Type        Previous{(Type)0};
+    int         Delta   {1};
+    std::string Text;
+    std::string Format;
+    bool        Pressed{false};
 };
 
 // systems
@@ -3289,7 +3376,7 @@ public:
         }
 
         // reset events on idle
-        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down() &&
+        if( !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down() &&
             !Frenchie::Application::ApplicationPlatformBackend::is_key_down())
         {
             _Controller->foreach_node([&](UINode* _Node)
@@ -3310,7 +3397,7 @@ public:
             _Controller->foreach_node(
                 [&](UINode* _Node)
                 {
-                    if(_Node->Events != UINodeEvents_None)
+                    if(_Node->Events != UINodeEvents_None || _Node->Selected)
                         eventsCatcher = _Node;
                 });
 
@@ -4038,7 +4125,6 @@ bool UIController::input_string_singleline(const std::string_view _ID, std::stri
 #define Type float
 template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4046,7 +4132,6 @@ template<> void UIController::progressbar_default<Type>(std::string_view _ID, Ty
 #define Type double
 template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4054,7 +4139,6 @@ template<> void UIController::progressbar_default<Type>(std::string_view _ID, Ty
 #define Type long double
 template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4062,7 +4146,6 @@ template<> void UIController::progressbar_default<Type>(std::string_view _ID, Ty
 #define Type int
 template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4070,7 +4153,6 @@ template<> void UIController::progressbar_default<Type>(std::string_view _ID, Ty
 #define Type short
 template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4078,7 +4160,6 @@ template<> void UIController::progressbar_default<Type>(std::string_view _ID, Ty
 #define Type unsigned short
 template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4086,7 +4167,6 @@ template<> void UIController::progressbar_default<Type>(std::string_view _ID, Ty
 #define Type unsigned int
 template<> void UIController::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarDefault<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4094,7 +4174,6 @@ template<> void UIController::progressbar_default<Type>(std::string_view _ID, Ty
 #define Type float
 template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4102,7 +4181,6 @@ template<> void UIController::progressbar_circular<Type>(std::string_view _ID, T
 #define Type double
 template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4110,7 +4188,6 @@ template<> void UIController::progressbar_circular<Type>(std::string_view _ID, T
 #define Type long double
 template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4118,7 +4195,6 @@ template<> void UIController::progressbar_circular<Type>(std::string_view _ID, T
 #define Type int
 template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4126,7 +4202,6 @@ template<> void UIController::progressbar_circular<Type>(std::string_view _ID, T
 #define Type short
 template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4134,7 +4209,6 @@ template<> void UIController::progressbar_circular<Type>(std::string_view _ID, T
 #define Type unsigned short
 template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4142,7 +4216,6 @@ template<> void UIController::progressbar_circular<Type>(std::string_view _ID, T
 #define Type unsigned int
 template<> void UIController::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
 {
-    Helpers::render_setup_progress_style(this);
     UIProgressBarCircular<Type>::create(this, _ID, _Input, _Min, _Max);
 }
 #undef Type
@@ -4150,7 +4223,6 @@ template<> void UIController::progressbar_circular<Type>(std::string_view _ID, T
 #define Type float
 template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
 {
-    Helpers::render_setup_button_style(this);
     UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
 }
 #undef Type
@@ -4158,7 +4230,6 @@ template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Ty
 #define Type double
 template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
 {
-    Helpers::render_setup_button_style(this);
     UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
 }
 #undef Type
@@ -4166,7 +4237,6 @@ template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Ty
 #define Type long double
 template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
 {
-    Helpers::render_setup_button_style(this);
     UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
 }
 #undef Type
@@ -4174,7 +4244,6 @@ template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Ty
 #define Type int
 template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
 {
-    Helpers::render_setup_button_style(this);
     UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
 }
 #undef Type
@@ -4182,7 +4251,6 @@ template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Ty
 #define Type short
 template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
 {
-    Helpers::render_setup_button_style(this);
     UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
 }
 #undef Type
@@ -4190,7 +4258,6 @@ template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Ty
 #define Type unsigned short
 template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
 {
-    Helpers::render_setup_button_style(this);
     UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
 }
 #undef Type
@@ -4198,8 +4265,56 @@ template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Ty
 #define Type unsigned int
 template<> void UIController::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
 {
-    Helpers::render_setup_button_style(this);
     UIInputScalarSlider<Type>::create(this, _ID, _Input, _Min, _Max, _Delta);
+}
+#undef Type
+
+#define Type float
+template<> void UIController::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalar<Type>::create(this, _ID, _Input, _Min, _Max, _Delta, "%f");
+}
+#undef Type
+
+#define Type double
+template<> void UIController::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalar<Type>::create(this, _ID, _Input, _Min, _Max, _Delta, "%.4f");
+}
+#undef Type
+
+#define Type long double
+template<> void UIController::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalar<Type>::create(this, _ID, _Input, _Min, _Max, _Delta, "%.4f");
+}
+#undef Type
+
+#define Type int
+template<> void UIController::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalar<Type>::create(this, _ID, _Input, _Min, _Max, _Delta, "%d");
+}
+#undef Type
+
+#define Type short
+template<> void UIController::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalar<Type>::create(this, _ID, _Input, _Min, _Max, _Delta, "%d");
+}
+#undef Type
+
+#define Type unsigned short
+template<> void UIController::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalar<Type>::create(this, _ID, _Input, _Min, _Max, _Delta, "%u");
+}
+#undef Type
+
+#define Type unsigned int
+template<> void UIController::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalar<Type>::create(this, _ID, _Input, _Min, _Max, _Delta, "%d");
 }
 #undef Type
 
