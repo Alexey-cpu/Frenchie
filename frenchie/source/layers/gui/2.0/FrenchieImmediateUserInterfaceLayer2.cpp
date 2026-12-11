@@ -3885,6 +3885,8 @@ bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
 
 void UIController::input_string_mutiline(const std::string_view _ID, std::string* _Input)
 {
+    Helpers::render_setup_button_style(this);
+    
     if(begin_node<UIInputString>(_ID))
     {
         UIInputString* widget = rendering_stack_top<UIInputString>();
