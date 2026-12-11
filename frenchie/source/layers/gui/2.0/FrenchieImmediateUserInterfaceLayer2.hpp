@@ -233,7 +233,8 @@ namespace Frenchie
 
                 UINodeSettings_ResizeToContentHorizontally = 1 << 13,
                 UINodeSettings_ResizeToContentVertically   = 1 << 14,
-                UINodeSettings_Custom                      = 1 << 15,
+                
+                UINodeSettings_SelectOnDoubleClick         = 1 << 15,
                 
                 UINodeSettings_Defaults                    =
                     UINodeSettings_Movable

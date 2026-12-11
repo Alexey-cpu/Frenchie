@@ -3274,12 +3274,18 @@ public:
         UINode* hoveredNode = find_hovered_node(_Controller);
 
         // select hovered node on click
-        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed() ||
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_double_clicked())
         {
             _Controller->foreach_node([&](UINode* _Node){_Node->Selected = false;});
             
             if(hoveredNode != nullptr)
-                hoveredNode->Selected = true;
+            {
+                hoveredNode->Selected =
+                    (hoveredNode->Settings & UINodeSettings_SelectOnDoubleClick) ?
+                        Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_double_clicked() :
+                            true;
+            }
         }
 
         // reset events on idle
