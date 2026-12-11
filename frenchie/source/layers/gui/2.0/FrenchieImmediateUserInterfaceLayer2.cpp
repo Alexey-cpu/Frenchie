@@ -1916,6 +1916,23 @@ public:
 
     virtual void gizmos (UIController* _Controller) override{(void)_Controller;}
     virtual void events (UIController* _Controller) override{(void)_Controller;}
+
+    static void create(UIController* _Controller, std::string_view _ID, std::string_view _Text, const int _MaximumSymbolsCount)
+    {
+        if(_Controller == nullptr)
+            return;
+
+        Helpers::render_setup_labels_style(_Controller);
+
+        if(_Controller->begin_node<UILabel>(_ID))
+        {
+            UILabel* widget = _Controller->rendering_stack_top<UILabel>();
+            widget->Text                = _Text;
+            widget->MaximumSymbolsCount = _MaximumSymbolsCount;
+            widget->Settings            = UINodeSettings_None;
+            _Controller->end_node<UILabel>();
+        }
+    }
     
     std::string_view Text               {std::string_view()};
     int              MaximumSymbolsCount{gs_huge<int>()};
@@ -1988,6 +2005,25 @@ public:
 
         Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
         UINode::events(_Controller);
+    }
+
+    static bool create(UIController* _Controller, std::string_view _ID, std::string_view _Label)
+    {
+        if(_Controller == nullptr)
+            return false;
+
+        Helpers::render_setup_button_style(_Controller);
+
+        if(_Controller->begin_node<UIPushButton>(_ID))
+        {
+            UIPushButton* widget = _Controller->rendering_stack_top<UIPushButton>();
+            widget->Label    = _Label;
+            widget->Settings = UINodeSettings_None;
+            _Controller->end_node<UIPushButton>();
+            return widget->Clicked;
+        }
+
+        return false;
     }
 
     bool             Clicked{false};
@@ -2077,6 +2113,25 @@ public:
         UINode::events(_Controller);
     }
 
+    static bool create(UIController* _Controller, std::string_view _ID, bool* _Checked)
+    {
+        if(_Controller == nullptr)
+            return false;
+
+        Helpers::render_setup_button_style(_Controller);
+
+        if(_Controller->begin_node<UICheckBox>(_ID))
+        {
+            UICheckBox* widget = _Controller->rendering_stack_top<UICheckBox>();
+            widget->Checked  = _Checked;
+            widget->Settings = UINodeSettings_None;
+            _Controller->end_node<UICheckBox>();
+            return widget->Checked != nullptr && *widget->Checked;
+        }
+
+        return false;
+    }
+
     bool* Checked{nullptr};
 };
 
@@ -2121,6 +2176,25 @@ public:
                 style.Border.radius(),
                 style.Background.texture());
         }
+    }
+
+    static bool create(UIController* _Controller, std::string_view _ID, bool* _Checked)
+    {
+        if(_Controller == nullptr)
+            return false;
+
+        Helpers::render_setup_button_style(_Controller);
+
+        if(_Controller->begin_node<UIRadioButton>(_ID))
+        {
+            UIRadioButton* widget = _Controller->rendering_stack_top<UIRadioButton>();
+            widget->Checked  = _Checked;
+            widget->Settings = UINodeSettings_None;
+            _Controller->end_node<UIRadioButton>();
+            return widget->Checked != nullptr && *widget->Checked;
+        }
+
+        return false;
     }
 };
 
@@ -2197,6 +2271,25 @@ public:
                 style.Border.radius(),
                 style.Background.texture());
         }
+    }
+
+    static bool create(UIController* _Controller, std::string_view _ID, bool* _Checked)
+    {
+        if(_Controller == nullptr)
+            return false;
+
+        Helpers::render_setup_button_style(_Controller);
+
+        if(_Controller->begin_node<UISliderButton>(_ID))
+        {
+            UISliderButton* widget = _Controller->rendering_stack_top<UISliderButton>();
+            widget->Checked  = _Checked;
+            widget->Settings = UINodeSettings_None;
+            _Controller->end_node<UISliderButton>();
+            return widget->Checked != nullptr && *widget->Checked;
+        }
+
+        return false;
     }
 };
 
@@ -2929,6 +3022,32 @@ public:
     {
         return Config & UIInputStringSettings_Password ? '*' : _Symbol;
     };
+
+    static bool create(
+        UIController* _Controller,
+        std::string_view _ID,
+        std::string* _Input,
+        const int _Settings,
+        bool (*_Filter)(const unsigned int))
+    {
+        if(_Controller == nullptr)
+            return false;
+
+        Helpers::render_setup_inputs_style(_Controller);
+
+        if(_Controller->begin_node<UIInputString<Multiline>>(_ID))
+        {
+            UIInputString<Multiline>* widget = _Controller->rendering_stack_top<UIInputString<Multiline>>();
+            widget->TextRef  = _Input;
+            widget->Config   = _Settings;
+            widget->Filter   = _Filter;
+            widget->Settings = UINodeSettings_None;
+            _Controller->end_node<UIInputString<Multiline>>();
+            return widget->Edited;
+        }
+
+        return false;
+    }
 };
 
 // UIProgressBarDefault
@@ -3999,116 +4118,37 @@ void UIController::end_grid_place()
 
 void UIController::label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount)
 {
-    Helpers::render_setup_labels_style(this);
-
-    if(begin_node<UILabel>(_ID))
-    {
-        UILabel* widget = rendering_stack_top<UILabel>();
-        widget->Text                = absorb_text(_Text);
-        widget->MaximumSymbolsCount = _MaximumSymbolsCount;
-        widget->Settings            = UINodeSettings_None;
-        end_node<UILabel>();
-    }
+    UILabel::create(this, _ID, absorb_text(_Text), _MaximumSymbolsCount);
 }
 
 bool UIController::push_button(const std::string_view _ID, const std::string& _Label)
 {
-    Helpers::render_setup_button_style(this);
-
-    if(begin_node<UIPushButton>(_ID))
-    {
-        UIPushButton* widget = rendering_stack_top<UIPushButton>();
-        widget->Label    = absorb_text(_Label);
-        widget->Settings = UINodeSettings_None;
-        end_node<UIPushButton>();
-        return widget != nullptr && widget->Clicked;
-    }
-
-    return false;
+    return UIPushButton::create(this, _ID, absorb_text(_Label));
 }
 
 bool UIController::check_box(const std::string_view _ID, bool* _Checked)
 {
-    Helpers::render_setup_button_style(this);
-
-    if(begin_node<UICheckBox>(_ID))
-    {
-        UICheckBox* widget = rendering_stack_top<UICheckBox>();
-        widget->Checked  = _Checked;
-        widget->Settings = UINodeSettings_None;
-        end_node<UICheckBox>();
-        return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
-    }
-
-    return false;
+    return UICheckBox::create(this, _ID, _Checked);
 }
 
 bool UIController::radio_button(const std::string_view _ID, bool* _Checked)
 {
-    Helpers::render_setup_button_style(this);
-
-    if(begin_node<UIRadioButton>(_ID))
-    {
-        UIRadioButton* widget = rendering_stack_top<UIRadioButton>();
-        widget->Checked  = _Checked;
-        widget->Settings = UINodeSettings_None;
-        end_node<UIRadioButton>();
-        return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
-    }
-
-    return false;
+    return UIRadioButton::create(this, _ID, _Checked);
 }
 
 bool UIController::slider_button(const std::string_view _ID, bool* _Checked)
 {
-    Helpers::render_setup_button_style(this);
-
-    if(begin_node<UISliderButton>(_ID))
-    {
-        UISliderButton* widget = rendering_stack_top<UISliderButton>();
-        widget->Checked  = _Checked;
-        widget->Settings = UINodeSettings_None;
-        end_node<UISliderButton>();
-        return widget != nullptr && (widget->Checked != nullptr && *widget->Checked);
-    }
-
-    return false;
+    return UISliderButton::create(this, _ID, _Checked);
 }
 
 bool UIController::input_string_mutiline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
 {
-    Helpers::render_setup_inputs_style(this);
-    
-    if(begin_node<UIInputString<true>>(_ID))
-    {
-        UIInputString<true>* widget = rendering_stack_top<UIInputString<true>>();
-        widget->TextRef  = _Input;
-        widget->Config   = _Settings;
-        widget->Filter   = _Filter;
-        widget->Settings = UINodeSettings_None;
-        end_node<UIInputString<false>>();
-        return widget->Edited;
-    }
-
-    return false;
+    return UIInputString<true>::create(this, _ID, _Input, _Settings, _Filter);
 }
 
 bool UIController::input_string_singleline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
 {
-    Helpers::render_setup_inputs_style(this);
-    
-    if(begin_node<UIInputString<false>>(_ID))
-    {
-        UIInputString<false>* widget = rendering_stack_top<UIInputString<false>>();
-        widget->TextRef  = _Input;
-        widget->Config   = _Settings;
-        widget->Filter   = _Filter;
-        widget->Settings = UINodeSettings_None;
-        end_node<UIInputString<false>>();
-        return widget->Edited;
-    }
-
-    return false;
+    return UIInputString<false>::create(this, _ID, _Input, _Settings, _Filter);
 }
 
 #define Type float
