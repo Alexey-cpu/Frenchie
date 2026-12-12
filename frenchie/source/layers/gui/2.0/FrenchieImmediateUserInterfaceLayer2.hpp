@@ -586,6 +586,10 @@ namespace Frenchie
                 bool is_current_node_key_clicked(const UINode* _Node = nullptr);
                 bool is_current_node_key_down(const UINode* _Node = nullptr);
 
+                gs_2d_boxf current_bounding_box(const UINode* _Node = nullptr) const;
+                gs_vec2f   current_maximum_size(const UINode* _Node = nullptr) const;
+                gs_vec2f   current_minimum_size(const UINode* _Node = nullptr) const;
+
                 std::shared_ptr<RenderingQueue2D>& renderer() const
                 {
                     if(m_Renderer == nullptr)
@@ -640,8 +644,14 @@ namespace Frenchie
                 void end_menu();
 
                 // widgets
-                void label(const std::string_view _ID, const std::string& _Text = "Default text", const int _MaximumSymbolsCount = gs_huge<int>());
+                void label(
+                    const std::string_view _ID,
+                    const std::string&     _Text           = "Default text",
+                    const int              _MaximumSymbols = gs_huge<int>());
+                
                 bool push_button  (const std::string_view _ID, const std::string& _Label = "Button");
+                bool menu_button  (const std::string_view _ID, const std::string& _Label = "Button");
+
                 bool check_box    (const std::string_view _ID, bool* _Checked);
                 bool radio_button (const std::string_view _ID, bool* _Checked);
                 bool slider_button(const std::string_view _ID, bool* _Checked);
@@ -670,6 +680,9 @@ namespace Frenchie
                 template<typename Type>
                 void input_scalar(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
 
+                std::pair<int, int> absorb_text(const std::string_view _Text);
+                std::string_view request_text(const std::pair<int, int>&);
+
             private:
                 mutable std::string                                    m_Text;
                 mutable UISkin                                         m_Skin;
@@ -679,8 +692,6 @@ namespace Frenchie
                 mutable std::vector<UINode*>                           m_Tree;
                 mutable std::vector<std::shared_ptr<UISystem>>         m_Systems;
                 mutable std::shared_ptr<RenderingQueue2D>              m_Renderer;
-
-                std::string_view absorb_text(const std::string_view _Text);
             };
         }
 

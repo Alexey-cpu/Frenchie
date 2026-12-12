@@ -1895,9 +1895,10 @@ public:
     {
         if(_Controller == nullptr) return;
 
-        UIStyle    textStyle       = Helpers::render_request_node_style(_Controller, this);
-        gs_2d_boxf textBoundingBox = _Controller->renderer()->calculate_bounding_box(Text.begin(), Text.end(), textStyle.Font.size(), textStyle.Font.font());
-        float      textLineHeight  = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+        std::string_view text            = _Controller->request_text(Text);
+        UIStyle          textStyle       = Helpers::render_request_node_style(_Controller, this);
+        gs_2d_boxf       textBoundingBox = _Controller->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+        float            textLineHeight  = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
 
         MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
         MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
@@ -1909,13 +1910,14 @@ public:
         if(_Controller == nullptr)
             return;
 
-        UIStyle    textStyle = Helpers::render_request_node_style(_Controller, this);
-        gs_2d_boxf textBoundingBox = _Controller->renderer()->calculate_bounding_box(Text.begin(), Text.end(), textStyle.Font.size(), textStyle.Font.font());
+        std::string_view text            = _Controller->request_text(Text);
+        UIStyle          textStyle       = Helpers::render_request_node_style(_Controller, this);
+        gs_2d_boxf       textBoundingBox = _Controller->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
 
         _Controller->renderer()->push_text_wrapped(
             gs_vec2f(State.BoundingBox.Min.x, State.BoundingBox.center().y - textBoundingBox.height() * 0.5f),
-            Text.begin(),
-            Text.end(),
+            text.begin(),
+            text.end(),
             MaximumSymbolsCount,
             textStyle.Font.size(),
             textStyle.Font.color(),
@@ -1926,7 +1928,7 @@ public:
     virtual void gizmos (UIController* _Controller) override{(void)_Controller;}
     virtual void events (UIController* _Controller) override{(void)_Controller;}
 
-    static void create(UIController* _Controller, std::string_view _ID, std::string_view _Text, const int _MaximumSymbolsCount)
+    static void create(UIController* _Controller, std::string_view _ID, std::pair<int, int> _Text, const int _MaximumSymbolsCount)
     {
         if(_Controller == nullptr)
             return;
@@ -1943,8 +1945,8 @@ public:
         }
     }
     
-    std::string_view Text               {std::string_view()};
-    int              MaximumSymbolsCount{gs_huge<int>()};
+    std::pair<int, int> Text               {std::pair<int, int>()};
+    int                 MaximumSymbolsCount{gs_huge<int>()};
 };
 
 // UIPushButton
@@ -1985,9 +1987,11 @@ public:
             style.Background.texture());
 
         // text
+        auto label = _Controller->request_text(Label);
+
         gs_2d_boxf textBoundingBox = _Controller->renderer()->calculate_bounding_box(
-            Label.begin(),
-            Label.end(),
+            label.begin(),
+            label.end(),
             style.Font.size(),
             style.Font.font());
 
@@ -1996,8 +2000,8 @@ public:
                 State.BoundingBox.center() - textBoundingBox.size() * 0.5f,
                 State.BoundingBox.Min + style.Border.width(),
                 State.BoundingBox.Max - style.Border.width()),
-            Label.begin(),
-            Label.end(),
+            label.begin(),
+            label.end(),
             State.BoundingBox,
             style.Font.size(),
             style.Font.color(),
@@ -2016,7 +2020,7 @@ public:
         UINode::events(_Controller);
     }
 
-    static bool create(UIController* _Controller, std::string_view _ID, std::string_view _Label)
+    static bool create(UIController* _Controller, std::string_view _ID, std::pair<int, int> _Label)
     {
         if(_Controller == nullptr)
             return false;
@@ -2035,8 +2039,95 @@ public:
         return false;
     }
 
-    bool             Clicked{false};
-    std::string_view Label;
+    bool                Clicked{false};
+    std::pair<int, int> Label;
+};
+
+// UIMenuButton
+class UIMenuButton : public UIPushButton
+{
+public:
+    UIMenuButton(const std::string_view _ID) : UIPushButton(_ID){}
+    virtual ~UIMenuButton(){}
+
+    virtual void layout (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        std::string_view text            = _Controller->request_text(Label);
+        UIStyle          textStyle       = Helpers::render_request_node_style(_Controller, this);
+        gs_2d_boxf       textBoundingBox = _Controller->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+        float            textLineHeight  = Helpers::compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+        MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
+    }
+
+    virtual void render (UIController* _Controller) override
+    {
+        if(_Controller == nullptr)
+            return;
+
+        auto label = _Controller->request_text(Label);
+        auto style = Helpers::render_request_node_style(_Controller, this);
+
+        // fill
+        _Controller->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // text
+        gs_2d_boxf textBoundingBox = _Controller->renderer()->calculate_bounding_box(
+            label.begin(),
+            label.end(),
+            style.Font.size(),
+            style.Font.font());
+
+        _Controller->renderer()->push_text_wrapped(
+            gs_clamp(
+                gs_vec2f(State.BoundingBox.Min.x, (State.BoundingBox.center() - textBoundingBox.size() * 0.5f).y),
+                State.BoundingBox.Min + style.Border.width(),
+                State.BoundingBox.Max - style.Border.width()),
+            label.begin(),
+            label.end(),
+            State.BoundingBox,
+            style.Font.size(),
+            style.Font.color(),
+            _Controller->renderer()->calculate_transform_matrix((float)depth()),
+            style.Font.font());
+    }
+
+    virtual void gizmos (UIController* _Controller) override{(void)_Controller;}
+
+    virtual void events (UIController* _Controller) override{(void)_Controller;}
+
+    static bool  create (UIController* _Controller, std::string_view _ID, std::pair<int, int> _Label)
+    {
+        if(_Controller == nullptr)
+            return false;
+
+        Helpers::render_setup_button_style(_Controller);
+
+        if(_Controller->begin_node<UIMenuButton>(_ID))
+        {
+            UIMenuButton* widget = _Controller->rendering_stack_top<UIMenuButton>();
+            widget->Label    = _Label;
+            widget->Settings = UINodeSettings_None;
+            _Controller->end_node<UIMenuButton>();
+            return widget->Clicked;
+        }
+
+        return false;
+    }
+
+    bool                Clicked{false};
+    std::pair<int, int> Label;
 };
 
 // UICheckButton
@@ -4237,6 +4328,24 @@ bool UIController::is_current_node_key_down(const UINode* _Node)
     return is_current_node_mouse_hovered(node) && Frenchie::Application::ApplicationPlatformBackend::is_key_down();
 }
 
+gs_2d_boxf UIController::current_bounding_box(const UINode* _Node) const
+{
+    const UINode* node = _Node != nullptr ? _Node : rendering_stack_top();
+    return node != nullptr ? node->State.BoundingBox : gs_2d_boxf();
+}
+
+gs_vec2f   UIController::current_maximum_size(const UINode* _Node) const
+{
+    const UINode* node = _Node != nullptr ? _Node : rendering_stack_top();
+    return node != nullptr ? node->MaximumSize : gs_vec2f();
+}
+
+gs_vec2f   UIController::current_minimum_size(const UINode* _Node) const
+{
+    const UINode* node = _Node != nullptr ? _Node : rendering_stack_top();
+    return node != nullptr ? node->MinimumSize : gs_vec2f();
+}
+
 void UIController::setup_node(UINode* _Node, const int _Settings)
 {
     // setup settings
@@ -4337,42 +4446,60 @@ bool UIController::begin_popup(const std::string_view _ID, bool _Show, bool _Hid
 {
     if(auto node = request_node<UIPopup>(_ID); node != nullptr)
     {
+        if(_Show) node->Shown = true;
+        if(_Hide) node->Shown = false;
+
         if(!node->Shown)
             node->disable();
         else
             node->enable();
-    }
 
-    if(begin_node<UIPopup>(_ID, _Settings))
-    {
-        if(UIPopup* node = rendering_stack_top<UIPopup>(); node != nullptr)
-        {
-            if(_Show) node->Shown = true;
-            if(_Hide) node->Shown = false;
-        }
-
-        return true;
+        if(begin_node<UIPopup>(_ID, _Settings | UINodeSettings_Singletone))
+            return true;
     }
 
     return false;
+}
+
+void UIController::end_popup()
+{
+    end_node<UIPopup>();
 }
 
 bool UIController::begin_menu(const std::string_view _ID)
 {
     if(rendering_stack_top())
     {
-        if(begin_scroll_area(
+        UIPopup* popup = rendering_stack_top<UIPopup>();
+
+        menu_button(std::string(_ID).append("/Button"), std::string(_ID));
+
+        gs_2d_boxf box = current_bounding_box(rendered_stack_top());
+
+        next_position(
+            popup ?
+                gs_vec2f(box.Min.x + box.width(), box.Min.y) :
+                    gs_vec2f(box.Min.x + box.width(), box.Max.y));        
+
+        if(begin_popup(
             _ID,
+              is_current_node_mouse_hovered(rendered_stack_top()),
+              Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked(),
               UINodeSettings_ResizeToContentHorizontally
-            | UINodeSettings_ResizeToContentVertically))
+            | UINodeSettings_ScrollableByWheel
+            | UINodeSettings_ScrollableByArrows))
         {
-            end_scroll_area();
+            return true;
         }
+        
+        return false;
     }
     else
     {
-        if(begin_scroll_area(
+        if(begin_popup(
             _ID,
+            true,
+            false,
               UINodeSettings_ResizeToContentHorizontally
             | UINodeSettings_ScrollableByWheel
             | UINodeSettings_ScrollableByArrows))
@@ -4386,12 +4513,7 @@ bool UIController::begin_menu(const std::string_view _ID)
 
 void UIController::end_menu()
 {
-    end_scroll_area();
-}
-
-void UIController::end_popup()
-{
-    end_node<UIPopup>();
+    end_popup();
 }
 
 void UIController::label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount)
@@ -4402,6 +4524,11 @@ void UIController::label(const std::string_view _ID, const std::string& _Text, c
 bool UIController::push_button(const std::string_view _ID, const std::string& _Label)
 {
     return UIPushButton::create(this, _ID, absorb_text(_Label));
+}
+
+bool UIController::menu_button(const std::string_view _ID, const std::string& _Label)
+{
+    return UIMenuButton::create(this, _ID, absorb_text(_Label));
 }
 
 bool UIController::check_box(const std::string_view _ID, bool* _Checked)
@@ -4625,11 +4752,16 @@ template<> void UIController::input_scalar<Type>(std::string_view _ID, Type* _In
 }
 #undef Type
 
-std::string_view UIController::absorb_text(const std::string_view _Text)
+std::pair<int, int> UIController::absorb_text(const std::string_view _Text)
 {
     size_t start = m_Text.size();
     m_Text.append(_Text);
-    return std::string_view(&m_Text[start], m_Text.size() - start);
+    return {(int)start, (int)(m_Text.size() - start)};
+}
+
+std::string_view UIController::request_text(const std::pair<int, int>& _Range)
+{
+    return std::string_view(&m_Text[_Range.first], _Range.second);
 }
 
 std::shared_ptr<Frenchie::Application::UserInterface::UIController> Frenchie::Application::GUI()
