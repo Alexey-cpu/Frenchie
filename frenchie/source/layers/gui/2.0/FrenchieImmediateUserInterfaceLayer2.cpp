@@ -3587,11 +3587,12 @@ public:
             hoveredNode->Hover = UINodeHover_Hovered;
 
         // select hovered node on click
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+            _Controller->foreach_node([&](UINode* _Node){_Node->Selected = false;});
+
         if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() ||
             Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_double_clicked())
-        {
-            _Controller->foreach_node([&](UINode* _Node){_Node->Selected = false;});
-            
+        {            
             if(hoveredNode != nullptr && (hoveredNode->Settings & UINodeSettings_Selectable))
             {
                 hoveredNode->Selected =
@@ -3608,9 +3609,7 @@ public:
             _Controller->foreach_node([&](UINode* _Node)
             {
                 if(!_Node->Selected)
-                    return;
-
-                _Node->Events = UINodeEvents_None;
+                    _Node->Events = UINodeEvents_None;
             });
         }
 
