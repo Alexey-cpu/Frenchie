@@ -13,14 +13,6 @@ namespace Frenchie
     {
         namespace UserInterface
         {
-            enum RenderingOrder_ : int
-            {
-                RenderingOrder_Main,
-                RenderingOrder_Focus,
-                RenderingOrder_Modal,
-                RenderingOrder_Popup
-            };
-
             class Helpers final
             {
             public:
@@ -1099,6 +1091,11 @@ UINode* UINode::get_scope() const
     return Scope;
 }
 
+int UINode::get_order() const
+{
+    return Order.has_value() ? Order.value() : UINodeRenderingOrder_Main;
+}
+
 std::string_view UINode::get_id() const
 {
     return ID;
@@ -1112,6 +1109,12 @@ void UINode::set_parent(UINode* _Parent)
 void UINode::set_scope(UINode* _Parent)
 {
     Scope = _Parent;
+}
+
+void UINode::set_order(const int _Order)
+{
+    if(!Order.has_value())
+        Order = _Order;
 }
 
 // Layouts
@@ -3133,7 +3136,7 @@ public:
             widget->TextRef  = _Input;
             widget->Config   = _Settings;
             widget->Filter   = _Filter;
-            widget->Settings = UINodeSettings_None;
+            widget->Settings = UINodeSettings_Selectable;
             _Controller->end_node<UIInputString<Multiline>>();
             return widget->Edited;
         }
@@ -3491,6 +3494,9 @@ public:
 
     virtual void measure(UIController* _Controller) override
     {
+        if(!Selected && Value != nullptr)
+            Text = Frenchie::Core::String::format(Format, *Value);
+
         UIInputString<false>::measure(_Controller);
     }
 
@@ -3543,8 +3549,7 @@ public:
             widget->Maximum   = _Max;
             widget->Delta     = _Delta;
             widget->Format    = _Format;
-            widget->Settings  = UINodeSettings_None;
-            widget->Settings |= UINodeSettings_SelectOnDoubleClick;
+            widget->Settings  = UINodeSettings_Selectable;
             widget->Config   |= UIInputStringSettings_ReturnTrueOnEnter | UIInputStringSettings_StopEditOnEscape;
             _Controller->end_node<UIInputScalar<Type>>();
         }
@@ -3582,12 +3587,12 @@ public:
             hoveredNode->Hover = UINodeHover_Hovered;
 
         // select hovered node on click
-        if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed() ||
+        if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() ||
             Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_double_clicked())
         {
             _Controller->foreach_node([&](UINode* _Node){_Node->Selected = false;});
             
-            if(hoveredNode != nullptr)
+            if(hoveredNode != nullptr && (hoveredNode->Settings & UINodeSettings_Selectable))
             {
                 hoveredNode->Selected =
                     (hoveredNode->Settings & UINodeSettings_SelectOnDoubleClick) ?
@@ -3651,12 +3656,15 @@ public:
                 || eventsCatcher->Selected
                 || Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
-                _Controller->foreach_node([&](UINode* _Node){_Node->Order = RenderingOrder_::RenderingOrder_Main;});
+                _Controller->foreach_node([&](UINode* _Node)
+                {
+                    _Node->set_order(UINodeRenderingOrder_::UINodeRenderingOrder_Main);
+                });
 
                 for(auto parent = eventsCatcher; parent != nullptr; parent = parent->get_parent())
                 {
                     if(parent->get_parent() == nullptr)
-                        parent->Order = RenderingOrder_::RenderingOrder_Focus;
+                        parent->set_order(UINodeRenderingOrder_::UINodeRenderingOrder_Focus);
                 }
             }
         }
@@ -3769,7 +3777,7 @@ public:
         std::stable_sort(
             _Controller->begin_nodes_of(nullptr),
             _Controller->end_nodes_of(nullptr),
-            [](const UINode* _A, const UINode* _B){return _A->Order < _B->Order;});
+            [](const UINode* _A, const UINode* _B){return _A->get_order() < _B->get_order();});
 
         int depth = 0;
 
@@ -4022,6 +4030,10 @@ public:
             }
             m_ContentMargin.reset();
             m_ContentPadding.reset();
+
+            if(m_Order.has_value())
+                node->set_order(m_Order.value());
+            m_Order.reset();
         }
     }
 
@@ -4134,6 +4146,12 @@ std::string UIController::next_id(const std::string_view _ID)
     if(auto top = rendering_stack_top(); top != nullptr)
         return std::string(top->get_id()).append("/").append(std::string(_ID));
     return std::string(_ID);
+}
+
+void UIController::next_rendering_order(const int _Value)
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->set_order(_Value);
 }
 
 void UIController::next_indent(const int _Value)
@@ -4485,6 +4503,8 @@ void UIController::end_grid_place()
 
 bool UIController::begin_popup(const std::string_view _ID, bool _Show, bool _Hide, const int _Settings)
 {
+    next_rendering_order(UINodeRenderingOrder_Popup);
+
     if(auto node = request_node<UIPopup>(_ID); node != nullptr)
     {
         if(_Show) node->Shown = true;
@@ -4522,11 +4542,19 @@ bool UIController::begin_menu(const std::string_view _ID)
                 gs_vec2f(box.Min.x + box.width(), box.Min.y) :
                     gs_vec2f(box.Min.x + box.width(), box.Max.y));        
 
+        bool gone = false;
+
+        for(UINode* scope = rendering_stack_top(); scope != nullptr; scope = scope->get_scope())
+        {
+            if(auto menu = dynamic_cast<UIPopup*>(scope); menu != nullptr && !menu->Shown)
+                gone = true;
+        }
+
         if(begin_popup(
             _ID,
               is_current_node_mouse_hovered(rendered_stack_top()),
-              Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() &&
-              gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f,
+              (Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() &&
+              gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f) || gone,
               UINodeSettings_ResizeToContentHorizontally
             | UINodeSettings_ScrollableByWheel
             | UINodeSettings_ScrollableByArrows))

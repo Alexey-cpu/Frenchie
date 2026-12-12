@@ -20,6 +20,83 @@ namespace Frenchie
             class UISystem;
             class UIController;
 
+            enum UINodeSettings_ : int
+            {
+                UINodeSettings_None                        = 0,
+                UINodeSettings_Movable                     = 1 << 0,
+                UINodeSettings_Resizable                   = 1 << 1,
+                UINodeSettings_Singletone                  = 1 << 2,
+                UINodeSettings_Selectable                  = 1 << 3,
+
+                UINodeSettings_ScrollableByWheel           = 1 << 4,
+                UINodeSettings_ScrollableByArrows          = 1 << 5,
+
+                UINodeSettings_HorizontalAlignment_Left    = 1 << 6,
+                UINodeSettings_HorizontalAlignment_Center  = 1 << 7,
+                UINodeSettings_HorizontalAlignment_Right   = 1 << 8,
+                UINodeSettings_VerticalAlignment_Top       = 1 << 9,
+                UINodeSettings_VerticalAlignment_Center    = 1 << 10,
+                UINodeSettings_VerticalAlignment_Bottom    = 1 << 11,
+
+                UINodeSettings_ResizeToContentHorizontally = 1 << 12,
+                UINodeSettings_ResizeToContentVertically   = 1 << 13,
+
+                UINodeSettings_SelectOnDoubleClick         = 1 << 14,
+                
+                UINodeSettings_Defaults                    =
+                  UINodeSettings_Movable
+                | UINodeSettings_Resizable
+                | UINodeSettings_Selectable
+                | UINodeSettings_ScrollableByWheel
+                | UINodeSettings_HorizontalAlignment_Center
+                | UINodeSettings_VerticalAlignment_Center
+            };
+
+            enum UIInputStringSettings_ : int
+            {
+                UIInputStringSettings_NoInput           = 1 << 0,
+                UIInputStringSettings_Password          = 1 << 1,
+                UIInputStringSettings_NoSelection       = 1 << 2,
+                UIInputStringSettings_NoClipBoard       = 1 << 3,
+                UIInputStringSettings_ReturnTrueOnEdit  = 1 << 4,
+                UIInputStringSettings_StopEditOnEscape  = 1 << 5,
+                UIInputStringSettings_ReturnTrueOnEnter = 1 << 6,
+
+
+                UIInputStringSettings_Defaults          =
+                      UIInputStringSettings_ReturnTrueOnEnter
+                    | UIInputStringSettings_StopEditOnEscape
+            };
+
+            enum UINodeRenderingOrder_ : int
+            {
+                UINodeRenderingOrder_Back,
+                UINodeRenderingOrder_Main,
+                UINodeRenderingOrder_Focus,
+                UINodeRenderingOrder_Modal,
+                UINodeRenderingOrder_Popup
+            };
+
+            enum UINodeEvents_ : int
+            {
+                UINodeEvents_None               = 0,
+                UINodeEvents_Moved              = 1 << 0,
+                UINodeEvents_ResizedTop         = 1 << 1,
+                UINodeEvents_ResizedLeft        = 1 << 2,
+                UINodeEvents_ResizedRight       = 1 << 3,
+                UINodeEvents_ResizedBottom      = 1 << 4,
+                UINodeEvents_ResizedTopLeft     = 1 << 5,
+                UINodeEvents_ResizedTopRight    = 1 << 6,
+                UINodeEvents_ResizedBottomLeft  = 1 << 7,
+                UINodeEvents_ResizedBottomRight = 1 << 8,
+            };
+
+            enum UINodeHover_ : int
+            {
+                UINodeHover_None    = 0,
+                UINodeHover_Hovered = 1
+            };
+
             struct UIBackgroundStyle final
             {
             public:
@@ -241,74 +318,6 @@ namespace Frenchie
                 } Inputs;
             };
 
-            enum UINodeSettings_ : int
-            {
-                UINodeSettings_None                        = 0,
-                UINodeSettings_Movable                     = 1 << 0,
-                UINodeSettings_Resizable                   = 1 << 1,
-                UINodeSettings_Singletone                  = 1 << 2,
-
-                UINodeSettings_ScrollInvisible             = 1 << 3,
-                UINodeSettings_ScrollableByDrag            = 1 << 4,
-                UINodeSettings_ScrollableByWheel           = 1 << 5,
-                UINodeSettings_ScrollableByArrows          = 1 << 6,
-
-                UINodeSettings_HorizontalAlignment_Left    = 1 << 7,
-                UINodeSettings_HorizontalAlignment_Center  = 1 << 8,
-                UINodeSettings_HorizontalAlignment_Right   = 1 << 9,
-                UINodeSettings_VerticalAlignment_Top       = 1 << 10,
-                UINodeSettings_VerticalAlignment_Center    = 1 << 11,
-                UINodeSettings_VerticalAlignment_Bottom    = 1 << 12,
-
-                UINodeSettings_ResizeToContentHorizontally = 1 << 13,
-                UINodeSettings_ResizeToContentVertically   = 1 << 14,
-                
-                UINodeSettings_SelectOnDoubleClick         = 1 << 15,
-                
-                UINodeSettings_Defaults                    =
-                    UINodeSettings_Movable
-                | UINodeSettings_Resizable
-                | UINodeSettings_ScrollableByWheel
-                | UINodeSettings_HorizontalAlignment_Center
-                | UINodeSettings_VerticalAlignment_Center
-            };
-
-            enum UIInputStringSettings_ : int
-            {
-                UIInputStringSettings_NoInput           = 1 << 0,
-                UIInputStringSettings_Password          = 1 << 1,
-                UIInputStringSettings_NoSelection       = 1 << 2,
-                UIInputStringSettings_NoClipBoard       = 1 << 3,
-                UIInputStringSettings_ReturnTrueOnEdit  = 1 << 4,
-                UIInputStringSettings_StopEditOnEscape  = 1 << 5,
-                UIInputStringSettings_ReturnTrueOnEnter = 1 << 6,
-
-
-                UIInputStringSettings_Defaults          =
-                      UIInputStringSettings_ReturnTrueOnEnter
-                    | UIInputStringSettings_StopEditOnEscape
-            };
-
-            enum UINodeEvents_ : int
-            {
-                UINodeEvents_None               = 0,
-                UINodeEvents_Moved              = 1 << 0,
-                UINodeEvents_ResizedTop         = 1 << 1,
-                UINodeEvents_ResizedLeft        = 1 << 2,
-                UINodeEvents_ResizedRight       = 1 << 3,
-                UINodeEvents_ResizedBottom      = 1 << 4,
-                UINodeEvents_ResizedTopLeft     = 1 << 5,
-                UINodeEvents_ResizedTopRight    = 1 << 6,
-                UINodeEvents_ResizedBottomLeft  = 1 << 7,
-                UINodeEvents_ResizedBottomRight = 1 << 8,
-            };
-
-            enum UINodeHover_ : int
-            {
-                UINodeHover_None    = 0,
-                UINodeHover_Hovered = 1
-            };
-
             class UINode
             {
             public:
@@ -345,11 +354,13 @@ namespace Frenchie
                 gs_2d_boxf       get_visible_box(const UIController* _Context) const;
                 UINode*          get_parent() const;
                 UINode*          get_scope() const;
+                int              get_order() const;
                 std::string_view get_id() const;
 
                 // setters
                 void set_parent(UINode*);
                 void set_scope(UINode*);
+                void set_order(const int);
 
                 // info
                 mutable Data       State;
@@ -360,7 +371,6 @@ namespace Frenchie
                 mutable int        Settings       {UINodeSettings_::UINodeSettings_Defaults};
                 mutable int        Events         {UINodeEvents_::UINodeEvents_None};
                 mutable int        Hover          {UINodeHover_::UINodeHover_None};
-                mutable int        Order          {0};
                 mutable int        Indent         {0};
                 mutable int        Line           {1};
                 mutable bool       Selected       {false};
@@ -369,10 +379,11 @@ namespace Frenchie
                 mutable gs_vec2f   MaximumSize    {gs_vec2f(2048.f, 1024.f)};
 
             private:
-                mutable std::string ID;
-                mutable bool        Enabled{true};
-                mutable UINode*     Parent {nullptr};
-                mutable UINode*     Scope  {nullptr};
+                mutable std::string        ID;
+                mutable bool               Enabled{true};
+                mutable UINode*            Parent {nullptr};
+                mutable UINode*            Scope  {nullptr};
+                mutable std::optional<int> Order  {std::optional<int>()};
             };
 
             class UISystem
@@ -541,6 +552,7 @@ namespace Frenchie
 
                 std::string next_id(const std::string_view);
 
+                void next_rendering_order(const int);
                 void next_indent(const int = 64);
                 void next_line  (const int = 1);
                 void same_line();
