@@ -318,7 +318,7 @@ namespace Frenchie
                 } Inputs;
             };
 
-            class UINode
+            class  UINode
             {
             public:
                 struct Data final
@@ -386,7 +386,7 @@ namespace Frenchie
                 mutable std::optional<int> Order  {std::optional<int>()};
             };
 
-            class UISystem
+            class  UISystem
             {
             public:
                 UISystem(){}
@@ -394,39 +394,15 @@ namespace Frenchie
                 virtual void execute(UIController*){}
             };
 
-            class UIController : public Frenchie::Application::Layer
+            class  UIController : public Frenchie::Application::Layer
             {
             public:
                 UIController();
                 virtual ~UIController();
                 virtual bool awake() override;
                 virtual bool allows_multiple_instances() const override;
-
-                virtual void frame_start() override
-                {
-                    // clean-up
-                    m_Stack.clear();
-                    m_Queue.clear();
-                    m_Tree.clear();
-                    m_Text.clear();
-                }
-
-                virtual void frame_input() override
-                {
-                    std::stable_sort(
-                        m_Tree.begin(),
-                        m_Tree.end(),
-                        [this](const UINode* _Left, const UINode* _Right)
-                        {
-                            return std::less<const UINode*>()(_Left->get_parent(), _Right->get_parent());
-                        });
-
-                    for(auto system : m_Systems)
-                    {
-                        if(system != nullptr)
-                            system->execute(this);
-                    }
-                }
+                virtual void frame_start() override;
+                virtual void frame_input() override;
                 
                 auto begin_nodes_of(const UINode* _Node) const
                 {
@@ -546,11 +522,11 @@ namespace Frenchie
                 //------------------------------------------------------------------------------------------------------
                 // nodes API
                 //------------------------------------------------------------------------------------------------------
+                std::string next_id(const std::string_view);
+
                 void next_normal_style (const UIStyle&);
                 void next_hovered_style(const UIStyle&);
                 void next_pressed_style(const UIStyle&);
-
-                std::string next_id(const std::string_view);
 
                 void next_rendering_order(const int);
                 void next_indent(const int = 64);

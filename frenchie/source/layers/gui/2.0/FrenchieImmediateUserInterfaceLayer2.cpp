@@ -4123,6 +4123,39 @@ bool UIController::allows_multiple_instances() const
     return false;
 }
 
+void UIController::frame_start()
+{
+    // clean-up
+    m_Stack.clear();
+    m_Queue.clear();
+    m_Tree.clear();
+    m_Text.clear();
+}
+
+void UIController::frame_input()
+{
+    std::stable_sort(
+        m_Tree.begin(),
+        m_Tree.end(),
+        [this](const UINode* _Left, const UINode* _Right)
+        {
+            return std::less<const UINode*>()(_Left->get_parent(), _Right->get_parent());
+        });
+
+    for(auto system : m_Systems)
+    {
+        if(system != nullptr)
+            system->execute(this);
+    }
+}
+
+std::string UIController::next_id(const std::string_view _ID)
+{
+    if(auto top = rendering_stack_top(); top != nullptr)
+        return std::string(top->get_id()).append("/").append(std::string(_ID));
+    return std::string(_ID);
+}
+
 void UIController::next_normal_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
@@ -4139,13 +4172,6 @@ void UIController::next_pressed_style(const UIStyle& _Style)
 {
     if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
         found->set_pressed_style(_Style);
-}
-
-std::string UIController::next_id(const std::string_view _ID)
-{
-    if(auto top = rendering_stack_top(); top != nullptr)
-        return std::string(top->get_id()).append("/").append(std::string(_ID));
-    return std::string(_ID);
 }
 
 void UIController::next_rendering_order(const int _Value)
