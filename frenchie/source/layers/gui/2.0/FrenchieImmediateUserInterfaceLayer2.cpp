@@ -1879,8 +1879,9 @@ public:
 class UIPopup : public UIScrollArea
 {
 public:
-    UIPopup(std::string_view _ID) : UIScrollArea(_ID){}
-    virtual ~UIPopup(){}
+    UIPopup(std::string_view _ID);
+    virtual ~UIPopup();
+    virtual void layout(UIController*) override;
     bool Shown{false};
 };
 
@@ -2043,12 +2044,12 @@ public:
     std::pair<int, int> Label;
 };
 
-// UIMenuButton
-class UIMenuButton : public UIPushButton
+// UIPopupButton
+class UIPopupButton : public UIPushButton
 {
 public:
-    UIMenuButton(const std::string_view _ID) : UIPushButton(_ID){}
-    virtual ~UIMenuButton(){}
+    UIPopupButton(const std::string_view _ID) : UIPushButton(_ID){}
+    virtual ~UIPopupButton(){}
 
     virtual void layout (UIController* _Controller) override
     {
@@ -2114,12 +2115,12 @@ public:
 
         Helpers::render_setup_button_style(_Controller);
 
-        if(_Controller->begin_node<UIMenuButton>(_ID))
+        if(_Controller->begin_node<UIPopupButton>(_ID))
         {
-            UIMenuButton* widget = _Controller->rendering_stack_top<UIMenuButton>();
+            UIPopupButton* widget = _Controller->rendering_stack_top<UIPopupButton>();
             widget->Label    = _Label;
             widget->Settings = UINodeSettings_None;
-            _Controller->end_node<UIMenuButton>();
+            _Controller->end_node<UIPopupButton>();
             return widget->Clicked;
         }
 
@@ -3632,7 +3633,6 @@ public:
         }
 
         // catch events of a hovered node
-
         if(UINode* eventsCatcher = hoveredNode != nullptr ? hoveredNode : find_selected_node(_Controller); eventsCatcher != nullptr)
         {
             // reset all
@@ -3830,6 +3830,7 @@ public:
         m_NormalStyle.reset();
         m_HoveredStyle.reset();
         m_PressedStyle.reset();
+        m_Order.reset();
         m_Line.reset();
         m_Indent.reset();
         m_Position.reset();
@@ -3876,6 +3877,11 @@ public:
     void set_indent(const int _Indent)
     {
         m_Indent = _Indent;
+    }
+
+    void set_order(const int _Order)
+    {
+        m_Order = _Order;
     }
 
     void set_line(const int _Line)
@@ -3959,6 +3965,8 @@ public:
                 _Controller->rendering_stack_top()->PressedStyle = m_PressedStyle.value();
             m_PressedStyle.reset();
 
+            if(m_Order.has_value())
+
             if(m_MinimumWidth.has_value())
                 node->MinimumSize.x = m_MinimumWidth.value();
             m_MinimumWidth.reset();
@@ -4039,6 +4047,7 @@ private:
     std::optional<UIStyle>  m_HoveredStyle;
     std::optional<UIStyle>  m_PressedStyle;
 
+    std::optional<int>      m_Order;
     std::optional<int>      m_Line;
     std::optional<int>      m_Indent;
     std::optional<gs_vec2f> m_Position;
@@ -4051,6 +4060,38 @@ private:
     std::optional<gs_vec4f> m_ContentMargin;
     std::optional<gs_vec4f> m_ContentPadding;
 };
+
+UIPopup::UIPopup(std::string_view _ID) : UIScrollArea(_ID){}
+UIPopup::~UIPopup(){}
+void UIPopup::layout(UIController* _Controller)
+{
+    if(_Controller == nullptr)
+        return;
+
+    float width = 0.f;
+
+    _Controller->foreach_node_of(
+        this,
+        [&](const UINode* _Node)
+        {
+            if(auto button = dynamic_cast<const UIPopupButton*>(_Node); button != nullptr)
+                width = gs_max(button->State.BoundingBox.width(), width);
+        });
+
+    _Controller->foreach_node_of(
+        this,
+        [&](const UINode* _Node)
+        {
+            if(auto button = dynamic_cast<const UIPopupButton*>(_Node); button != nullptr)
+            {
+                button->MinimumSize       = gs_vec2f(width, button->MinimumSize.y);
+                button->MaximumSize       = gs_vec2f(width, button->MaximumSize.y);
+                button->State.BoundingBox = gs_2d_boxf(button->State.BoundingBox.Min, button->State.BoundingBox.Min + gs_vec2f(width, button->State.BoundingBox.height()));
+            }
+        });
+
+    UIScrollArea::layout(_Controller);
+}
 
 // UIController
 UIController::UIController() : Frenchie::Application::Layer("Frenchie::Application::UserInterface::UIController"){}
@@ -4484,7 +4525,8 @@ bool UIController::begin_menu(const std::string_view _ID)
         if(begin_popup(
             _ID,
               is_current_node_mouse_hovered(rendered_stack_top()),
-              Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked(),
+              Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() &&
+              gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f,
               UINodeSettings_ResizeToContentHorizontally
             | UINodeSettings_ScrollableByWheel
             | UINodeSettings_ScrollableByArrows))
@@ -4496,10 +4538,18 @@ bool UIController::begin_menu(const std::string_view _ID)
     }
     else
     {
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed(
+            Frenchie::Application::ApplicationPlatformBackendMouseButton::ApplicationPlatformBackendMouseButtonRight))
+        {
+            next_position(renderer()->get_cursor_postion());  
+        }    
+
         if(begin_popup(
             _ID,
-            true,
-            false,
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed(Frenchie::Application::ApplicationPlatformBackendMouseButton::ApplicationPlatformBackendMouseButtonRight),
+            (Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked(Frenchie::Application::ApplicationPlatformBackendMouseButton::ApplicationPlatformBackendMouseButtonLeft) ||
+             Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked(Frenchie::Application::ApplicationPlatformBackendMouseButton::ApplicationPlatformBackendMouseButtonMiddle)) &&
+            gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f,
               UINodeSettings_ResizeToContentHorizontally
             | UINodeSettings_ScrollableByWheel
             | UINodeSettings_ScrollableByArrows))
@@ -4528,7 +4578,7 @@ bool UIController::push_button(const std::string_view _ID, const std::string& _L
 
 bool UIController::menu_button(const std::string_view _ID, const std::string& _Label)
 {
-    return UIMenuButton::create(this, _ID, absorb_text(_Label));
+    return UIPopupButton::create(this, _ID, absorb_text(_Label));
 }
 
 bool UIController::check_box(const std::string_view _ID, bool* _Checked)
