@@ -1900,7 +1900,7 @@ void Frenchie::Application::GUI::end_popup()
     controller()->end_node<UIPopup>();
 }
 
-bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID)
+bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID, const std::string& _Text)
 {
     if(controller()->rendering_stack_top())
     {
@@ -1911,7 +1911,7 @@ bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID)
         if(controller()->begin_node<UIPopupButton>(std::string(_ID).append("/Button")))
         {
             UIPopupButton* widget = controller()->rendering_stack_top<UIPopupButton>();
-            widget->Label    = controller()->absorb_text(_ID);
+            widget->Label    = controller()->absorb_text(_Text);
             widget->Settings = UINodeSettings_None;
             controller()->end_node<UIPopupButton>();
         }
@@ -1974,6 +1974,10 @@ void Frenchie::Application::GUI::end_menu()
 {
     end_popup();
 }
+
+bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID);
+
+void Frenchie::Application::GUI::end_combobox();
 
 bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const std::string& _Label)
 {

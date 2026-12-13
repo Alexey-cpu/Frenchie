@@ -29,8 +29,11 @@ namespace Frenchie
             bool begin_popup(const std::string_view _ID, bool _Show, bool _Hide, const int _Settings = UINodeSettings_Defaults);
             void end_popup();
 
-            bool begin_menu(const std::string_view _ID);
+            bool begin_menu(const std::string_view _ID, const std::string& _Text = "Menu");
             void end_menu();
+
+            bool begin_combobox(const std::string_view _ID);
+            void end_combobox();
         }
     }
 }
