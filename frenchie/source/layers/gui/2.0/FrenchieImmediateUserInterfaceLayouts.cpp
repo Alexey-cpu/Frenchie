@@ -179,7 +179,17 @@ public:
     virtual void render() override;
     virtual void gizmos() override;
     virtual void events() override;
-    static bool  create(std::string_view _ID, std::pair<int, int> _Label);
+    std::pair<int, int> Label;
+};
+
+// UIPopupButton
+class UIPopupActionButton : public UIPopupButton
+{
+public:
+    UIPopupActionButton(const std::string_view _ID);
+    virtual ~UIPopupActionButton();
+    virtual void render() override;
+    virtual void events() override;
     bool                Clicked{false};
     std::pair<int, int> Label;
 };
@@ -1676,8 +1686,8 @@ void UIPopupButton::layout()
     gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
     float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
 
-    MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
-    MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+    MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+    MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
     State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
 }
 
@@ -1714,26 +1724,78 @@ void UIPopupButton::render()
         style.Font.color(),
         controller()->renderer()->calculate_transform_matrix((float)depth()),
         style.Font.font());
+
+    // triangle
+    //if(_Context->hierarchy().get_parent<ImmediateUserInterfaceMenuBar>(this) != nullptr) return;
+
+    float triangleWidth = style.Font.size();
+
+    controller()->renderer()->push_triangle_filled(
+        gs_vec2f(0.f, 0.0),
+        gs_vec2f(0.f, triangleWidth),
+        gs_vec2f(triangleWidth * 0.5f, triangleWidth * 0.5f),
+        style.Font.color(),
+        controller()->renderer()->calculate_transform_matrix(
+            gs_vec3f(
+                State.BoundingBox.Max.x - triangleWidth,
+                State.BoundingBox.center().y - triangleWidth * 0.5f,
+                (float)depth())));
 }
 
 void UIPopupButton::gizmos(){}
 
 void UIPopupButton::events(){}
 
-bool UIPopupButton::create (std::string_view _ID, std::pair<int, int> _Label)
+// UIPopupActionButton
+UIPopupActionButton::UIPopupActionButton(const std::string_view _ID) : UIPopupButton(_ID)
 {
-    render_setup_button_style();
+    State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(128.f, 64.f));
+}
 
-    if(controller()->begin_node<UIPopupButton>(_ID))
-    {
-        UIPopupButton* widget = controller()->rendering_stack_top<UIPopupButton>();
-        widget->Label    = _Label;
-        widget->Settings = UINodeSettings_None;
-        controller()->end_node<UIPopupButton>();
-        return widget->Clicked;
-    }
+UIPopupActionButton::~UIPopupActionButton(){}
 
-    return false;
+void UIPopupActionButton::render()
+{
+    auto label = controller()->request_text(Label);
+    auto style = render_request_node_style(this);
+
+    // fill
+    controller()->renderer()->push_rectangle_filled(
+        State.BoundingBox.Min + style.Border.width(),
+        State.BoundingBox.Max - style.Border.width(),
+        style.Background.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Border.radius(),
+        style.Background.texture());
+
+    // text
+    gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
+        label.begin(),
+        label.end(),
+        style.Font.size(),
+        style.Font.font());
+
+    controller()->renderer()->push_text_wrapped(
+        gs_clamp(
+            gs_vec2f(State.BoundingBox.Min.x, (State.BoundingBox.center() - textBoundingBox.size() * 0.5f).y),
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width()),
+        label.begin(),
+        label.end(),
+        State.BoundingBox,
+        style.Font.size(),
+        style.Font.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Font.font());
+}
+
+void UIPopupActionButton::events()
+{
+    if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
+        return;
+
+    Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
+    UINode::events();
 }
 
 // API
@@ -1844,7 +1906,15 @@ bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID)
     {
         UIPopup* popup = controller()->rendering_stack_top<UIPopup>();
 
-        menu_button(std::string(_ID).append("/Button"), std::string(_ID));
+        render_setup_button_style();
+
+        if(controller()->begin_node<UIPopupButton>(std::string(_ID).append("/Button")))
+        {
+            UIPopupButton* widget = controller()->rendering_stack_top<UIPopupButton>();
+            widget->Label    = controller()->absorb_text(_ID);
+            widget->Settings = UINodeSettings_None;
+            controller()->end_node<UIPopupButton>();
+        }
 
         gs_2d_boxf box = current_bounding_box(controller()->rendered_stack_top());
 
@@ -1905,9 +1975,20 @@ void Frenchie::Application::GUI::end_menu()
     end_popup();
 }
 
-bool Frenchie::Application::GUI::menu_button(const std::string_view _ID, const std::string& _Label)
+bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const std::string& _Label)
 {
-    return UIPopupButton::create(_ID, controller()->absorb_text(_Label));
+    render_setup_button_style();
+
+    if(controller()->begin_node<UIPopupActionButton>(_ID))
+    {
+        UIPopupActionButton* widget = controller()->rendering_stack_top<UIPopupActionButton>();
+        widget->Label    = controller()->absorb_text(_Label);
+        widget->Settings = UINodeSettings_None;
+        controller()->end_node<UIPopupActionButton>();
+        return widget->Clicked;
+    }
+
+    return false;
 }
 
 bool Frenchie::Application::GUI::input_string_mutiline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))

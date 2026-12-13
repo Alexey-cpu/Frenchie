@@ -1514,8 +1514,6 @@ bool UIController::awake()
     return (m_Renderer = Frenchie::Application::App::push_layer<RenderingQueue2D>()) != nullptr;
 }
 
-size_t UIController::count_children_of(const UINode* _Node);
-
 void UIController::setup_node(UINode* _Node, const int _Settings)
 {
     // setup settings
