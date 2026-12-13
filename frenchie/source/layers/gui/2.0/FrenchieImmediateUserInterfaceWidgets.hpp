@@ -1,9 +1,6 @@
 #pragma once
 
-#include <FrenchieImmediateUserInterfaceLayer2.hpp>
-
-// STL
-#include <functional>
+#include <FrenchieImmediateUserInterfaceCore.hpp>
 
 namespace Frenchie
 {
@@ -24,86 +21,6 @@ namespace Frenchie
                 UIInputStringSettings_Defaults          =
                       UIInputStringSettings_ReturnTrueOnEnter
                     | UIInputStringSettings_StopEditOnEscape
-            };
-
-            // UILabel
-            class UILabel : public UINode
-            {
-            public:
-                UILabel(const std::string_view _ID);
-                virtual ~UILabel();
-                virtual void layout() override;
-                virtual void render() override;
-                virtual void gizmos() override;
-                virtual void events() override;
-                static  void create(std::string_view _ID, std::pair<int, int> _Text, const int _MaximumSymbolsCount);
-                std::pair<int, int> Text               {std::pair<int, int>()};
-                int                 MaximumSymbolsCount{gs_huge<int>()};
-            };
-
-            // UIPushButton
-            class UIPushButton : public UINode
-            {
-            public:
-                UIPushButton(const std::string_view _ID);
-                virtual ~UIPushButton();
-                virtual void layout() override;
-                virtual void render() override;
-                virtual void gizmos() override;
-                virtual void events() override;
-                static  bool create(std::string_view _ID, std::pair<int, int> _Label);
-                bool                Clicked{false};
-                std::pair<int, int> Label;
-            };
-
-            // UIPopupButton
-            class UIPopupButton : public UINode
-            {
-            public:
-                UIPopupButton(const std::string_view _ID);
-                virtual ~UIPopupButton();
-                virtual void layout() override;
-                virtual void render() override;
-                virtual void gizmos() override;
-                virtual void events() override;
-                static bool  create(std::string_view _ID, std::pair<int, int> _Label);
-                bool                Clicked{false};
-                std::pair<int, int> Label;
-            };
-
-            // UICheckButton
-            class UICheckBox : public UINode
-            {
-            public:
-                UICheckBox(const std::string_view _ID);
-                virtual ~UICheckBox();
-                virtual void layout() override;
-                virtual void render() override;
-                virtual void gizmos() override;
-                virtual void events() override;
-                static  bool create(std::string_view _ID, bool* _Checked);
-                bool* Checked{nullptr};
-            };
-
-            // UIRadioButton
-            class UIRadioButton : public UICheckBox
-            {
-            public:
-                UIRadioButton(const std::string_view _ID);
-                virtual ~UIRadioButton();
-                virtual void render() override;
-                static  bool create(std::string_view _ID, bool* _Checked);
-            };
-
-            // UISliderButton
-            class UISliderButton : public UICheckBox
-            {
-            public:
-                UISliderButton(const std::string_view _ID);
-                virtual ~UISliderButton();
-                virtual void layout() override;
-                virtual void render() override;
-                static  bool create(std::string_view _ID, bool* _Checked);
             };
 
             // API
