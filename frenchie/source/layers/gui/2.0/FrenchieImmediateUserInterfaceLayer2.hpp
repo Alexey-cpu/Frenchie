@@ -14,7 +14,7 @@ namespace Frenchie
 {
     namespace Application
     {
-        namespace UserInterface
+        namespace GUI
         {
             class UINode;
             class UISystem;
@@ -50,22 +50,6 @@ namespace Frenchie
                 | UINodeSettings_ScrollableByWheel
                 | UINodeSettings_HorizontalAlignment_Center
                 | UINodeSettings_VerticalAlignment_Center
-            };
-
-            enum UIInputStringSettings_ : int
-            {
-                UIInputStringSettings_NoInput           = 1 << 0,
-                UIInputStringSettings_Password          = 1 << 1,
-                UIInputStringSettings_NoSelection       = 1 << 2,
-                UIInputStringSettings_NoClipBoard       = 1 << 3,
-                UIInputStringSettings_ReturnTrueOnEdit  = 1 << 4,
-                UIInputStringSettings_StopEditOnEscape  = 1 << 5,
-                UIInputStringSettings_ReturnTrueOnEnter = 1 << 6,
-
-
-                UIInputStringSettings_Defaults          =
-                      UIInputStringSettings_ReturnTrueOnEnter
-                    | UIInputStringSettings_StopEditOnEscape
             };
 
             enum UINodeRenderingOrder_ : int
@@ -333,13 +317,13 @@ namespace Frenchie
                 ~UINode();
 
                 // API
-                virtual void measure  (UIController*);
-                virtual void layout   (UIController*);
-                virtual void render   (UIController*);
-                virtual void gizmos   (UIController*);
-                virtual void events   (UIController*);
-                virtual bool intercept(UIController*);
-                virtual void restore  (UIController*);
+                virtual void measure  ();
+                virtual void layout   ();
+                virtual void render   ();
+                virtual void gizmos   ();
+                virtual void events   ();
+                virtual bool intercept();
+                virtual void restore  ();
                 
                 int  depth() const;
                 void enable();
@@ -350,8 +334,8 @@ namespace Frenchie
                 float get_maximum_border_radius() const;
                 float get_maximum_font_size()   const;
 
-                gs_2d_boxf       get_clipping_box(const UIController* _Context) const;
-                gs_2d_boxf       get_visible_box(const UIController* _Context) const;
+                gs_2d_boxf       get_clipping_box() const;
+                gs_2d_boxf       get_visible_box() const;
                 UINode*          get_parent() const;
                 UINode*          get_scope() const;
                 int              get_order() const;
@@ -377,6 +361,8 @@ namespace Frenchie
                 mutable gs_2d_boxf ContentBox     {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
                 mutable gs_vec2f   MinimumSize    {gs_vec2f(4.f, 4.f)};
                 mutable gs_vec2f   MaximumSize    {gs_vec2f(2048.f, 1024.f)};
+                mutable gs_vec4f   Padding {gs_vec4f(0.f)};
+                mutable gs_vec4f   Margin  {gs_vec4f(0.f)};
 
             private:
                 mutable std::string        ID;
@@ -386,12 +372,18 @@ namespace Frenchie
                 mutable std::optional<int> Order  {std::optional<int>()};
             };
 
+            struct UIEvent
+            {
+                UINode* Node  {nullptr};
+                int     Events{UINodeEvents_None};
+            };
+
             class  UISystem
             {
             public:
                 UISystem(){}
                 virtual ~UISystem(){}
-                virtual void execute(UIController*){}
+                virtual void execute(){}
             };
 
             class  UIController : public Frenchie::Application::Layer
@@ -522,62 +514,6 @@ namespace Frenchie
                 //------------------------------------------------------------------------------------------------------
                 // nodes API
                 //------------------------------------------------------------------------------------------------------
-                std::string next_id(const std::string_view);
-
-                void next_normal_style (const UIStyle&);
-                void next_hovered_style(const UIStyle&);
-                void next_pressed_style(const UIStyle&);
-
-                void next_rendering_order(const int);
-                void next_indent(const int = 64);
-                void next_line  (const int = 1);
-                void same_line();
-
-                void next_width(const float& _Value);
-                void next_height(const float& _Value);
-                void next_size(const gs_vec2f& _Value);
-                void next_position(const gs_vec2f& _Value);
-                void next_minimum_width(const float& _Value);
-                void next_minimum_height(const float& _Value);
-                void next_minimum_size(const gs_vec2f& _Value);
-                void next_maximum_width(const float& _Value);
-                void next_maximum_height(const float& _Value);
-                void next_maximum_size(const gs_vec2f& _Value);
-                void next_content_margin(const gs_vec4f& _Value);
-                void next_content_padding(const gs_vec4f& _Value);
-
-                bool is_next_node_normal_style_overriden () const;
-                bool is_next_node_hovered_style_overriden() const;
-                bool is_next_node_pressed_style_overriden() const;
-
-                bool is_current_node_selected(const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_hovered(const UINode* _Node = nullptr) const;
-                bool does_current_node_has_modifier(const ApplicationPlatformBackendKeyModifier::Modifier& _Modifier, const UINode* _Node = nullptr);
-                
-                bool is_current_node_mouse_down(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_pressed(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_released(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_double_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr) const;
-                
-                bool is_current_node_key_pressed(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
-                bool is_current_node_key_clicked(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
-                bool is_current_node_key_down(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
-
-                bool is_current_node_mouse_down(const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_pressed(const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_released(const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_clicked(const UINode* _Node = nullptr) const;
-                bool is_current_node_mouse_double_clicked(const UINode* _Node = nullptr) const;
-
-                bool is_current_node_key_pressed(const UINode* _Node = nullptr);
-                bool is_current_node_key_clicked(const UINode* _Node = nullptr);
-                bool is_current_node_key_down(const UINode* _Node = nullptr);
-
-                gs_2d_boxf current_bounding_box(const UINode* _Node = nullptr) const;
-                gs_vec2f   current_maximum_size(const UINode* _Node = nullptr) const;
-                gs_vec2f   current_minimum_size(const UINode* _Node = nullptr) const;
-
                 std::shared_ptr<RenderingQueue2D>& renderer() const
                 {
                     if(m_Renderer == nullptr)
@@ -605,69 +541,6 @@ namespace Frenchie
                 //------------------------------------------------------------------------------------------------------
                 // nodes API
                 //------------------------------------------------------------------------------------------------------
-                
-                // layouts
-                bool begin_panel(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                void end_panel();
-
-                bool begin_scroll_area(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                void end_scroll_area();
-
-                bool begin_vertical_stack(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                void end_vertical_stack();
-
-                bool begin_horizontal_stack(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                void end_horizontal_stack();
-
-                bool begin_grid(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
-                void end_grid();
-
-                bool begin_grid_place(const int _Row, const int _Column, const int _Settings = UINodeSettings_Defaults);
-                void end_grid_place();
-
-                bool begin_popup(const std::string_view _ID, bool _Show, bool _Hide, const int _Settings = UINodeSettings_Defaults);
-                void end_popup();
-
-                bool begin_menu(const std::string_view _ID);
-                void end_menu();
-
-                // widgets
-                void label(
-                    const std::string_view _ID,
-                    const std::string&     _Text           = "Default text",
-                    const int              _MaximumSymbols = gs_huge<int>());
-                
-                bool push_button  (const std::string_view _ID, const std::string& _Label = "Button");
-                bool menu_button  (const std::string_view _ID, const std::string& _Label = "Button");
-
-                bool check_box    (const std::string_view _ID, bool* _Checked);
-                bool radio_button (const std::string_view _ID, bool* _Checked);
-                bool slider_button(const std::string_view _ID, bool* _Checked);
-
-                bool input_string_mutiline(
-                    const std::string_view _ID,
-                    std::string*           _Input,
-                    const int              _Settings = UIInputStringSettings_Defaults,
-                    bool                 (*_Filter)(const unsigned int) = nullptr);
-                
-                bool input_string_singleline(
-                    const std::string_view _ID,
-                    std::string*           _Input,
-                    const int              _Settings = UIInputStringSettings_Defaults,
-                    bool                 (*_Filter)(const unsigned int) = nullptr);
-
-                template<typename Type>
-                void progressbar_default (std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
-
-                template<typename Type>
-                void progressbar_circular(std::string_view _ID, Type _Input, const Type _Min, const Type _Max);
-
-                template<typename Type>
-                void input_scalar_slider(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
-
-                template<typename Type>
-                void input_scalar(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
-
                 std::pair<int, int> absorb_text(const std::string_view _Text);
                 std::string_view request_text(const std::pair<int, int>&);
 
@@ -681,8 +554,95 @@ namespace Frenchie
                 mutable std::vector<std::shared_ptr<UISystem>>         m_Systems;
                 mutable std::shared_ptr<RenderingQueue2D>              m_Renderer;
             };
-        }
 
-        std::shared_ptr<Frenchie::Application::UserInterface::UIController> GUI();
+            // API
+            std::shared_ptr<UIController> controller();
+
+            std::string next_id(const std::string_view);
+            
+            void next_normal_style (const UIStyle&);
+            void next_hovered_style(const UIStyle&);
+            void next_pressed_style(const UIStyle&);
+
+            void next_rendering_order(const int);
+            void next_indent(const int = 64);
+            void next_line  (const int = 1);
+            void same_line();
+
+            void next_width(const float& _Value);
+            void next_height(const float& _Value);
+            void next_size(const gs_vec2f& _Value);
+            void next_position(const gs_vec2f& _Value);
+            void next_minimum_width(const float& _Value);
+            void next_minimum_height(const float& _Value);
+            void next_minimum_size(const gs_vec2f& _Value);
+            void next_maximum_width(const float& _Value);
+            void next_maximum_height(const float& _Value);
+            void next_maximum_size(const gs_vec2f& _Value);
+            void next_content_margin(const gs_vec4f& _Value);
+            void next_content_padding(const gs_vec4f& _Value);
+
+            bool is_next_node_normal_style_overriden ();
+            bool is_next_node_hovered_style_overriden();
+            bool is_next_node_pressed_style_overriden();
+
+            bool is_current_node_selected(const UINode* _Node = nullptr);
+            bool is_current_node_mouse_hovered(const UINode* _Node = nullptr);
+            bool does_current_node_has_modifier(const ApplicationPlatformBackendKeyModifier::Modifier& _Modifier, const UINode* _Node = nullptr);
+            
+            bool is_current_node_mouse_down(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr);
+            bool is_current_node_mouse_pressed(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr);
+            bool is_current_node_mouse_released(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr);
+            bool is_current_node_mouse_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr);
+            bool is_current_node_mouse_double_clicked(const ApplicationPlatformBackendMouseButton::Button& _Button, const UINode* _Node = nullptr);
+            
+            bool is_current_node_key_pressed(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
+            bool is_current_node_key_clicked(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
+            bool is_current_node_key_down(const ApplicationPlatformBackendKey::Key& _Key, const UINode* _Node = nullptr);
+
+            bool is_current_node_mouse_down(const UINode* _Node = nullptr);
+            bool is_current_node_mouse_pressed(const UINode* _Node = nullptr);
+            bool is_current_node_mouse_released(const UINode* _Node = nullptr);
+            bool is_current_node_mouse_clicked(const UINode* _Node = nullptr);
+            bool is_current_node_mouse_double_clicked(const UINode* _Node = nullptr);
+
+            bool is_current_node_key_pressed(const UINode* _Node = nullptr);
+            bool is_current_node_key_clicked(const UINode* _Node = nullptr);
+            bool is_current_node_key_down(const UINode* _Node = nullptr);
+
+            gs_2d_boxf current_bounding_box(const UINode* _Node = nullptr);
+            gs_vec2f   current_maximum_size(const UINode* _Node = nullptr);
+            gs_vec2f   current_minimum_size(const UINode* _Node = nullptr);
+
+            // Helpers
+            float      gizmo_radius();
+            gs_color   gizmo_color();
+
+            gs_vec4f   compute_default_margin(float _BorderWidth, float _BorderRadius);
+            gs_vec4f   compute_default_padding(float _BorderWidth);
+            float      compute_text_line_height(float _BorderWidth, float _BorderRadius, float _FontSize);
+            gs_vec2f   compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings);
+            gs_2d_boxf compute_margin_box(const gs_2d_boxf& _Box, const gs_vec4f& _Margin);
+
+            UIStyle    render_request_node_style(const UINode* _Target);
+            void       render_setup_button_style();
+            void       render_setup_layout_style();
+            void       render_setup_progress_style();
+            void       render_setup_labels_style();
+            void       render_setup_inputs_style();
+
+            void       layout_nodes_as_panel(const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
+            void       layout_nodes_as_scroll_area(const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec2f& _Offset, const gs_vec4f& _Padding, const gs_vec4f& _Margin);
+            void       layout_nodes_as_vertical_stack(const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
+            void       layout_nodes_as_horizontal_stack(const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
+
+            UIEvent    node_events_catch_resize_event(UINode* _Target);
+            void       node_events_process_resize_event(UINode* _Target, const int _Events);
+            bool       node_events_if_wants_resize_event(UINode* _Target, const int _Events);
+
+            auto       node_events_catch_move_event(UINode* _Target);
+            void       node_events_process_move_event(UINode* _Target, const int _Events);
+            bool       node_events_if_wants_move_event(UINode* _Target, const int _Events);
+        }
     }
 }

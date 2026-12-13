@@ -1,0 +1,858 @@
+#include <FrenchieImmediateUserInterfaceWidgets.hpp>
+
+using namespace Frenchie::Application;
+using namespace Frenchie::Application::GUI;
+
+// Widgets
+class UILabel : public UINode
+{
+public:
+    UILabel(const std::string_view _ID) : UINode(_ID){}
+    virtual ~UILabel(){}
+
+    virtual void layout () override
+    {
+        std::string_view text            = controller()->request_text(Text);
+        UIStyle          textStyle       = render_request_node_style(this);
+        gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+        float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+        MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
+    }
+
+    virtual void render () override
+    {
+        std::string_view text            = controller()->request_text(Text);
+        UIStyle          textStyle       = render_request_node_style(this);
+        gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+
+        controller()->renderer()->push_text_wrapped(
+            gs_vec2f(State.BoundingBox.Min.x, State.BoundingBox.center().y - textBoundingBox.height() * 0.5f),
+            text.begin(),
+            text.end(),
+            MaximumSymbolsCount,
+            textStyle.Font.size(),
+            textStyle.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            textStyle.Font.font());
+    }
+
+    virtual void gizmos () override{;}
+    virtual void events () override{}
+
+    static void create(std::string_view _ID, std::pair<int, int> _Text, const int _MaximumSymbolsCount)
+    {
+        render_setup_labels_style();
+
+        if(controller()->begin_node<UILabel>(_ID))
+        {
+            UILabel* widget = controller()->rendering_stack_top<UILabel>();
+            widget->Text                = _Text;
+            widget->MaximumSymbolsCount = _MaximumSymbolsCount;
+            widget->Settings            = UINodeSettings_None;
+            controller()->end_node<UILabel>();
+        }
+    }
+    
+    std::pair<int, int> Text               {std::pair<int, int>()};
+    int                 MaximumSymbolsCount{gs_huge<int>()};
+};
+
+// UIPushButton
+class UIPushButton : public UINode
+{
+public:
+    UIPushButton(const std::string_view _ID) : UINode(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 128.f));
+    }
+
+    virtual ~UIPushButton(){}
+
+    virtual void layout () override{}
+
+    virtual void render () override
+    {
+        auto style = render_request_node_style(this);
+
+        // border
+        controller()->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        controller()->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // text
+        auto label = controller()->request_text(Label);
+
+        gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
+            label.begin(),
+            label.end(),
+            style.Font.size(),
+            style.Font.font());
+
+        controller()->renderer()->push_text_wrapped(
+            gs_clamp(
+                State.BoundingBox.center() - textBoundingBox.size() * 0.5f,
+                State.BoundingBox.Min + style.Border.width(),
+                State.BoundingBox.Max - style.Border.width()),
+            label.begin(),
+            label.end(),
+            State.BoundingBox,
+            style.Font.size(),
+            style.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Font.font());
+    }
+
+    virtual void gizmos () override{}
+
+    virtual void events () override
+    {
+        if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
+            return;
+
+        Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
+        UINode::events();
+    }
+
+    static bool create(std::string_view _ID, std::pair<int, int> _Label)
+    {
+        render_setup_button_style();
+
+        if(controller()->begin_node<UIPushButton>(_ID))
+        {
+            UIPushButton* widget = controller()->rendering_stack_top<UIPushButton>();
+            widget->Label    = _Label;
+            widget->Settings = UINodeSettings_None;
+            controller()->end_node<UIPushButton>();
+            return widget->Clicked;
+        }
+
+        return false;
+    }
+
+    bool                Clicked{false};
+    std::pair<int, int> Label;
+};
+
+// UICheckButton
+class UICheckBox : public UINode
+{
+public:
+    UICheckBox(const std::string_view _ID) : UINode(_ID){}
+    virtual ~UICheckBox(){}
+
+    virtual void layout () override
+    {
+        MinimumSize       = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+        MaximumSize       = MinimumSize;
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+    }
+
+    virtual void render () override
+    {
+        auto style = render_request_node_style(this);
+
+        // border
+        controller()->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        controller()->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // tick
+        if(Checked != nullptr && *Checked)
+        {
+            gs_2d_linef line = gs_2d_linef(
+                gs_vec2f(
+                    State.BoundingBox.center().x,
+                    State.BoundingBox.center().y + State.BoundingBox.height() * 0.5f * 0.5f),
+                gs_vec2f(
+                    State.BoundingBox.center().x - State.BoundingBox.width() * 0.5f * 0.7f,
+                    State.BoundingBox.center().y - State.BoundingBox.height() * 0.5f * 0.25f));
+
+            controller()->renderer()->push_line(
+                line.P1,
+                line.P2,
+                style.Border.width(),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+            controller()->renderer()->push_line(
+                line.P1,
+                gs_vec2f(
+                    State.BoundingBox.center().x + State.BoundingBox.width() * 0.5f * 0.7f,
+                    State.BoundingBox.center().y - State.BoundingBox.height() * 0.5f * 0.9f),
+                style.Border.width(),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                line);
+        }
+    }
+
+    virtual void gizmos () override{}
+
+    virtual void events () override
+    {
+        if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
+            return;
+            
+        if(Checked != nullptr && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+            *Checked = !(*Checked);
+        UINode::events();
+    }
+
+    static bool create(std::string_view _ID, bool* _Checked)
+    {
+        render_setup_button_style();
+
+        if(controller()->begin_node<UICheckBox>(_ID))
+        {
+            UICheckBox* widget = controller()->rendering_stack_top<UICheckBox>();
+            widget->Checked  = _Checked;
+            widget->Settings = UINodeSettings_None;
+            controller()->end_node<UICheckBox>();
+            return widget->Checked != nullptr && *widget->Checked;
+        }
+
+        return false;
+    }
+
+    bool* Checked{nullptr};
+};
+
+// UIRadioButton
+class UIRadioButton : public UICheckBox
+{
+public:
+    UIRadioButton(const std::string_view _ID) : UICheckBox(_ID){}
+    virtual ~UIRadioButton(){}
+
+    virtual void render () override
+    {
+        auto style = render_request_node_style(this);
+
+        // border
+        controller()->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        controller()->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width(),
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // radio ellipse
+        if(Checked != nullptr && *Checked)
+        {
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min + style.Border.width(),
+                State.BoundingBox.Max - style.Border.width(),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                style.Border.radius(),
+                style.Background.texture());
+        }
+    }
+
+    static bool create(std::string_view _ID, bool* _Checked)
+    {
+        render_setup_button_style();
+
+        if(controller()->begin_node<UIRadioButton>(_ID))
+        {
+            UIRadioButton* widget = controller()->rendering_stack_top<UIRadioButton>();
+            widget->Checked  = _Checked;
+            widget->Settings = UINodeSettings_None;
+            controller()->end_node<UIRadioButton>();
+            return widget->Checked != nullptr && *widget->Checked;
+        }
+
+        return false;
+    }
+};
+
+// UISliderButton
+class UISliderButton : public UICheckBox
+{
+public:
+    UISliderButton(const std::string_view _ID) : UICheckBox(_ID){}
+    virtual ~UISliderButton(){}
+
+    virtual void layout () override
+    {
+        MinimumSize       = gs_vec2f(
+            compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size()) * 2.f,
+            compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size()));
+        
+        MaximumSize       = MinimumSize;
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+    }
+
+    virtual void render () override
+    {
+        auto style = render_request_node_style(this);
+
+        // border
+        controller()->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        if(Checked != nullptr && *Checked)
+        {
+            // fill
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min + HoveredStyle.Border.width(),
+                State.BoundingBox.Max - HoveredStyle.Border.width(),
+                HoveredStyle.Background.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                HoveredStyle.Border.radius(),
+                HoveredStyle.Background.texture());
+
+            // radio ellipse
+            controller()->renderer()->push_rectangle_filled(
+                gs_vec2f(State.BoundingBox.center().x, State.BoundingBox.Min.y) + gs_vec2f(0.f, style.Border.width()),
+                State.BoundingBox.Max - style.Border.width(),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                style.Border.radius(),
+                style.Background.texture());
+        }
+        else
+        {
+            // fill
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min + NormalStyle.Border.width(),
+                State.BoundingBox.Max - NormalStyle.Border.width(),
+                NormalStyle.Background.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                NormalStyle.Border.radius(),
+                NormalStyle.Background.texture());
+
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min + style.Border.width(),
+                gs_vec2f(State.BoundingBox.center().x, State.BoundingBox.Max.y) - gs_vec2f(0.f, style.Border.width()),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                style.Border.radius(),
+                style.Background.texture());
+        }
+    }
+
+    static bool create(std::string_view _ID, bool* _Checked)
+    {
+        render_setup_button_style();
+
+        if(controller()->begin_node<UISliderButton>(_ID))
+        {
+            UISliderButton* widget = controller()->rendering_stack_top<UISliderButton>();
+            widget->Checked  = _Checked;
+            widget->Settings = UINodeSettings_None;
+            controller()->end_node<UISliderButton>();
+            return widget->Checked != nullptr && *widget->Checked;
+        }
+
+        return false;
+    }
+};
+
+// UIProgressBarDefault
+template<typename Type>
+class UIProgressBarDefault : public UINode
+{
+public:
+    UIProgressBarDefault(const std::string_view _ID) : UINode(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 64.f));
+    }
+
+    virtual ~UIProgressBarDefault(){}
+
+    virtual void layout () override{}
+
+    virtual void render () override
+    {
+        UIStyle    style       = render_request_node_style(this);
+        float      input       = gs_clamp<float>((float)Value, (float)Minimum, (float)Maximum) - (float)Minimum;
+        float      range       = (float)(Maximum - Minimum);
+        float      progress    = gs_clamp(input / range, 0.f, 1.f);
+        gs_2d_boxf boundingBox = State.BoundingBox;
+
+        // border
+        controller()->renderer()->push_rectangle_filled(
+            boundingBox.Min,
+            boundingBox.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // fill
+        gs_vec2f offset = gs_vec2f(
+            gs_min(boundingBox.width() * 0.1f, style.Border.radius()),
+            gs_min(boundingBox.height() * 0.1f, style.Border.radius()));
+
+        controller()->renderer()->push_rectangle_filled(
+            boundingBox.Min + offset,
+            boundingBox.Min + offset + gs_vec2f((boundingBox.width() - offset.x * 2.f) * progress, boundingBox.height() - offset.y * 2.f),
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // text
+        std::string text = Frenchie::Core::String::format("%.2f %%", (progress * 100.f));
+
+        auto textBox = controller()->renderer()->calculate_bounding_box(
+                text.begin(),
+                text.end(),
+                style.Font.size(),
+                style.Font.font());
+
+        controller()->renderer()->push_text_wrapped(
+            gs_clamp(boundingBox.center() - textBox.size() * 0.5f, boundingBox.Min, boundingBox.Max),
+            text.begin(),
+            text.end(),
+            State.BoundingBox,
+            style.Font.size(),
+            style.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Font.font());
+    }
+
+    virtual void gizmos () override{}
+    virtual void events () override{}
+
+    static  void create(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+    {
+        render_setup_button_style();
+
+        if(controller()->begin_node<UIProgressBarDefault<Type>>(_ID))
+        {
+            UIProgressBarDefault<Type>* widget = controller()->rendering_stack_top<UIProgressBarDefault<Type>>();
+            widget->Value    = _Input;
+            widget->Minimum  = _Min;
+            widget->Maximum  = _Max;
+            widget->Settings = UINodeSettings_None;
+            controller()->end_node<UIProgressBarDefault<Type>>();
+        }
+    }
+
+    Type  Value  {(Type)0};
+    Type  Minimum{(Type)0};
+    Type  Maximum{(Type)1};
+
+private:
+    float Progress{0.f};
+};
+
+// UIProgressBarCircular
+template<typename Type>
+class UIProgressBarCircular : public UINode
+{
+public:
+    UIProgressBarCircular(const std::string_view _ID) : UINode(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 256.f));
+    }
+
+    virtual ~UIProgressBarCircular(){}
+
+    virtual void layout () override{}
+
+    virtual void render () override
+    {
+        UIStyle    style       = render_request_node_style(this);
+        float      input       = gs_clamp<float>((float)Value, (float)Minimum, (float)Maximum) - (float)Minimum;
+        float      range       = (float)(Maximum - Minimum);
+        float      progress    = gs_clamp(input / range, 0.f, 1.f);
+        gs_2d_boxf boundingBox = State.BoundingBox;
+
+        // border
+        controller()->renderer()->push_arc_filled(
+            boundingBox.center(),
+            gs_min(boundingBox.width(), boundingBox.height()) * 0.5f,
+            gs_min(boundingBox.width(), boundingBox.height()) * 0.5f,
+            0.f,
+            360.f,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+        // fill
+        controller()->renderer()->push_arc_filled(
+            boundingBox.center(),
+            gs_min(boundingBox.width(), boundingBox.height()) * 0.5f - style.Border.width(),
+            gs_min(boundingBox.width(), boundingBox.height()) * 0.5f - style.Border.width(),
+            0.f,
+            360.f * progress,
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+        // text
+        std::string text = Frenchie::Core::String::format("%.2f %%", (progress * 100.f));
+
+        controller()->renderer()->push_text_wrapped(
+            gs_clamp(
+                boundingBox.center() - controller()->renderer()->calculate_bounding_box(
+                    text.begin(),
+                    text.end(),
+                    style.Font.size(),
+                    style.Font.font()).size() * 0.5f,
+                boundingBox.Min,
+                boundingBox.Max),
+            text.begin(),
+            text.end(),
+            State.BoundingBox,
+            style.Font.size(),
+            style.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Font.font());
+    }
+
+    virtual void gizmos () override{}
+
+    static void create(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+    {
+        render_setup_button_style();
+
+        if(controller()->begin_node<UIProgressBarCircular<Type>>(_ID))
+        {
+            UIProgressBarCircular<Type>* widget = controller()->rendering_stack_top<UIProgressBarCircular<Type>>();
+            widget->Value     = _Input;
+            widget->Minimum   = _Min;
+            widget->Maximum   = _Max;
+            widget->Settings = UINodeSettings_None;
+            controller()->end_node<UIProgressBarCircular<Type>>();
+        }
+    }
+
+    Type  Value  {(Type)0};
+    Type  Minimum{(Type)0};
+    Type  Maximum{(Type)1};
+
+private:
+    float Progress{0.f};
+};
+
+// UIInputScalarSlider
+template<typename Type>
+class UIInputScalarSlider : public UINode
+{
+public:
+    UIInputScalarSlider(const std::string_view _ID) : UINode(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 256.f));
+    }
+
+    virtual ~UIInputScalarSlider(){}
+
+    virtual void layout () override
+    {
+        UIStyle style      = render_request_node_style(this);
+        float   lineHeight = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+        State.BoundingBox = gs_2d_boxf(
+            State.BoundingBox.Min,
+            State.BoundingBox.Min + gs_clamp(
+                State.BoundingBox.size(),
+                (MinimumSize = gs_vec2f(MinimumSize.x, lineHeight)),
+                (MaximumSize = gs_vec2f(MaximumSize.x, lineHeight))));
+
+        // calculate geometry
+        SliderPosition =
+            Value != nullptr ?
+                gs_clamp<float>((float)(*Value - Minimum) / (float)(Maximum - Minimum), 0.f, 1.f) :
+                    0.f;
+        
+        SliderBox = gs_2d_boxf(
+            State.BoundingBox.Min + gs_vec2f(SliderPosition * (State.BoundingBox.width() - SliderBox.width()), 0.f),
+            State.BoundingBox.Min + gs_vec2f(SliderPosition * (State.BoundingBox.width() - SliderBox.width()), 0.f) + State.BoundingBox.height());
+    }
+
+    virtual void render () override
+    {
+        UIStyle style = render_request_node_style(this);
+
+        // border
+        controller()->renderer()->push_rectangle_filled(
+            State.BoundingBox.Min,
+            State.BoundingBox.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+
+        // slider
+        controller()->renderer()->push_rectangle_filled(
+            SliderBox.Min + style.Border.width(),
+            SliderBox.Max - style.Border.width(),
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius());
+    }
+
+    virtual void gizmos () override{}
+
+    virtual void events () override
+    {
+        if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
+            return;
+
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            SliderMoved            = true;
+            SliderPosition         = (controller()->renderer()->get_cursor_postion().x - State.BoundingBox.Min.x - SliderBox.width() * 0.5f) / (State.BoundingBox.width() - SliderBox.width());
+            SliderPreviousPosition = SliderPosition;
+        }
+
+        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down() || Value == nullptr)
+            SliderMoved = false;
+
+        if(SliderMoved)
+        {
+            SliderPosition = gs_clamp(
+                SliderPreviousPosition + Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x / (State.BoundingBox.width() - SliderBox.width()),
+                0.f,
+                1.f);
+
+            Events |= UINodeEvents_Moved;
+
+            if(Value != nullptr)
+                *Value = (Type)((float)Minimum + (float)(Maximum - Minimum) * SliderPosition);
+
+            return;
+        }
+
+        UINode::events();
+    }
+
+    static void create(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+    {
+        render_setup_button_style();
+
+        if(controller()->begin_node<UIInputScalarSlider<Type>>(_ID))
+        {
+            UIInputScalarSlider<Type>* widget = controller()->rendering_stack_top<UIInputScalarSlider<Type>>();
+            widget->Value    = _Input;
+            widget->Minimum  = _Min;
+            widget->Maximum  = _Max;
+            widget->Delta    = _Delta;
+            widget->Settings = UINodeSettings_None;
+            controller()->end_node<UIInputScalarSlider<Type>>();
+        }
+    }
+
+    Type* Value  {nullptr};
+    Type  Minimum{(Type)0};
+    Type  Maximum{(Type)1};
+    int   Delta  {1};
+
+private:
+    gs_2d_boxf SliderBox;
+    bool       SliderMoved            {false};
+    float      SliderPosition         {0.f};
+    float      SliderPreviousPosition {0.f};
+};
+
+void Frenchie::Application::GUI::label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount)
+{
+    UILabel::create(_ID, controller()->absorb_text(_Text), _MaximumSymbolsCount);
+}
+
+bool Frenchie::Application::GUI::push_button(const std::string_view _ID, const std::string& _Label)
+{
+    return UIPushButton::create(_ID, controller()->absorb_text(_Label));
+}
+
+bool Frenchie::Application::GUI::check_box(const std::string_view _ID, bool* _Checked)
+{
+    return UICheckBox::create(_ID, _Checked);
+}
+
+bool Frenchie::Application::GUI::radio_button(const std::string_view _ID, bool* _Checked)
+{
+    return UIRadioButton::create(_ID, _Checked);
+}
+
+bool Frenchie::Application::GUI::slider_button(const std::string_view _ID, bool* _Checked)
+{
+    return UISliderButton::create(_ID, _Checked);
+}
+
+
+#define Type float
+template<> void Frenchie::Application::GUI::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarDefault<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type double
+template<> void Frenchie::Application::GUI::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarDefault<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type long double
+template<> void Frenchie::Application::GUI::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarDefault<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type int
+template<> void Frenchie::Application::GUI::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarDefault<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type short
+template<> void Frenchie::Application::GUI::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarDefault<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type unsigned short
+template<> void Frenchie::Application::GUI::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarDefault<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type unsigned int
+template<> void Frenchie::Application::GUI::progressbar_default<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarDefault<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type float
+template<> void Frenchie::Application::GUI::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarCircular<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type double
+template<> void Frenchie::Application::GUI::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarCircular<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type long double
+template<> void Frenchie::Application::GUI::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarCircular<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type int
+template<> void Frenchie::Application::GUI::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarCircular<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type short
+template<> void Frenchie::Application::GUI::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarCircular<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type unsigned short
+template<> void Frenchie::Application::GUI::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarCircular<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type unsigned int
+template<> void Frenchie::Application::GUI::progressbar_circular<Type>(std::string_view _ID, Type _Input, const Type _Min, const Type _Max)
+{
+    UIProgressBarCircular<Type>::create(_ID, _Input, _Min, _Max);
+}
+#undef Type
+
+#define Type float
+template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+}
+#undef Type
+
+#define Type double
+template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+}
+#undef Type
+
+#define Type long double
+template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+}
+#undef Type
+
+#define Type int
+template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+}
+#undef Type
+
+#define Type short
+template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+}
+#undef Type
+
+#define Type unsigned short
+template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+}
+#undef Type
+
+#define Type unsigned int
+template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+{
+    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+}
+#undef Type
