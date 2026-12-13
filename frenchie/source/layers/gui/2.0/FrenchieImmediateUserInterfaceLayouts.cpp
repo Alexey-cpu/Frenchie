@@ -195,6 +195,17 @@ public:
     std::pair<int, int> Label;
 };
 
+// UICombobox
+class UICombobox : public UINode
+{
+public:
+    UICombobox(const std::string_view _ID);
+    virtual ~UICombobox();
+    virtual void render();
+    virtual void events();
+    bool Clicked{false};
+};
+
 // UIInputString
 template<bool Multiline = true>
 class UIInputString : public UIScrollArea
@@ -1799,6 +1810,12 @@ void UIPopupActionButton::events()
     UINode::events();
 }
 
+// UICombobox
+UICombobox::UICombobox(const std::string_view _ID) : UINode(_ID){}
+UICombobox::~UICombobox(){}
+void UICombobox::render(){}
+void UICombobox::events(){}
+
 // API
 bool Frenchie::Application::GUI::begin_panel(const std::string_view _ID, const int _Settings)
 {
@@ -1989,9 +2006,14 @@ void Frenchie::Application::GUI::end_menu()
     end_popup();
 }
 
-bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID);
+bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID)
+{
+}
 
-void Frenchie::Application::GUI::end_combobox();
+void Frenchie::Application::GUI::end_combobox()
+{
+
+}
 
 bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const std::string& _Label)
 {
