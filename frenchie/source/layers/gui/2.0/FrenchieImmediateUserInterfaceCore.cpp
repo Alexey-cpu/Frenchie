@@ -339,6 +339,11 @@ void UIController::frame_input()
     }
 }
 
+UISkin& UIController::skin() const
+{
+    return m_Skin;
+}
+
 std::pair<int, int> UIController::absorb_text(const std::string_view _Text)
 {
     size_t start = m_Text.size();

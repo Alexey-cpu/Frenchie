@@ -439,13 +439,7 @@ namespace Frenchie
                     }
                 }
 
-                size_t count_children_of(const UINode* _Node)
-                {
-                    size_t count = 0;
-                    foreach_node_of(_Node, [&count](const UINode*){++count;});
-                    return count;
-                }
-
+                size_t count_children_of(const UINode* _Node);
                 void setup_node(UINode*, const int);
                 void reset_node();
 
@@ -511,9 +505,6 @@ namespace Frenchie
                     return nullptr;
                 }
 
-                //------------------------------------------------------------------------------------------------------
-                // nodes API
-                //------------------------------------------------------------------------------------------------------
                 std::shared_ptr<RenderingQueue2D>& renderer() const
                 {
                     if(m_Renderer == nullptr)
@@ -533,14 +524,8 @@ namespace Frenchie
                     return dynamic_cast<Type*>(!m_Queue.empty() ? m_Queue[m_Queue.size() - 1] : nullptr);
                 }
 
-                UISkin& skin() const
-                {
-                    return m_Skin;
-                }
+                UISkin& skin() const;
 
-                //------------------------------------------------------------------------------------------------------
-                // nodes API
-                //------------------------------------------------------------------------------------------------------
                 std::pair<int, int> absorb_text(const std::string_view _Text);
                 std::string_view request_text(const std::pair<int, int>&);
 
