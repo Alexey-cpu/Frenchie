@@ -1,1747 +1,665 @@
 #include <FrenchieImmediateUserInterfaceLayouts.hpp>
+#include <FrenchieImmediateUserInterfaceWidgets.hpp>
 
 using namespace Frenchie::Application;
 using namespace Frenchie::Application::GUI;
 
-#include <functional>
-
-// UIPopupButton
-class UIPopupButton : public UINode
-{
-public:
-    UIPopupButton(const std::string_view _ID) : UINode(_ID){}
-    virtual ~UIPopupButton(){}
-
-    virtual void layout () override
-    {
-        std::string_view text            = controller()->request_text(Label);
-        UIStyle          textStyle       = render_request_node_style(this);
-        gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
-        float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
-
-        MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
-        MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 0.5f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
-        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
-    }
-
-    virtual void render () override
-    {
-        auto label = controller()->request_text(Label);
-        auto style = render_request_node_style(this);
-
-        // fill
-        controller()->renderer()->push_rectangle_filled(
-            State.BoundingBox.Min + style.Border.width(),
-            State.BoundingBox.Max - style.Border.width(),
-            style.Background.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
-            style.Border.radius(),
-            style.Background.texture());
-
-        // text
-        gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
-            label.begin(),
-            label.end(),
-            style.Font.size(),
-            style.Font.font());
-
-        controller()->renderer()->push_text_wrapped(
-            gs_clamp(
-                gs_vec2f(State.BoundingBox.Min.x, (State.BoundingBox.center() - textBoundingBox.size() * 0.5f).y),
-                State.BoundingBox.Min + style.Border.width(),
-                State.BoundingBox.Max - style.Border.width()),
-            label.begin(),
-            label.end(),
-            State.BoundingBox,
-            style.Font.size(),
-            style.Font.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
-            style.Font.font());
-    }
-
-    virtual void gizmos () override{}
-
-    virtual void events () override{}
-
-    static bool  create (std::string_view _ID, std::pair<int, int> _Label)
-    {
-        render_setup_button_style();
-
-        if(controller()->begin_node<UIPopupButton>(_ID))
-        {
-            UIPopupButton* widget = controller()->rendering_stack_top<UIPopupButton>();
-            widget->Label    = _Label;
-            widget->Settings = UINodeSettings_None;
-            controller()->end_node<UIPopupButton>();
-            return widget->Clicked;
-        }
-
-        return false;
-    }
-
-    bool                Clicked{false};
-    std::pair<int, int> Label;
-};
-
 // UIPanel
-class UIPanel : public UINode
+UIPanel::UIPanel(std::string_view _ID) : UINode(_ID){}
+UIPanel::~UIPanel(){}
+
+void UIPanel::measure()
 {
-public:
-    UIPanel(std::string_view _ID) : UINode(_ID){}
-    virtual ~UIPanel(){}
+    // measure self
+    UINode::measure();
 
-    void measure() override
-    {
-        // measure self
-        UINode::measure();
+    Padding = gs_clamp(Padding, compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
+    Margin  = gs_clamp(Margin, compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
 
-        Padding = gs_clamp(Padding, compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
-        Margin  = gs_clamp(Margin, compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
+    ContentBox = gs_2d_boxf(
+        ContentBox.Min - gs_vec2f(Margin.x, Margin.y),
+        ContentBox.Max + gs_vec2f(Margin.z, Margin.w));
+}
 
-        ContentBox = gs_2d_boxf(
-            ContentBox.Min - gs_vec2f(Margin.x, Margin.y),
-            ContentBox.Max + gs_vec2f(Margin.z, Margin.w));
-    }
+void UIPanel::layout()
+{
+    // layout self
+    State.BoundingBox = gs_2d_boxf(
+        State.BoundingBox.Min,
+        State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
 
-    virtual void layout () override
-    {
-        // layout self
-        State.BoundingBox = gs_2d_boxf(
-            State.BoundingBox.Min,
-            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
-
-        // layout children
-        layout_nodes_as_panel(
-            this,
-            State.BoundingBox,
-            Padding,
-            Margin,
-            Settings);
-    }
-};
+    // layout children
+    layout_nodes_as_panel(
+        this,
+        State.BoundingBox,
+        Padding,
+        Margin,
+        Settings);
+}
 
 // UIScrollArea
-class UIScrollArea : public UIPanel
+UIScrollArea::UIScrollArea(std::string_view _ID) : UIPanel(_ID){}
+UIScrollArea::~UIScrollArea(){}
+
+void UIScrollArea::measure()
 {
-public:
+    UIPanel::measure();
 
-    struct UIScroll final
+    // cache previous layout data
+    if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentHorizontally)
     {
-        UIScroll(){}
-        ~UIScroll(){}
+        if(!PrevMinimumWidth.has_value())
+            PrevMinimumWidth = MinimumSize.x;
 
-        void setup(const float _Viewport, const float _Contents)
-        {
-            float ratio  = gs_clamp<float>(Ratio, gs_epsilon<float>(), gs_huge<float>());
-            float offset = gs_clamp<float>(Offset, 0.f, gs_huge<float>());
+        if(!PrevMaximumWidth.has_value())
+            PrevMaximumWidth = MaximumSize.x;
 
-            Ratio    = gs_max(gs_abs(_Viewport), 1.f) / gs_max(gs_abs(_Contents), 1.f);
-            Scale    = 1.f / Ratio;
-            Offset   = Ratio / ratio * offset;
-            Viewport = _Viewport;
-        }
-
-        float get_slider_size() const
-        {
-            return gs_clamp<float>(Viewport * Ratio, gs_epsilon<float>(), Viewport);
-        }
-
-        float get_slider_offset() const
-        {
-            return Offset;
-        }
-
-        float get_slider_position() const
-        {
-            return Offset * Scale;
-        }
-
-        void set_slider_offset(const float _Value)
-        {
-            Offset = gs_clamp(_Value, 0.f, Viewport - get_slider_size());
-        }
-
-        float get_slider_offset_ratio() const
-        {
-            return Ratio;
-        }
-
-        float get_slider_offset_scale() const
-        {
-            return Scale;
-        }
-
-        bool is_scrollable() const
-        {
-            return Ratio < 1.f;
-        }
-
-    private:
-        float Ratio    {1.f};
-        float Scale    {1.f};
-        float Offset   {0.f};
-        float Viewport {0.f};
-    };
-
-    UIScrollArea(std::string_view _ID) : UIPanel(_ID){}
-    virtual ~UIScrollArea(){}
-
-    virtual void measure () override
+        MinimumSize.x = ContentBox.width();
+        MaximumSize.x = ContentBox.width();
+    }
+    else
     {
-        UIPanel::measure();
+        if(PrevMinimumWidth.has_value())
+            MinimumSize.x = PrevMinimumWidth.value();
+        PrevMinimumWidth.reset();
 
-        // cache previous layout data
-        if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentHorizontally)
-        {
-            if(!PrevMinimumWidth.has_value())
-                PrevMinimumWidth = MinimumSize.x;
-
-            if(!PrevMaximumWidth.has_value())
-                PrevMaximumWidth = MaximumSize.x;
-
-            MinimumSize.x = ContentBox.width();
-            MaximumSize.x = ContentBox.width();
-        }
-        else
-        {
-            if(PrevMinimumWidth.has_value())
-                MinimumSize.x = PrevMinimumWidth.value();
-            PrevMinimumWidth.reset();
-
-            if(PrevMaximumWidth.has_value())
-                MaximumSize.x = PrevMaximumWidth.value();
-            PrevMaximumWidth.reset();
-        }
-
-        if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentVertically)
-        {
-            if(!PrevMinimumHeight.has_value())
-                PrevMinimumHeight = MinimumSize.y;
-
-            if(!PrevMaximumHeight.has_value())
-                PrevMaximumHeight = MaximumSize.y;
-
-            MinimumSize.y = ContentBox.height();
-            MaximumSize.y = ContentBox.height();
-        }
-        else
-        {
-            if(PrevMinimumHeight.has_value())
-                MinimumSize.y = PrevMinimumHeight.value();
-            PrevMinimumHeight.reset();
-
-            if(PrevMaximumHeight.has_value())
-                MaximumSize.y = PrevMaximumHeight.value();
-            PrevMaximumHeight.reset();
-        }
+        if(PrevMaximumWidth.has_value())
+            MaximumSize.x = PrevMaximumWidth.value();
+        PrevMaximumWidth.reset();
     }
 
-    virtual void layout () override
+    if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentVertically)
     {
-        // layout self
-        State.BoundingBox = gs_2d_boxf(
-            State.BoundingBox.Min,
-            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+        if(!PrevMinimumHeight.has_value())
+            PrevMinimumHeight = MinimumSize.y;
 
-        // layout scrollbars
-        UIStyle style       = render_request_node_style(this);
-        float   scrollWidth = style.Border.radius() * 2.f;
+        if(!PrevMaximumHeight.has_value())
+            PrevMaximumHeight = MaximumSize.y;
 
-        // calculate vertical scroll
-        VerticalScroll.setup(State.BoundingBox.height(), ContentBox.height());
-
-        VerticalScrollBar = gs_2d_boxf(
-                gs_vec2f(State.BoundingBox.Max.x - scrollWidth, State.BoundingBox.Min.y),
-                gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
-
-        float verticalScrollBarSliderHeight = gs_max(VerticalScroll.get_slider_size(), scrollWidth);
-
-        gs_vec2f verticalScrollBarSliderPosition = gs_clamp(
-            VerticalScrollBar.Min + gs_vec2f(0.f, VerticalScroll.get_slider_offset()),
-            VerticalScrollBar.Min,
-            VerticalScrollBar.Max - gs_vec2f(0.f, verticalScrollBarSliderHeight));
-
-        VerticalScrollBarSlider = gs_2d_boxf(
-            verticalScrollBarSliderPosition,
-            verticalScrollBarSliderPosition + gs_vec2f(VerticalScrollBar.width(), verticalScrollBarSliderHeight)).clip_with(State.BoundingBox);
-
-        if(!VerticalScroll.is_scrollable())
-            VerticalScroll.set_slider_offset(0.f);
-
-        // calculate horizontal scroll
-        HorizontalScroll.setup(State.BoundingBox.width(), ContentBox.width());
-
-        HorizontalScrollBar = gs_2d_boxf(
-                gs_vec2f(State.BoundingBox.Min.x, State.BoundingBox.Max.y - scrollWidth),
-                gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
-
-        float horizontalScrollBarSliderWidth = gs_max(HorizontalScroll.get_slider_size(), scrollWidth);
-
-        gs_vec2f horizontalScrollBarSliderPosition = gs_clamp(
-            HorizontalScrollBar.Min + gs_vec2f(HorizontalScroll.get_slider_offset(), 0.f),
-            HorizontalScrollBar.Min,
-            HorizontalScrollBar.Max - gs_vec2f(horizontalScrollBarSliderWidth, 0.f));
-
-        HorizontalScrollBarSlider = gs_2d_boxf(
-            horizontalScrollBarSliderPosition,
-            horizontalScrollBarSliderPosition + gs_vec2f(horizontalScrollBarSliderWidth, HorizontalScrollBar.height()))
-            .clip_with(State.BoundingBox);
-
-        if(!HorizontalScroll.is_scrollable())
-            HorizontalScroll.set_slider_offset(0.f);
-
-        // layout children
-        layout_nodes_as_scroll_area(
-            this,
-            State.BoundingBox,
-            gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position()),
-            Padding,
-            Margin);
+        MinimumSize.y = ContentBox.height();
+        MaximumSize.y = ContentBox.height();
     }
-
-    virtual void gizmos () override
+    else
     {
-        if(((Hover == UINodeHover_None) && !Selected))
-            return;
+        if(PrevMinimumHeight.has_value())
+            MinimumSize.y = PrevMinimumHeight.value();
+        PrevMinimumHeight.reset();
 
-        // render default gizmos
-        UIPanel::gizmos();
-
-        if(node_events_if_wants_move_event(this, Events) || node_events_if_wants_resize_event(this, Events))
-            return;
-
-        // render scrollbars        
-        UIStyle style = render_request_node_style(this);
-
-        // render vertical scrollbar
-        if(
-            VerticalScroll.is_scrollable() &&
-            (VerticalScrollBar.contains(controller()->renderer()->get_cursor_postion()) || VerticalScrollBarSliderMoves) &&
-            !HorizontalScrollBarSliderMoves)
-        {
-            // scrool bar
-            controller()->renderer()->push_rectangle_filled(
-                VerticalScrollBar.Min,
-                VerticalScrollBar.Max,
-                style.Border.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());  
-
-            controller()->renderer()->push_rectangle_filled(
-                VerticalScrollBar.Min + style.Border.width(),
-                VerticalScrollBar.Max - style.Border.width(),
-                style.Background.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());
-
-            // scroll bar slider
-            controller()->renderer()->push_rectangle_filled(
-                VerticalScrollBarSlider.Min,
-                VerticalScrollBarSlider.Max,
-                style.Border.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());
-
-            return;
-        }
-
-        // render horizontal scrollbar
-        if(
-            HorizontalScroll.is_scrollable() &&
-            (HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) || HorizontalScrollBarSliderMoves) &&
-            !VerticalScrollBarSliderMoves)
-        {
-            // scrool bar
-            controller()->renderer()->push_rectangle_filled(
-                HorizontalScrollBar.Min,
-                HorizontalScrollBar.Max,
-                style.Border.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());  
-
-            controller()->renderer()->push_rectangle_filled(
-                HorizontalScrollBar.Min + style.Border.width(),
-                HorizontalScrollBar.Max - style.Border.width(),
-                style.Background.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());
-
-            // scroll bar slider
-            controller()->renderer()->push_rectangle_filled(
-                HorizontalScrollBarSlider.Min,
-                HorizontalScrollBarSlider.Max,
-                style.Border.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());
-            
-            return;
-        }
+        if(PrevMaximumHeight.has_value())
+            MaximumSize.y = PrevMaximumHeight.value();
+        PrevMaximumHeight.reset();
     }
+}
 
-    virtual void events () override
-    {
-        float    deltaTime        = 1.f / (float)controller()->renderer()->get_rendering_queue_metrics().FrameRate;
-        gs_vec2f deltaScroll      = gs_vec2f(HorizontalScroll.get_slider_offset_scale(), VerticalScroll.get_slider_offset_scale()) * ContentBox.size();
-        gs_vec2f mouseWheelOffset = Frenchie::Application::ApplicationPlatformBackend::get_mouse_wheel_scroll_offset();
-
-        // catch resize event
-        if(!VerticalScrollBarSliderMoves && !HorizontalScrollBarSliderMoves)
-        {
-            if(auto resize = node_events_catch_resize_event(this); node_events_if_wants_resize_event(resize.Node, resize.Events))
-            {
-                node_events_process_resize_event(resize.Node, resize.Events);
-                return;
-            }
-        }
-
-        // catch vertical scroll bar events
-        if(VerticalScroll.is_scrollable())
-        {
-            // scroll by slider
-            if(VerticalScrollBar.contains(controller()->renderer()->get_cursor_postion()) && 
-                Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-            {
-                VerticalScrollBarSliderMoves          = true;
-
-                VerticalScroll.set_slider_offset(
-                    controller()->renderer()->get_cursor_postion().y -
-                    VerticalScrollBar.Min.y -
-                    VerticalScrollBarSlider.height() * 0.5f);
-
-                VerticalScrollBarSliderPreviousOffset = VerticalScroll.get_slider_offset();
-            }
-
-            if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-                VerticalScrollBarSliderMoves = false;
-
-            if(VerticalScrollBarSliderMoves)
-            {
-                VerticalScroll.set_slider_offset(
-                    VerticalScrollBarSliderPreviousOffset +
-                    Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().y);
-                return;
-            }
-
-            // scroll by mouse wheel
-            if((Settings & UINodeSettings_ScrollableByWheel) && gs_vector_length(mouseWheelOffset) > 0.f)
-            {
-                // adjust vertical scroll bar by mouse wheel
-                if(gs_vector_length(mouseWheelOffset) > 0.f)
-                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - mouseWheelOffset.y * deltaScroll.y * deltaTime);
-            }
-
-            // scroll by arrows
-            if((Settings & UINodeSettings_ScrollableByArrows))
-            {
-                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
-                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - deltaScroll.y * deltaTime * 0.5f);
-                
-                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
-                    VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() + deltaScroll.y * deltaTime * 0.5f);
-            }
-        }
-
-        // catch horizontal scroll bar events
-        if(HorizontalScroll.is_scrollable())
-        {
-            // scroll by slider
-            if(HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) && 
-                Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-            {
-                HorizontalScrollBarSliderMoves          = true;
-
-                HorizontalScroll.set_slider_offset(
-                    controller()->renderer()->get_cursor_postion().x -
-                    HorizontalScrollBar.Min.x -
-                    HorizontalScrollBarSlider.width() * 0.5f);
-
-                HorizontalScrollBarSliderPreviousOffset = HorizontalScroll.get_slider_offset();
-            }
-
-            if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-                HorizontalScrollBarSliderMoves = false;
-
-            if(HorizontalScrollBarSliderMoves)
-            {
-                HorizontalScroll.set_slider_offset(
-                    HorizontalScrollBarSliderPreviousOffset +
-                    Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
-                return;
-            }
-
-            // scroll by arrows
-            if((Settings & UINodeSettings_ScrollableByArrows))
-            {
-                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
-                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() - deltaScroll.x * deltaTime * 0.5f);
-                
-                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
-                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() + deltaScroll.x * deltaTime * 0.5f);
-            }
-        }
-
-        UIPanel::events();
-    }
-
-    virtual bool intercept() override
-    {
-        if((Settings & UINodeSettings_ScrollableByArrows) && 
-            (Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow  ) ||
-             Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow) ||
-             Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow) ||
-             Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow)))
-        {
-            return true;
-        }
-
-        if((Settings & UINodeSettings_ScrollableByWheel) &&
-            gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_mouse_wheel_scroll_offset()) > 0.f)
-        {
-            return true;
-        }
-
-        if(VerticalScroll.is_scrollable() && VerticalScrollBar.contains(controller()->renderer()->get_cursor_postion()))
-            return true;
-
-        if(HorizontalScroll.is_scrollable() && HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()))
-            return true;
-
-        return VerticalScrollBarSliderMoves || HorizontalScrollBarSliderMoves;
-    }
-
-    UIScroll   VerticalScroll;
-    gs_2d_boxf VerticalScrollBar;
-    gs_2d_boxf VerticalScrollBarSlider;
-    bool       VerticalScrollBarSliderMoves{false};
-    float      VerticalScrollBarSliderPreviousOffset{0.f};
-
-    UIScroll   HorizontalScroll;
-    gs_2d_boxf HorizontalScrollBar;
-    gs_2d_boxf HorizontalScrollBarSlider;
-    bool       HorizontalScrollBarSliderMoves{false};
-    float      HorizontalScrollBarSliderPreviousOffset{0.f};
-
-    mutable std::optional<float> PrevMinimumWidth {std::optional<float>()};
-    mutable std::optional<float> PrevMinimumHeight{std::optional<float>()};
-    mutable std::optional<float> PrevMaximumWidth {std::optional<float>()};
-    mutable std::optional<float> PrevMaximumHeight{std::optional<float>()};
-};
-
-// UIVerticalStack
-class UIVerticalStack : public UIPanel
+void UIScrollArea::layout()
 {
-public:
-    UIVerticalStack(std::string_view _ID) : UIPanel(_ID){}
-    virtual ~UIVerticalStack(){}
+    // layout self
+    State.BoundingBox = gs_2d_boxf(
+        State.BoundingBox.Min,
+        State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
 
-    virtual void measure () override
-    {
-        UIPanel::measure();
+    // layout scrollbars
+    UIStyle style       = render_request_node_style(this);
+    float   scrollWidth = style.Border.radius() * 2.f;
 
-        // cache previous layout data
-        if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentHorizontally)
-        {
-            if(!PrevMinimumWidth.has_value())
-                PrevMinimumWidth = MinimumSize.x;
+    // calculate vertical scroll
+    VerticalScroll.setup(State.BoundingBox.height(), ContentBox.height());
 
-            if(!PrevMaximumWidth.has_value())
-                PrevMaximumWidth = MaximumSize.x;
-        }
-        else
-        {
-            if(PrevMinimumWidth.has_value())
-                MinimumSize.x = PrevMinimumWidth.value();
-            PrevMinimumWidth.reset();
+    VerticalScrollBar = gs_2d_boxf(
+            gs_vec2f(State.BoundingBox.Max.x - scrollWidth, State.BoundingBox.Min.y),
+            gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
 
-            if(PrevMaximumWidth.has_value())
-                MaximumSize.x = PrevMaximumWidth.value();
-            PrevMaximumWidth.reset();
-        }
-    }
+    float verticalScrollBarSliderHeight = gs_max(VerticalScroll.get_slider_size(), scrollWidth);
 
-    virtual void layout () override
-    {
-        // layout self
-        State.BoundingBox = gs_2d_boxf(
-            State.BoundingBox.Min,
-            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+    gs_vec2f verticalScrollBarSliderPosition = gs_clamp(
+        VerticalScrollBar.Min + gs_vec2f(0.f, VerticalScroll.get_slider_offset()),
+        VerticalScrollBar.Min,
+        VerticalScrollBar.Max - gs_vec2f(0.f, verticalScrollBarSliderHeight));
 
-        // layout children
-        layout_nodes_as_vertical_stack(
-            this,
-            State.BoundingBox,
-            Padding,
-            Margin,
-            Settings);
-    }
+    VerticalScrollBarSlider = gs_2d_boxf(
+        verticalScrollBarSliderPosition,
+        verticalScrollBarSliderPosition + gs_vec2f(VerticalScrollBar.width(), verticalScrollBarSliderHeight)).clip_with(State.BoundingBox);
 
-    mutable std::optional<float> PrevMinimumWidth {std::optional<float>()};
-    mutable std::optional<float> PrevMaximumWidth {std::optional<float>()};
-};
+    if(!VerticalScroll.is_scrollable())
+        VerticalScroll.set_slider_offset(0.f);
 
-// UIHorizontalStack
-class UIHorizontalStack : public UIPanel
+    // calculate horizontal scroll
+    HorizontalScroll.setup(State.BoundingBox.width(), ContentBox.width());
+
+    HorizontalScrollBar = gs_2d_boxf(
+            gs_vec2f(State.BoundingBox.Min.x, State.BoundingBox.Max.y - scrollWidth),
+            gs_vec2f(State.BoundingBox.Max.x, State.BoundingBox.Max.y));
+
+    float horizontalScrollBarSliderWidth = gs_max(HorizontalScroll.get_slider_size(), scrollWidth);
+
+    gs_vec2f horizontalScrollBarSliderPosition = gs_clamp(
+        HorizontalScrollBar.Min + gs_vec2f(HorizontalScroll.get_slider_offset(), 0.f),
+        HorizontalScrollBar.Min,
+        HorizontalScrollBar.Max - gs_vec2f(horizontalScrollBarSliderWidth, 0.f));
+
+    HorizontalScrollBarSlider = gs_2d_boxf(
+        horizontalScrollBarSliderPosition,
+        horizontalScrollBarSliderPosition + gs_vec2f(horizontalScrollBarSliderWidth, HorizontalScrollBar.height()))
+        .clip_with(State.BoundingBox);
+
+    if(!HorizontalScroll.is_scrollable())
+        HorizontalScroll.set_slider_offset(0.f);
+
+    // layout children
+    layout_nodes_as_scroll_area(
+        this,
+        State.BoundingBox,
+        gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position()),
+        Padding,
+        Margin);
+}
+
+void UIScrollArea::gizmos ()
 {
-public:
-    UIHorizontalStack(std::string_view _ID) : UIPanel(_ID){}
-    virtual ~UIHorizontalStack(){}
+    if(((Hover == UINodeHover_None) && !Selected))
+        return;
 
-    virtual void measure () override
+    // render default gizmos
+    UIPanel::gizmos();
+
+    if(node_events_if_wants_move_event(this, Events) || node_events_if_wants_resize_event(this, Events))
+        return;
+
+    // render scrollbars        
+    UIStyle style = render_request_node_style(this);
+
+    // render vertical scrollbar
+    if(
+        VerticalScroll.is_scrollable() &&
+        (VerticalScrollBar.contains(controller()->renderer()->get_cursor_postion()) || VerticalScrollBarSliderMoves) &&
+        !HorizontalScrollBarSliderMoves)
     {
-        UIPanel::measure();
-
-        // cache previous layout data
-        if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentVertically)
-        {
-            if(!PrevMinimumHeight.has_value())
-                PrevMinimumHeight = MinimumSize.y;
-
-            if(!PrevMaximumHeight.has_value())
-                PrevMaximumHeight = MaximumSize.y;
-        }
-        else
-        {
-            if(PrevMinimumHeight.has_value())
-                MinimumSize.y = PrevMinimumHeight.value();
-            PrevMinimumHeight.reset();
-
-            if(PrevMaximumHeight.has_value())
-                MaximumSize.y = PrevMaximumHeight.value();
-            PrevMaximumHeight.reset();
-        }
-    }
-
-    virtual void layout () override
-    {
-        // layout self
-        State.BoundingBox = gs_2d_boxf(
-            State.BoundingBox.Min,
-            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
-
-        // layout children
-        layout_nodes_as_horizontal_stack(
-            this,
-            State.BoundingBox,
-            Padding,
-            Margin,
-            Settings);
-    }
-
-    mutable std::optional<float> PrevMinimumHeight{std::optional<float>()};
-    mutable std::optional<float> PrevMaximumHeight{std::optional<float>()};
-};
-
-// UIGridPlace
-class UIGridPlace : public UIPanel
-{
-public:
-    UIGridPlace(std::string_view _ID) : UIPanel(_ID){}
-    virtual ~UIGridPlace(){}
-    int Row   {0};
-    int Column{0};
-};
-
-// UIGrid
-class UIGrid : public UIPanel
-{
-public:
-    UIGrid(std::string_view _ID) : UIPanel(_ID){}
-    virtual ~UIGrid(){}
-
-    virtual void layout () override
-    {
-        // extract padding
-        float topPadding    = Padding.x;
-        float leftPadding   = Padding.y;
-        float rightPadding  = Padding.z;
-        float bottomPadding = Padding.w;
-        
-        // extract margin
-        float topMargin     = Margin.x;
-        float leftMargin    = Margin.y;
-        float rightMargin   = Margin.z;
-        float bottomMargin  = Margin.w;
-
-        // calculate number of rows and columns
-        ColsCount = 0;
-        RowsCount = 0;
-
-        controller()->foreach_node_of(
-            this,
-            [this](const UINode* _Node)
-            {                
-                if(const UIGridPlace* place = dynamic_cast<const UIGridPlace*>(_Node); place != nullptr)
-                {
-                    RowsCount = gs_max(place->Row, RowsCount);
-                    ColsCount = gs_max(place->Column, ColsCount);
-                }
-            });
-
-        ++ColsCount;
-        ++RowsCount;
-
-        // calculate margin and padding boxes
-        gs_2d_boxf marginBox = gs_2d_boxf(
-            State.BoundingBox.Min + gs_vec2f(leftMargin, topMargin),
-            State.BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
-
-        gs_2d_boxf paddingBox = gs_2d_boxf(
-            marginBox.Min + gs_vec2f(leftPadding, topPadding) * gs_vec2f(RowsCount, ColsCount),
-            marginBox.Max - gs_vec2f(rightPadding, bottomPadding) * gs_vec2f(RowsCount, ColsCount));
-
-        // setup cells
-        Cells.resize(RowsCount * ColsCount);
-
-        for (int row = 0; row < RowsCount; row++)
-        {
-            for (int col = 0; col < ColsCount; col++)
-            {
-                int index = row * ColsCount + col;
-
-                Cells[index] = 
-                    index >= CellsCache.size() ?
-                        gs_2d_boxf(paddingBox.Min, paddingBox.Min + gs_vec2f(paddingBox.width() / ColsCount, paddingBox.height() / RowsCount)) :
-                            CellsCache[index];
-            }
-        }
-
-        const UIGridPlace* leadingCell = nullptr;
-
-        controller()->foreach_node_of(
-            this,
-            [this, &leadingCell](const UINode* _Node)
-            {
-                const UIGridPlace* place = dynamic_cast<const UIGridPlace*>(_Node);
-
-                if(place == nullptr)
-                    return;
-
-                Cells[place->Row * ColsCount + place->Column] = place->State.BoundingBox;
-
-                if(leadingCell == nullptr && place->Events != UINodeEvents_None)
-                    leadingCell = place;
-            });
-
-        // layout colums horizontally
-        {
-            int      leadingRow          = leadingCell != nullptr ? leadingCell->Row : 0;
-            gs_vec2f leadingRowTotalSize = gs_vec2f(0.f);
-
-            for (int col = 0; col < ColsCount; ++col)
-                leadingRowTotalSize += Cells[leadingRow * ColsCount + col].size();
-
-            for (int row = 0; row < RowsCount; ++row)
-            {
-                for (int col = 0; col < ColsCount; ++col)
-                {
-                    int defaultIndex = row * ColsCount + col;
-                    int leadingIndex = leadingRow * ColsCount + col;
-
-                    Cells[defaultIndex] = gs_2d_boxf(
-                        Cells[defaultIndex].Min,
-                        Cells[defaultIndex].Min + gs_vec2f(
-                            Cells[leadingIndex].width() / leadingRowTotalSize.x * paddingBox.width(),
-                            Cells[defaultIndex].height()));
-                }
-            }
-        }
-
-        // layout rows vertically
-        {
-            int      leadingCol          = leadingCell != nullptr ? leadingCell->Column : 0;
-            gs_vec2f leadingColTotalSize = gs_vec2f(0.f);
-
-            for (int row = 0; row < RowsCount; ++row)
-                leadingColTotalSize += Cells[row * ColsCount + leadingCol].size();
-
-            for (int col = 0; col < ColsCount; ++col)
-            {
-                for (int row = 0; row < RowsCount; ++row)
-                {
-                    int defaultIndex = row * ColsCount + col;
-                    int leadingIndex = row * ColsCount + leadingCol;
-
-                    Cells[defaultIndex] = gs_2d_boxf(
-                        Cells[defaultIndex].Min,
-                        Cells[defaultIndex].Min + gs_vec2f(
-                            Cells[defaultIndex].width(),
-                            Cells[leadingIndex].height() / leadingColTotalSize.y * paddingBox.height()));
-                }
-            }
-        }
-
-        // calculate content box
-        gs_2d_boxf contentBox = Cells.front();
-        for (int i = 0; i < (int)Cells.size(); ++i)
-            contentBox = gs_2d_boxf(contentBox.Min, contentBox.Max, Cells[i].Min, Cells[i].Max);
-        
-        // layout children
-        gs_vec2f origin   = compute_aligned_position(paddingBox, contentBox, Settings);
-        gs_vec2f position = origin;
-
-        for (int row = 0; row < RowsCount; row++)
-        {
-            for (int col = 0; col < ColsCount; col++)
-            {
-                int index = row * ColsCount + col;
-                Cells[index] = gs_2d_boxf(position, position + Cells[index].size());
-                position += gs_vec2f(Cells[index].width() + (leftPadding + rightPadding) * 0.5f, 0.f);
-            }
-
-            position = gs_vec2f(
-                origin.x,
-                position.y + Cells[row * ColsCount].height() + (topPadding + bottomPadding) * 0.5f);
-        }
-
-        controller()->foreach_node_of(
-            this,
-            [this](const UINode* _Node)
-            {
-                const UIGridPlace* place =
-                    dynamic_cast<const UIGridPlace*>(_Node);
-
-                if(place == nullptr)
-                    return;
-
-                int index = place->Row * ColsCount + place->Column;
-
-                place->State.BoundingBox = gs_2d_boxf(
-                    Cells[index].Min,
-                    Cells[index].Min + gs_clamp(Cells[index].size(), place->MinimumSize, place->MaximumSize));
-            }
-        );
-
-        CellsCache = Cells;
-    }
-
-    std::vector<gs_2d_boxf> Cells     {std::vector<gs_2d_boxf>()};
-    std::vector<gs_2d_boxf> CellsCache{std::vector<gs_2d_boxf>()};
-    int                     ColsCount {4};
-    int                     RowsCount {4};
-};
-
-// UIPopup
-class UIPopup : public UIScrollArea
-{
-public:
-    UIPopup(std::string_view _ID) : UIScrollArea(_ID){}
-    virtual ~UIPopup(){}
-    virtual void layout() override
-    {
-        float width = 0.f;
-
-        controller()->foreach_node_of(
-            this,
-            [&](const UINode* _Node)
-            {
-                if(auto button = dynamic_cast<const UIPopupButton*>(_Node); button != nullptr)
-                    width = gs_max(button->State.BoundingBox.width(), width);
-            });
-
-        controller()->foreach_node_of(
-            this,
-            [&](const UINode* _Node)
-            {
-                if(auto button = dynamic_cast<const UIPopupButton*>(_Node); button != nullptr)
-                {
-                    button->MinimumSize       = gs_vec2f(width, button->MinimumSize.y);
-                    button->MaximumSize       = gs_vec2f(width, button->MaximumSize.y);
-                    button->State.BoundingBox = gs_2d_boxf(button->State.BoundingBox.Min, button->State.BoundingBox.Min + gs_vec2f(width, button->State.BoundingBox.height()));
-                }
-            });
-
-        UIScrollArea::layout();
-    }
-    bool Shown{false};
-};
-
-// UIInputString
-template<bool Multiline = true>
-class UIInputString : public UIScrollArea
-{
-public:
-
-    UIInputString(const std::string_view _ID) : UIScrollArea(_ID){}
-    virtual ~UIInputString(){}
-
-    virtual void measure () override
-    {
-        // measure self
-        UIScrollArea::measure();
-
-        if(TextRef == nullptr)
-            return;
-        
-        gs_2d_boxf marginBox  = compute_margin_box(State.BoundingBox, Margin);
-        gs_2d_boxf paddingBox = compute_margin_box(marginBox, Padding);
-        UIStyle    style      = render_request_node_style(this);
-        
-        if(!Multiline)
-        {
-            MinimumSize       = gs_vec2f(MinimumSize.x, compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size()));
-            MaximumSize       = gs_vec2f(MaximumSize.x, compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size()));
-            State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
-        }
-
-        TextPosition = paddingBox.Min + gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position());
-
-        ContentBox   = gs_2d_boxf(
-            TextPosition,
-            TextPosition + controller()->renderer()->calculate_bounding_box(
-                (*TextRef).begin(),
-                (*TextRef).end(),
-                style.Font.size(),
-                style.Font.font(),
-                SymbolChanger).size());
-    }
-
-    virtual void render () override
-    {
-        // render text
-        std::string& text        = *TextRef;
-        UIStyle      style       = render_request_node_style(this);
-        float        fontScale   = style.Font.font().get_scale(style.Font.size());
-        gs_2d_boxf   clippingBox = get_clipping_box();
-
-        // border
+        // scrool bar
         controller()->renderer()->push_rectangle_filled(
-            State.BoundingBox.Min,
-            State.BoundingBox.Max,
+            VerticalScrollBar.Min,
+            VerticalScrollBar.Max,
             style.Border.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
+            style.Border.radius());  
+
+        controller()->renderer()->push_rectangle_filled(
+            VerticalScrollBar.Min + style.Border.width(),
+            VerticalScrollBar.Max - style.Border.width(),
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
             style.Border.radius());
 
-        // fill
+        // scroll bar slider
         controller()->renderer()->push_rectangle_filled(
-            State.BoundingBox.Min + style.Border.width(),
-            State.BoundingBox.Max - style.Border.width(),
+            VerticalScrollBarSlider.Min,
+            VerticalScrollBarSlider.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
+            style.Border.radius());
+
+        return;
+    }
+
+    // render horizontal scrollbar
+    if(
+        HorizontalScroll.is_scrollable() &&
+        (HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) || HorizontalScrollBarSliderMoves) &&
+        !VerticalScrollBarSliderMoves)
+    {
+        // scrool bar
+        controller()->renderer()->push_rectangle_filled(
+            HorizontalScrollBar.Min,
+            HorizontalScrollBar.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
+            style.Border.radius());  
+
+        controller()->renderer()->push_rectangle_filled(
+            HorizontalScrollBar.Min + style.Border.width(),
+            HorizontalScrollBar.Max - style.Border.width(),
             style.Background.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
-            style.Border.radius(),
-            style.Background.texture());
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
+            style.Border.radius());
 
-        // text
-        controller()->renderer()->push_clip_box(
-            gs_2d_boxf(
-                clippingBox.Min + get_maximum_border_width(),
-                clippingBox.Max - get_maximum_border_width()));
+        // scroll bar slider
+        controller()->renderer()->push_rectangle_filled(
+            HorizontalScrollBarSlider.Min,
+            HorizontalScrollBarSlider.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
+            style.Border.radius());
+        
+        return;
+    }
+}
 
-        CursorRenderingData.CursorPosition = TextPosition;
-        CursorRenderingData.HoveredSymbolUtf8CursorPosition.reset();
+void UIScrollArea::events()
+{
+    float    deltaTime        = 1.f / (float)controller()->renderer()->get_rendering_queue_metrics().FrameRate;
+    gs_vec2f deltaScroll      = gs_vec2f(HorizontalScroll.get_slider_offset_scale(), VerticalScroll.get_slider_offset_scale()) * ContentBox.size();
+    gs_vec2f mouseWheelOffset = Frenchie::Application::ApplicationPlatformBackend::get_mouse_wheel_scroll_offset();
 
-        // render text
-        if(text.empty())
+    // catch resize event
+    if(!VerticalScrollBarSliderMoves && !HorizontalScrollBarSliderMoves)
+    {
+        if(auto resize = node_events_catch_resize_event(this); node_events_if_wants_resize_event(resize.Node, resize.Events))
         {
-            // restore text rendering data
-            CursorRenderingData.HoveredSymbolBoundingBox        = gs_2d_boxf(TextPosition, TextPosition);
-            CursorRenderingData.HoveredSymbolUtf8CursorPosition = 0;
-
-            // restore widget state
-            Cursor.setup(0, 0, text);
+            node_events_process_resize_event(resize.Node, resize.Events);
+            return;
         }
-        else
-        {
-            // render text
-            controller()->renderer()->push_text(
-                TextPosition,
-                text.begin(),
-                text.end(),
-                style.Font.size(),
-                style.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()),
-                style.Font.font(),
-                false,
-                [&](const gs_2d_boxf& _CurrentSymbolBoundingBox, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int&)
-                {
-                    // calculate hovered symbol position and bounding box
-                    if(_CurrentSymbolBoundingBox.contains(controller()->renderer()->get_cursor_postion()))
-                    {
-                        CursorRenderingData.HoveredSymbolBoundingBox        = _CurrentSymbolBoundingBox;
-                        CursorRenderingData.HoveredSymbolUtf8CursorPosition = _Utf8IteratorPosition;
-                    }
-
-                    // calculate cursor geometrical position
-                    if(Cursor.get_left() == _Utf8IteratorPosition)
-                        CursorRenderingData.CursorPosition = _CursorPosition;
-                },
-                SymbolChanger);
-        }
-
-        // render selection bounding box
-        if(Cursor.has_selection(text))
-        {
-            controller()->renderer()->push_text(
-                TextPosition,
-                text.begin(),
-                text.end(),
-                style.Font.size(),
-                style.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()),
-                style.Font.font(),
-                true,
-                [&](const gs_2d_boxf&, const gs_vec2f& _CursorPosition, const int& _Utf8IteratorPosition, const unsigned int& _Symbol)
-                {
-                    if(_Utf8IteratorPosition >= Cursor.get_left() && _Utf8IteratorPosition <= Cursor.get_right())
-                    {
-                        controller()->renderer()->push_rectangle_filled(
-                            _CursorPosition,
-                            _CursorPosition + gs_vec2f(
-                                (style.Font.font().contains_glyph(_Symbol) ? style.Font.font().retrieve_glyph(_Symbol).Advance * fontScale : 0.f),
-                                style.Font.size()),
-                            gizmo_color(),
-                            controller()->renderer()->calculate_transform_matrix((float)depth()));
-                    }
-                },
-                SymbolChanger);
-        }
-
-        // render hovered symbol bounding box
-        if(is_current_node_mouse_hovered(this) && CursorRenderingData.HoveredSymbolBoundingBox.has_value())
-        {
-            controller()->renderer()->push_rectangle_filled(
-                CursorRenderingData.HoveredSymbolBoundingBox.value().Min,
-                CursorRenderingData.HoveredSymbolBoundingBox.value().Max,
-                gizmo_color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()));
-            CursorRenderingData.HoveredSymbolBoundingBox.reset();
-        }
-
-        // render cursor
-        if(is_current_node_selected(this))
-        {
-            if(CursorAnimtionTimer == Frenchie::Core::Clock::TimePoint())
-                CursorAnimtionTimer = Frenchie::Core::Clock::tic();
-
-            double renderCursorTime = Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Milliseconds>(CursorAnimtionTimer, Frenchie::Core::Clock::tic());
-            bool   renderCursor     = false;
-
-            if(renderCursorTime > 300)
-            {
-                if(renderCursorTime < 700)
-                    renderCursor = true;
-                else
-                    CursorAnimtionTimer = Frenchie::Core::Clock::TimePoint();
-            }
-
-            if(renderCursor || is_current_node_key_down(this) || is_current_node_mouse_down(this))
-            {
-                controller()->renderer()->push_rectangle_filled(
-                    CursorRenderingData.CursorPosition,
-                    CursorRenderingData.CursorPosition + gs_vec2f(4.f, style.Font.size()),
-                    style.Font.color(),
-                    controller()->renderer()->calculate_transform_matrix((float)depth()));
-            }
-        }
-
-        controller()->renderer()->pop_clip_box();
     }
 
-    virtual void gizmos () override
+    // catch vertical scroll bar events
+    if(VerticalScroll.is_scrollable())
     {
-        if(Multiline)
-            UIScrollArea::gizmos();
-    }
-
-    virtual void events () override
-    {
-        if(catch_textual_events())
-            adjust_scroll_bar();
-
-        if((Config & UIInputStringSettings_ReturnTrueOnEnter))
-        {
-            if(!Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(
-                Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter))
-            {
-                Edited   = false;
-            }
-            else
-            {
-                Selected = false;
-            }
-        }
-        else if(!(Config & UIInputStringSettings_ReturnTrueOnEdit))
-        {
-            Edited = false;
-        }
-
-        if(Multiline)
-            UIScrollArea::events();
-    }
-
-    bool catch_textual_events()
-    {
-        if(TextRef == nullptr)
-            return false;
-
-        auto filterText = [&](const std::string& _Text)->std::string
-        {
-            std::string filtered;
-
-            for(auto symbol : _Text)
-            {
-                unsigned int character =
-                    static_cast<unsigned int>(symbol);
-
-                if(Multiline)
-                {
-                    if(Filter == nullptr || Filter(character))
-                        filtered.push_back(symbol);
-                }
-                else
-                {
-                    if((Filter == nullptr || Filter(character)) && character != '\n')
-                        filtered.push_back(symbol);
-                }
-            }
-
-            return filtered;
-        };
-
-        // catch textual events
-        const int cursorMovementInterval = 80; // TODO: this MUST BE a setting !!!
-
-        // reset
-        Edited = false;
-
-        if(Config & UIInputStringSettings_NoInput)
-            return false;
-
-        if(
-            (Config & UIInputStringSettings_StopEditOnEscape) &&
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Escape))
-        {
-            Cursor.deselect();
-            Cursor.setup(0, 0, *TextRef);
-            Events   = UINodeEvents_None;
-            Selected = false;
-            return false;
-        }
-
-        // deselect
-        if( Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Escape) ||
+        // scroll by slider
+        if(VerticalScrollBar.contains(controller()->renderer()->get_cursor_postion()) && 
             Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
         {
-            if(!CursorRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
-            {
-                Cursor.deselect();
-                return true;
-            }
+            VerticalScrollBarSliderMoves          = true;
+
+            VerticalScroll.set_slider_offset(
+                controller()->renderer()->get_cursor_postion().y -
+                VerticalScrollBar.Min.y -
+                VerticalScrollBarSlider.height() * 0.5f);
+
+            VerticalScrollBarSliderPreviousOffset = VerticalScroll.get_slider_offset();
         }
 
-        // setup cursor postion
-        if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed() ||
-            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+            VerticalScrollBarSliderMoves = false;
+
+        if(VerticalScrollBarSliderMoves)
         {
-            if(CursorRenderingData.HoveredSymbolUtf8CursorPosition.has_value())
-            {
-                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-                {
-                    Cursor.set_left(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
-                    Cursor.set_right(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
-                }
-
-                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-                    Cursor.set_right(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
-            }
-
-            if(Config & UIInputStringSettings_NoSelection)
-                Cursor.deselect();
-
-            return true;
+            VerticalScroll.set_slider_offset(
+                VerticalScrollBarSliderPreviousOffset +
+                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().y);
+            return;
         }
 
-        // move cursor
-        if( Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow) ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow)    ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+        // scroll by mouse wheel
+        if((Settings & UINodeSettings_ScrollableByWheel) && gs_vector_length(mouseWheelOffset) > 0.f)
         {
-            if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
-                Cursor.move_left(*TextRef);
-            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
-                Cursor.move_right(*TextRef);
-            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
-                Cursor.move_up(*TextRef);
-            else if(Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
-                Cursor.move_down(*TextRef);
-
-            if(Config & UIInputStringSettings_NoSelection)
-                Cursor.deselect();
-
-            return true;
+            // adjust vertical scroll bar by mouse wheel
+            if(gs_vector_length(mouseWheelOffset) > 0.f)
+                VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - mouseWheelOffset.y * deltaScroll.y * deltaTime);
         }
 
-        if( Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow)  ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow) ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow)    ||
-            Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+        // scroll by arrows
+        if((Settings & UINodeSettings_ScrollableByArrows))
         {
-            if(CursorMovementTimer == Frenchie::Core::Clock::TimePoint())
-            {
-                CursorMovementTimer = Frenchie::Core::Clock::tic();
-            }
-            else if(Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Milliseconds>(CursorMovementTimer, Frenchie::Core::Clock::tic()) > cursorMovementInterval)
-            {
-                if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
-                    Cursor.move_left(*TextRef);
-                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
-                    Cursor.move_right(*TextRef);
-                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
-                    Cursor.move_up(*TextRef);
-                else if(Frenchie::Application::ApplicationPlatformBackend::is_key_hold(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
-                    Cursor.move_down(*TextRef);
+            if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow))
+                VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() - deltaScroll.y * deltaTime * 0.5f);
+            
+            if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow))
+                VerticalScroll.set_slider_offset(VerticalScroll.get_slider_offset() + deltaScroll.y * deltaTime * 0.5f);
+        }
+    }
 
-                CursorMovementTimer = Frenchie::Core::Clock::TimePoint();
-            }
+    // catch horizontal scroll bar events
+    if(HorizontalScroll.is_scrollable())
+    {
+        // scroll by slider
+        if(HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) && 
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            HorizontalScrollBarSliderMoves          = true;
+
+            HorizontalScroll.set_slider_offset(
+                controller()->renderer()->get_cursor_postion().x -
+                HorizontalScrollBar.Min.x -
+                HorizontalScrollBarSlider.width() * 0.5f);
+
+            HorizontalScrollBarSliderPreviousOffset = HorizontalScroll.get_slider_offset();
+        }
+
+        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+            HorizontalScrollBarSliderMoves = false;
+
+        if(HorizontalScrollBarSliderMoves)
+        {
+            HorizontalScroll.set_slider_offset(
+                HorizontalScrollBarSliderPreviousOffset +
+                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
+            return;
+        }
+
+        // scroll by arrows
+        if((Settings & UINodeSettings_ScrollableByArrows))
+        {
+            if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
+                HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() - deltaScroll.x * deltaTime * 0.5f);
+            
+            if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
+                HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() + deltaScroll.x * deltaTime * 0.5f);
+        }
+    }
+
+    UIPanel::events();
+}
+
+bool UIScrollArea::intercept()
+{
+    if((Settings & UINodeSettings_ScrollableByArrows) && 
+        (Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_UpArrow  ) ||
+        Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_DownArrow) ||
+        Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow) ||
+        Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow)))
+    {
+        return true;
+    }
+
+    if((Settings & UINodeSettings_ScrollableByWheel) &&
+        gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_mouse_wheel_scroll_offset()) > 0.f)
+    {
+        return true;
+    }
+
+    if(VerticalScroll.is_scrollable() && VerticalScrollBar.contains(controller()->renderer()->get_cursor_postion()))
+        return true;
+
+    if(HorizontalScroll.is_scrollable() && HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()))
+        return true;
+
+    return VerticalScrollBarSliderMoves || HorizontalScrollBarSliderMoves;
+}
+
+// UIVerticalStack
+UIVerticalStack::UIVerticalStack(std::string_view _ID) : UIPanel(_ID){}
+UIVerticalStack::~UIVerticalStack(){}
+
+void UIVerticalStack::measure()
+{
+    UIPanel::measure();
+
+    // cache previous layout data
+    if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentHorizontally)
+    {
+        if(!PrevMinimumWidth.has_value())
+            PrevMinimumWidth = MinimumSize.x;
+
+        if(!PrevMaximumWidth.has_value())
+            PrevMaximumWidth = MaximumSize.x;
+    }
+    else
+    {
+        if(PrevMinimumWidth.has_value())
+            MinimumSize.x = PrevMinimumWidth.value();
+        PrevMinimumWidth.reset();
+
+        if(PrevMaximumWidth.has_value())
+            MaximumSize.x = PrevMaximumWidth.value();
+        PrevMaximumWidth.reset();
+    }
+}
+
+void UIVerticalStack::layout()
+{
+    // layout self
+    State.BoundingBox = gs_2d_boxf(
+        State.BoundingBox.Min,
+        State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+
+    // layout children
+    layout_nodes_as_vertical_stack(
+        this,
+        State.BoundingBox,
+        Padding,
+        Margin,
+        Settings);
+}
+
+// UIHorizontalStack
+UIHorizontalStack::UIHorizontalStack(std::string_view _ID) : UIPanel(_ID){}
+UIHorizontalStack::~UIHorizontalStack(){}
+
+void UIHorizontalStack::measure()
+{
+    UIPanel::measure();
+
+    // cache previous layout data
+    if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentVertically)
+    {
+        if(!PrevMinimumHeight.has_value())
+            PrevMinimumHeight = MinimumSize.y;
+
+        if(!PrevMaximumHeight.has_value())
+            PrevMaximumHeight = MaximumSize.y;
+    }
+    else
+    {
+        if(PrevMinimumHeight.has_value())
+            MinimumSize.y = PrevMinimumHeight.value();
+        PrevMinimumHeight.reset();
+
+        if(PrevMaximumHeight.has_value())
+            MaximumSize.y = PrevMaximumHeight.value();
+        PrevMaximumHeight.reset();
+    }
+}
+
+void UIHorizontalStack::layout()
+{
+    // layout self
+    State.BoundingBox = gs_2d_boxf(
+        State.BoundingBox.Min,
+        State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+
+    // layout children
+    layout_nodes_as_horizontal_stack(
+        this,
+        State.BoundingBox,
+        Padding,
+        Margin,
+        Settings);
+}
+
+// UIGridPlace
+UIGridPlace::UIGridPlace(std::string_view _ID) : UIPanel(_ID){}
+UIGridPlace::~UIGridPlace(){}
+
+// UIGrid
+UIGrid::UIGrid(std::string_view _ID) : UIPanel(_ID){}
+UIGrid::~UIGrid(){}
+
+void UIGrid::layout ()
+{
+    // extract padding
+    float topPadding    = Padding.x;
+    float leftPadding   = Padding.y;
+    float rightPadding  = Padding.z;
+    float bottomPadding = Padding.w;
     
-            if(Config & UIInputStringSettings_NoSelection)
-                Cursor.deselect();
+    // extract margin
+    float topMargin     = Margin.x;
+    float leftMargin    = Margin.y;
+    float rightMargin   = Margin.z;
+    float bottomMargin  = Margin.w;
 
-            return true;
-        }
+    // calculate number of rows and columns
+    ColsCount = 0;
+    RowsCount = 0;
 
-        // select all
-        if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
-            Frenchie::Application::ApplicationPlatformBackend::is_key_pressed (ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_A))
-        {
-            Cursor.select_all(*TextRef);
-            if(Config & UIInputStringSettings_NoSelection)
-                Cursor.deselect();
-            return true;
-        }
-
-        // insert text
-        if(Frenchie::Application::ApplicationPlatformBackend::has_input_text())
-        {
-            Cursor.insert(filterText(Frenchie::Application::ApplicationPlatformBackend::input_text()), *TextRef);
-            Edited = true;
-            return true;
-        }
-
-        // remove text
-        if(Frenchie::Application::ApplicationPlatformBackend::is_key_released(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Backspace))
-        {
-            if(Cursor.has_selection(*TextRef))
-                Cursor.remove_selection(*TextRef);
-            else
-                Cursor.remove_single_symbol(*TextRef);
-            Edited = true;
-            return true;
-        }
-
-        if(!(Config & UIInputStringSettings_NoClipBoard))
-        {
-            // copy
-            if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
-                Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_C))
+    controller()->foreach_node_of(
+        this,
+        [this](const UINode* _Node)
+        {                
+            if(const UIGridPlace* place = dynamic_cast<const UIGridPlace*>(_Node); place != nullptr)
             {
-                Frenchie::Application::ApplicationPlatformBackend::set_clipboard_text(Cursor.get_selection(*TextRef));
-                return true;
+                RowsCount = gs_max(place->Row, RowsCount);
+                ColsCount = gs_max(place->Column, ColsCount);
             }
+        });
 
-            // paste
-            if( Frenchie::Application::ApplicationPlatformBackend::has_modifier(ApplicationPlatformBackendKeyModifier::ApplicationPlatformBackendKeyModifier_Ctrl) &&
-                Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_V))
-            {
-                Cursor.insert(filterText(Frenchie::Application::ApplicationPlatformBackend::get_clipboard_text()), *TextRef);
-                Edited = true;
-                return true;
-            }
-        }
+    ++ColsCount;
+    ++RowsCount;
 
-        return false;
-    }
+    // calculate margin and padding boxes
+    gs_2d_boxf marginBox = gs_2d_boxf(
+        State.BoundingBox.Min + gs_vec2f(leftMargin, topMargin),
+        State.BoundingBox.Max - gs_vec2f(rightMargin, bottomMargin));
 
-    void adjust_scroll_bar()
+    gs_2d_boxf paddingBox = gs_2d_boxf(
+        marginBox.Min + gs_vec2f(leftPadding, topPadding) * gs_vec2f(RowsCount, ColsCount),
+        marginBox.Max - gs_vec2f(rightPadding, bottomPadding) * gs_vec2f(RowsCount, ColsCount));
+
+    // setup cells
+    Cells.resize(RowsCount * ColsCount);
+
+    for (int row = 0; row < RowsCount; row++)
     {
-        gs_2d_boxf marginBox  = compute_margin_box(State.BoundingBox, Margin);
-        gs_2d_boxf paddingBox = compute_margin_box(marginBox, Padding);
-
-        if(  Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_hold() &&
-            !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        for (int col = 0; col < ColsCount; col++)
         {
-            if( CursorRenderingData.CursorPosition.x > paddingBox.Max.x ||
-                CursorRenderingData.CursorPosition.x < paddingBox.Min.x)
-            {
-                HorizontalScroll.set_slider_offset(
-                    HorizontalScrollBarSliderPreviousOffset +
-                    Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
-            }
+            int index = row * ColsCount + col;
 
-            if( CursorRenderingData.CursorPosition.y > paddingBox.Max.y ||
-                CursorRenderingData.CursorPosition.y < paddingBox.Min.y)
-            {
-                VerticalScroll.set_slider_offset(
-                    VerticalScrollBarSliderPreviousOffset +
-                    Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().y);
-            }
-
-            return;
-        }
-
-        if(!paddingBox.contains(CursorRenderingData.CursorPosition))
-        {
-            // adjust horizontal scrollbar
-            if(CursorRenderingData.CursorPosition.x > paddingBox.Max.x)
-                HorizontalScroll.set_slider_offset(CursorRenderingData.CursorPosition.x - paddingBox.Max.x + get_maximum_font_size());
-            if(CursorRenderingData.CursorPosition.x < paddingBox.Min.x)
-                HorizontalScroll.set_slider_offset(CursorRenderingData.CursorPosition.x - paddingBox.Min.x + get_maximum_font_size());
-
-            // adjust vertical scrollbar position
-            if(CursorRenderingData.CursorPosition.y > paddingBox.Max.y)
-                VerticalScroll.set_slider_offset(CursorRenderingData.CursorPosition.y - paddingBox.Max.y + get_maximum_font_size());
-            if(CursorRenderingData.CursorPosition.y < paddingBox.Min.y)
-                VerticalScroll.set_slider_offset(CursorRenderingData.CursorPosition.y - paddingBox.Min.y + get_maximum_font_size());
+            Cells[index] = 
+                index >= CellsCache.size() ?
+                    gs_2d_boxf(paddingBox.Min, paddingBox.Min + gs_vec2f(paddingBox.width() / ColsCount, paddingBox.height() / RowsCount)) :
+                        CellsCache[index];
         }
     }
 
-    class UTF8Cursor
-    {
-    public:
+    const UIGridPlace* leadingCell = nullptr;
 
-        // getters
-        int get_left() const
+    controller()->foreach_node_of(
+        this,
+        [this, &leadingCell](const UINode* _Node)
         {
-            return gs_min(m_Left, m_Right);
-        }
+            const UIGridPlace* place = dynamic_cast<const UIGridPlace*>(_Node);
 
-        int get_right() const
-        {
-            return gs_max(m_Left, m_Right);
-        }
-
-        std::string get_selection(const std::string& _Text) const
-        {
-            if(!has_selection(_Text))
-                return std::string();
-
-            return std::string(
-                _Text.begin() + m_Left,
-                _Text.begin() + gs_clamp(move_cursor_right(m_Right, _Text), 0, (int)_Text.size()));
-        }
-
-        // setters
-        void set_left(const int _Value, const std::string& _Text)
-        {
-            m_Left = gs_clamp<int>(_Value, 0, _Text.size());
-        }
-
-        void set_right(const int _Value, const std::string& _Text)
-        {
-            m_Right = gs_clamp<int>(_Value, 0, _Text.size());
-        }
-
-        // API
-        void deselect()
-        {
-            m_Right = m_Left;
-        }
-
-        void setup(const int _Left, const int _Right, const std::string& _Text)
-        {
-            m_Left  = gs_clamp(_Left, 0, (int)_Text.size());
-            m_Right = gs_clamp(_Right, 0, (int)_Text.size());
-        }
-
-        void move_left(const std::string& _Text)
-        {
-            m_Left  = UTF8Cursor::move_cursor_left(m_Left, _Text);
-            m_Right = m_Left;
-        }
-
-        void move_right(const std::string& _Text)
-        {
-            m_Left  = UTF8Cursor::move_cursor_right(m_Left, _Text);
-            m_Right = m_Left;
-        }
-
-        void move_up(const std::string& _Text)
-        {
-            m_Left  = UTF8Cursor::move_cursor_up(m_Left, _Text);
-            m_Right = m_Left;
-        }
-
-        void move_down(const std::string& _Text)
-        {
-            m_Left  = UTF8Cursor::move_cursor_down(m_Left, _Text);
-            m_Right = m_Left;
-        }
-
-        void remove_selection(std::string& _Text)
-        {
-            if(!has_selection(_Text))
+            if(place == nullptr)
                 return;
 
-            int first = m_Left;
-            int last  = gs_abs(UTF8Cursor::move_cursor_right(m_Right, _Text) - m_Left);
+            Cells[place->Row * ColsCount + place->Column] = place->State.BoundingBox;
 
-            if(first >= 0 && last <= (int)_Text.size())
-                _Text.erase(first, last);
+            if(leadingCell == nullptr && place->Events != UINodeEvents_None)
+                leadingCell = place;
+        });
 
-            m_Right = m_Left;
+    // layout colums horizontally
+    {
+        int      leadingRow          = leadingCell != nullptr ? leadingCell->Row : 0;
+        gs_vec2f leadingRowTotalSize = gs_vec2f(0.f);
+
+        for (int col = 0; col < ColsCount; ++col)
+            leadingRowTotalSize += Cells[leadingRow * ColsCount + col].size();
+
+        for (int row = 0; row < RowsCount; ++row)
+        {
+            for (int col = 0; col < ColsCount; ++col)
+            {
+                int defaultIndex = row * ColsCount + col;
+                int leadingIndex = leadingRow * ColsCount + col;
+
+                Cells[defaultIndex] = gs_2d_boxf(
+                    Cells[defaultIndex].Min,
+                    Cells[defaultIndex].Min + gs_vec2f(
+                        Cells[leadingIndex].width() / leadingRowTotalSize.x * paddingBox.width(),
+                        Cells[defaultIndex].height()));
+            }
+        }
+    }
+
+    // layout rows vertically
+    {
+        int      leadingCol          = leadingCell != nullptr ? leadingCell->Column : 0;
+        gs_vec2f leadingColTotalSize = gs_vec2f(0.f);
+
+        for (int row = 0; row < RowsCount; ++row)
+            leadingColTotalSize += Cells[row * ColsCount + leadingCol].size();
+
+        for (int col = 0; col < ColsCount; ++col)
+        {
+            for (int row = 0; row < RowsCount; ++row)
+            {
+                int defaultIndex = row * ColsCount + col;
+                int leadingIndex = row * ColsCount + leadingCol;
+
+                Cells[defaultIndex] = gs_2d_boxf(
+                    Cells[defaultIndex].Min,
+                    Cells[defaultIndex].Min + gs_vec2f(
+                        Cells[defaultIndex].width(),
+                        Cells[leadingIndex].height() / leadingColTotalSize.y * paddingBox.height()));
+            }
+        }
+    }
+
+    // calculate content box
+    gs_2d_boxf contentBox = Cells.front();
+    for (int i = 0; i < (int)Cells.size(); ++i)
+        contentBox = gs_2d_boxf(contentBox.Min, contentBox.Max, Cells[i].Min, Cells[i].Max);
+    
+    // layout children
+    gs_vec2f origin   = compute_aligned_position(paddingBox, contentBox, Settings);
+    gs_vec2f position = origin;
+
+    for (int row = 0; row < RowsCount; row++)
+    {
+        for (int col = 0; col < ColsCount; col++)
+        {
+            int index = row * ColsCount + col;
+            Cells[index] = gs_2d_boxf(position, position + Cells[index].size());
+            position += gs_vec2f(Cells[index].width() + (leftPadding + rightPadding) * 0.5f, 0.f);
         }
 
-        void remove_single_symbol(std::string& _Text)
+        position = gs_vec2f(
+            origin.x,
+            position.y + Cells[row * ColsCount].height() + (topPadding + bottomPadding) * 0.5f);
+    }
+
+    controller()->foreach_node_of(
+        this,
+        [this](const UINode* _Node)
         {
-            int previousCursorPosition = m_Left;
-            m_Left     = UTF8Cursor::move_cursor_left(m_Left, _Text);
-            m_Right    = m_Left;
+            const UIGridPlace* place =
+                dynamic_cast<const UIGridPlace*>(_Node);
 
-            if(previousCursorPosition - m_Left > 0)
-                _Text.erase(m_Left, previousCursorPosition - m_Left);
-        }
-
-        void select_all(const std::string& _Text)
-        {
-            m_Left  = 0;
-            m_Right = (int)_Text.size();
-        }
-
-        void insert(const std::string& _Insertion, std::string& _Text)
-        {
-            remove_selection(_Text);
-
-            if(m_Left < 0 || m_Left > _Text.size())
+            if(place == nullptr)
                 return;
 
-            _Text.insert(m_Left, _Insertion);
-            for(int i = 0; i < (int)_Insertion.size(); i++)
-                m_Left = UTF8Cursor::move_cursor_right(m_Left, _Text);
-            m_Right = m_Left;
-        }
+            int index = place->Row * ColsCount + place->Column;
 
-        bool has_selection(const std::string& _Text) const
+            place->State.BoundingBox = gs_2d_boxf(
+                Cells[index].Min,
+                Cells[index].Min + gs_clamp(Cells[index].size(), place->MinimumSize, place->MaximumSize));
+        }
+    );
+
+    CellsCache = Cells;
+}
+
+// UIPopup
+UIPopup::UIPopup(std::string_view _ID) : UIScrollArea(_ID){}
+UIPopup::~UIPopup(){}
+
+void UIPopup::layout()
+{
+    float width = 0.f;
+
+    controller()->foreach_node_of(
+        this,
+        [&](const UINode* _Node)
         {
-            return
-                gs_abs(m_Right - m_Left) > 0                 &&
-                (m_Left  >= 0 && m_Left  <= (int)_Text.size()) &&
-                (m_Right >= 0 && m_Right <= (int)_Text.size());
-        }
+            if(auto button = dynamic_cast<const UIPopupButton*>(_Node); button != nullptr)
+                width = gs_max(button->State.BoundingBox.width(), width);
+        });
 
-    private:
-        int m_Left {0};
-        int m_Right{0};
-
-        // service methods
-        static int move_cursor_left(const int& _Cursor, const std::string& _Text)
+    controller()->foreach_node_of(
+        this,
+        [&](const UINode* _Node)
         {
-            if(_Text.empty())
-                return 0;
-
-            auto iterator = _Text.begin() + _Cursor;
-            
-            if(iterator != _Text.begin())
-                Frenchie::Core::String::utf8_prior(iterator);
-            
-            return gs_clamp((int)(iterator - _Text.begin()), 0, gs_max((int)_Text.size(), 0));
-        }
-
-        static int move_cursor_right(const int& _Cursor, const std::string& _Text)
-        {
-            if(_Text.empty())
-                return 0;
-
-            if(_Cursor > (int)_Text.size())
-                return gs_clamp(_Cursor, 0, gs_max((int)_Text.size(), 0));
-
-            auto iterator = _Text.begin() + _Cursor;
-
-            if(iterator != _Text.end())
-                Frenchie::Core::String::utf8_next(iterator);
-            
-            return gs_clamp((int)(iterator - _Text.begin()), 0, gs_max((int)_Text.size(), 0));
-        }
-
-        static int move_cursor_up(const int& _Cursor, const std::string& _Text)
-        {
-            if(_Text.empty())
-                return 0;
-
-            const int Cursor = gs_clamp(_Cursor, 0, (int)_Text.size());
-            auto cursor = _Text.begin() + Cursor;
-            auto currentLineStart = cursor;
-
-            while(currentLineStart > _Text.begin())
+            if(auto button = dynamic_cast<const UIPopupButton*>(_Node); button != nullptr)
             {
-                if(Frenchie::Core::String::utf8_prior(currentLineStart) == '\n')
-                {
-                    Frenchie::Core::String::utf8_next(currentLineStart);
-                    break;
-                }
+                button->MinimumSize       = gs_vec2f(width, button->MinimumSize.y);
+                button->MaximumSize       = gs_vec2f(width, button->MaximumSize.y);
+                button->State.BoundingBox = gs_2d_boxf(button->State.BoundingBox.Min, button->State.BoundingBox.Min + gs_vec2f(width, button->State.BoundingBox.height()));
             }
+        });
 
-            if(currentLineStart == _Text.begin())
-                return Cursor;
-
-            int column = 0;
-            for(auto iterator = currentLineStart; iterator < cursor; ++column)
-                Frenchie::Core::String::utf8_next(iterator);
-
-            auto previousLineEnd = currentLineStart;
-            Frenchie::Core::String::utf8_prior(previousLineEnd);
-
-            auto previousLineStart = previousLineEnd;
-            while(previousLineStart > _Text.begin())
-            {
-                if(Frenchie::Core::String::utf8_prior(previousLineStart) == '\n')
-                {
-                    Frenchie::Core::String::utf8_next(previousLineStart);
-                    break;
-                }
-            }
-
-            auto target = previousLineStart;
-            while(target < previousLineEnd && column > 0)
-            {
-                Frenchie::Core::String::utf8_next(target);
-                --column;
-            }
-
-            return (int)(target - _Text.begin());
-        }
-
-        static int move_cursor_down(const int& _Cursor, const std::string& _Text)
-        {
-            if(_Text.empty())
-                return 0;
-
-            const int Cursor = gs_clamp(_Cursor, 0, (int)_Text.size());
-            auto cursor = _Text.begin() + Cursor;
-            auto currentLineStart = cursor;
-
-            while(currentLineStart > _Text.begin())
-            {
-                if(Frenchie::Core::String::utf8_prior(currentLineStart) == '\n')
-                {
-                    Frenchie::Core::String::utf8_next(currentLineStart);
-                    break;
-                }
-            }
-
-            int column = 0;
-            for(auto iterator = currentLineStart; iterator < cursor; ++column)
-                Frenchie::Core::String::utf8_next(iterator);
-
-            auto nextLineStart = cursor;
-            bool foundNextLine = false;
-            while(nextLineStart < _Text.end())
-            {
-                if(Frenchie::Core::String::utf8_next(nextLineStart) == '\n')
-                {
-                    foundNextLine = true;
-                    break;
-                }
-            }
-
-            if(!foundNextLine)
-                return Cursor;
-
-            auto nextLineEnd = nextLineStart;
-            while(nextLineEnd < _Text.end())
-            {
-                if(Frenchie::Core::String::utf8_next(nextLineEnd) == '\n')
-                {
-                    Frenchie::Core::String::utf8_prior(nextLineEnd);
-                    break;
-                }
-            }
-
-            auto target = nextLineStart;
-            while(target < nextLineEnd && column > 0)
-            {
-                Frenchie::Core::String::utf8_next(target);
-                --column;
-            }
-
-            return (int)(target - _Text.begin());
-        }
-    };
-
-    struct RendererCursor
-    {
-        gs_vec2f                  CursorPosition;
-        std::optional<gs_2d_boxf> HoveredSymbolBoundingBox;
-        std::optional<int>        HoveredSymbolUtf8CursorPosition;
-    };
-
-    UTF8Cursor                                  Cursor                      {UTF8Cursor()};
-    RendererCursor                              CursorRenderingData         {RendererCursor()};
-    Frenchie::Core::Clock::TimePoint            CursorAnimtionTimer         {Frenchie::Core::Clock::TimePoint()};
-    Frenchie::Core::Clock::TimePoint            CursorMovementTimer         {Frenchie::Core::Clock::TimePoint()};
-    gs_vec2f                                    TextPosition                {gs_vec2f(0.0, 0.f)};
-    std::string*                                TextRef                     {nullptr};
-    bool                                        Edited                      {false};
-    int                                         Config                      {UIInputStringSettings_Defaults};
-    bool                                       (*Filter)(const unsigned int){nullptr};
-    std::function<unsigned char(unsigned char)> SymbolChanger               {[this](unsigned char _Symbol){return (Config & UIInputStringSettings_Password) ? '*' : _Symbol;}};
-
-    static bool create(std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
-    {
-        render_setup_inputs_style();
-
-        if(controller()->begin_node<UIInputString<Multiline>>(_ID))
-        {
-            UIInputString<Multiline>* widget = controller()->rendering_stack_top<UIInputString<Multiline>>();
-            widget->TextRef  = _Input;
-            widget->Config   = _Settings;
-            widget->Filter   = _Filter;
-            widget->Settings = UINodeSettings_Selectable;
-            controller()->end_node<UIInputString<Multiline>>();
-            return widget->Edited;
-        }
-
-        return false;
-    }
-};
-
-// UIInputScalar
-template<typename Type>
-class UIInputScalar : public UIInputString<false>
-{
-public:
-    UIInputScalar(const std::string_view _ID) : UIInputString<false>(_ID)
-    {
-        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 256.f));
-        TextRef           = &Text;        
-    }
-
-    virtual ~UIInputScalar(){}
-
-    virtual void measure() override
-    {
-        if(!Selected && Value != nullptr)
-            Text = Frenchie::Core::String::format(Format, *Value);
-
-        UIInputString<false>::measure();
-    }
-
-    virtual void events() override
-    {
-        if(Value == nullptr)
-            return;
-
-        UIInputString<false>::events();
-
-        if(!Selected)
-        {
-            Text = Frenchie::Core::String::format(Format, *Value);
-
-            if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-            {
-                Pressed  = true;
-                Previous = *Value;
-            }
-
-            gs_vec2f delta = Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta();
-
-            if(Pressed)
-                *Value = gs_clamp<Type>(Previous + delta.x / State.BoundingBox.width() * (Maximum - Minimum), Minimum, Maximum);
-
-            if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-            {
-                Pressed = false;
-                *Value  = gs_clamp(Frenchie::Core::String::from_string<Type>(Text), Minimum, Maximum);
-            }
-        }
-        else
-        {
-            *Value = gs_clamp(Frenchie::Core::String::from_string<Type>(Text), Minimum, Maximum);
-        }
-    }
-
-    static void create(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::string& _Format)
-    {
-        render_setup_inputs_style();
-
-        if(controller()->begin_node<UIInputScalar<Type>>(_ID))
-        {
-            UIInputScalar<Type>* widget = controller()->rendering_stack_top<UIInputScalar<Type>>();
-            widget->Value     = _Input;
-            widget->Minimum   = _Min;
-            widget->Maximum   = _Max;
-            widget->Delta     = _Delta;
-            widget->Format    = _Format;
-            widget->Settings  = UINodeSettings_Selectable;
-            widget->Config   |= UIInputStringSettings_ReturnTrueOnEnter | UIInputStringSettings_StopEditOnEscape;
-            controller()->end_node<UIInputScalar<Type>>();
-        }
-    }
-
-private:
-    Type*       Value   {nullptr};
-    Type        Minimum {(Type)0};
-    Type        Maximum {(Type)1};
-    Type        Previous{(Type)0};
-    int         Delta   {1};
-    std::string Text;
-    std::string Format;
-    bool        Pressed{false};
-};
-
-bool Frenchie::Application::GUI::menu_button(const std::string_view _ID, const std::string& _Label)
-{
-    return UIPopupButton::create(_ID, controller()->absorb_text(_Label));
+    UIScrollArea::layout();
 }
 
-bool Frenchie::Application::GUI::input_string_mutiline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
-{
-    return UIInputString<true>::create(_ID, _Input, _Settings, _Filter);
-}
-
-bool Frenchie::Application::GUI::input_string_singleline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
-{
-    return UIInputString<false>::create(_ID, _Input, _Settings, _Filter);
-}
-
-#define Type float
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
-{
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%f");
-}
-#undef Type
-
-#define Type double
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
-{
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%.4f");
-}
-#undef Type
-
-#define Type long double
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
-{
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%.4f");
-}
-#undef Type
-
-#define Type int
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
-{
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d");
-}
-#undef Type
-
-#define Type short
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
-{
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d");
-}
-#undef Type
-
-#define Type unsigned short
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
-{
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%u");
-}
-#undef Type
-
-#define Type unsigned int
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
-{
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d");
-}
-#undef Type
-
+//
 bool Frenchie::Application::GUI::begin_panel(const std::string_view _ID, const int _Settings)
 {
     render_setup_layout_style();
