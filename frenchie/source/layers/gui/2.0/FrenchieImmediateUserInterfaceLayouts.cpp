@@ -166,7 +166,8 @@ public:
     UIPopup(std::string_view _ID);
     virtual ~UIPopup();
     virtual void layout() override;
-    bool Shown{false};
+    bool     Shown{false};
+    UIPopup* Child{nullptr};
 };
 
 // UIPopupButton
@@ -1931,11 +1932,24 @@ bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID, const st
                 gone = true;
         }
 
+        bool hovered = is_current_node_mouse_hovered(controller()->rendered_stack_top());
+
+        if(popup && hovered)
+        {
+            if(UIPopup* child = controller()->request_node<UIPopup>(_ID); popup->Child != child)
+            {
+                if(popup->Child)
+                    popup->Child->Shown = false;
+                popup->Child = child;
+            }
+        }
+
         if(begin_popup(
             _ID,
-              is_current_node_mouse_hovered(controller()->rendered_stack_top()),
+              hovered,
               (Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() &&
-              gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f) || gone,
+               gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f) || 
+               gone,
               UINodeSettings_ResizeToContentHorizontally
             | UINodeSettings_ScrollableByWheel
             | UINodeSettings_ScrollableByArrows))
