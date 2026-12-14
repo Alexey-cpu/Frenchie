@@ -368,7 +368,7 @@ namespace Frenchie
                 mutable bool               Enabled{true};
                 mutable UINode*            Parent {nullptr};
                 mutable UINode*            Scope  {nullptr};
-                mutable std::optional<int> Order  {std::optional<int>()};
+                mutable int                Order  {UINodeRenderingOrder_Main};
             };
 
             struct UIEvent

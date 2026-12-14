@@ -280,7 +280,7 @@ UINode* UINode::get_scope() const
 
 int UINode::get_order() const
 {
-    return Order.has_value() ? Order.value() : UINodeRenderingOrder_Main;
+    return Order;
 }
 
 std::string_view UINode::get_id() const
@@ -300,8 +300,7 @@ void UINode::set_scope(UINode* _Parent)
 
 void UINode::set_order(const int _Order)
 {
-    if(!Order.has_value())
-        Order = _Order;
+    Order = _Order;
 }
 
 // UIController
