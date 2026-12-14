@@ -1179,7 +1179,7 @@ void UIScrollArea::layout()
         Margin);
 }
 
-void UIScrollArea::gizmos ()
+void UIScrollArea::gizmos()
 {
     if(((Hover == UINodeHover_None) && !Selected))
         return;
