@@ -183,12 +183,12 @@ public:
     std::pair<int, int> Label;
 };
 
-// UIPopupButton
-class UIPopupActionButton : public UIPopupButton
+// UIPopupAction
+class UIPopupAction : public UIPopupButton
 {
 public:
-    UIPopupActionButton(const std::string_view _ID);
-    virtual ~UIPopupActionButton();
+    UIPopupAction(const std::string_view _ID);
+    virtual ~UIPopupAction();
     virtual void render() override;
     virtual void events() override;
     bool                Clicked{false};
@@ -201,9 +201,10 @@ class UICombobox : public UINode
 public:
     UICombobox(const std::string_view _ID);
     virtual ~UICombobox();
-    virtual void render();
-    virtual void events();
-    bool Clicked{false};
+    virtual void layout() override;
+    virtual void render() override;
+    virtual void events() override;
+    std::pair<int, int> Label;
 };
 
 // UIInputString
@@ -1758,15 +1759,15 @@ void UIPopupButton::gizmos(){}
 
 void UIPopupButton::events(){}
 
-// UIPopupActionButton
-UIPopupActionButton::UIPopupActionButton(const std::string_view _ID) : UIPopupButton(_ID)
+// UIPopupAction
+UIPopupAction::UIPopupAction(const std::string_view _ID) : UIPopupButton(_ID)
 {
     State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(128.f, 64.f));
 }
 
-UIPopupActionButton::~UIPopupActionButton(){}
+UIPopupAction::~UIPopupAction(){}
 
-void UIPopupActionButton::render()
+void UIPopupAction::render()
 {
     auto label = controller()->request_text(Label);
     auto style = render_request_node_style(this);
@@ -1801,7 +1802,7 @@ void UIPopupActionButton::render()
         style.Font.font());
 }
 
-void UIPopupActionButton::events()
+void UIPopupAction::events()
 {
     if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
         return;
@@ -1812,9 +1813,91 @@ void UIPopupActionButton::events()
 
 // UICombobox
 UICombobox::UICombobox(const std::string_view _ID) : UINode(_ID){}
+
 UICombobox::~UICombobox(){}
-void UICombobox::render(){}
-void UICombobox::events(){}
+
+void UICombobox::layout()
+{
+    std::string_view text             = controller()->request_text(Label);
+    UIStyle          textStyle        = render_request_node_style(this);
+    gs_2d_boxf       textBoundingBox  = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+    float            textLineHeight   = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+    MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 2.f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+    MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 2.f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+    State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
+}
+
+void UICombobox::render()
+{
+    auto label = controller()->request_text(Label);
+    auto style = render_request_node_style(this);
+
+    // triangle
+    float    triangleWidth    = style.Font.size();
+    gs_vec2f trianglePosition = gs_vec2f(State.BoundingBox.Min.x + triangleWidth, State.BoundingBox.center().y - triangleWidth * 0.5f);
+
+    // fill
+    controller()->renderer()->push_rectangle_filled(
+        State.BoundingBox.Min + style.Border.width(),
+        State.BoundingBox.Max - style.Border.width(),
+        style.Background.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Border.radius(),
+        style.Background.texture());
+
+    if(Selected)
+    {
+        gs_vec2f p1 = gs_vec2f(trianglePosition.x - triangleWidth * 0.5, trianglePosition.y + triangleWidth * 0.35f);
+        gs_vec2f p2 = gs_vec2f(p1.x + triangleWidth, p1.y);
+        gs_vec2f p3 = gs_vec2f(p1.x + triangleWidth * 0.5, p1.y + triangleWidth * 0.5f);
+
+        controller()->renderer()->push_triangle_filled(
+            p1,
+            p2,
+            p3,
+            style.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+    else
+    {
+        controller()->renderer()->push_triangle_filled(
+            gs_vec2f(trianglePosition.x, trianglePosition.y),
+            gs_vec2f(trianglePosition.x, trianglePosition.y + triangleWidth),
+            gs_vec2f(trianglePosition.x + triangleWidth * 0.5f, trianglePosition.y + triangleWidth * 0.5f),
+            style.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+
+    // text
+    gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
+        label.begin(),
+        label.end(),
+        style.Font.size(),
+        style.Font.font());
+
+    controller()->renderer()->push_text_wrapped(
+        gs_clamp(
+            gs_vec2f(trianglePosition.x + triangleWidth, (State.BoundingBox.center() - textBoundingBox.size() * 0.5f).y),
+            State.BoundingBox.Min + style.Border.width(),
+            State.BoundingBox.Max - style.Border.width()),
+        label.begin(),
+        label.end(),
+        State.BoundingBox,
+        style.Font.size(),
+        style.Font.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Font.font());
+}
+
+void UICombobox::events()
+{
+    // if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
+    //     return;
+
+    // if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+    //     Clicked = !Clicked;
+}
 
 // API
 bool Frenchie::Application::GUI::begin_panel(const std::string_view _ID, const int _Settings)
@@ -2006,29 +2089,55 @@ void Frenchie::Application::GUI::end_menu()
     end_popup();
 }
 
-bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID)
+bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID, const std::string& _Text)
 {
+    if(controller()->begin_node<UICombobox>(_ID, UINodeSettings_Selectable))
+    {
+        UICombobox* widget = controller()->rendering_stack_top<UICombobox>();
+        widget->Label      = controller()->absorb_text(_Text);
+        controller()->end_node<UICombobox>();
+
+        next_position(gs_vec2f(widget->State.BoundingBox.Min.x, widget->State.BoundingBox.Max.y));
+        next_rendering_order(widget->get_order());
+
+        if(begin_popup(
+            std::string(_ID).append("/Popup"),
+             widget->Selected,
+            !widget->Selected,
+            UINodeSettings_ResizeToContentHorizontally))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    return false;
 }
 
 void Frenchie::Application::GUI::end_combobox()
 {
-
+    end_popup();
 }
 
 bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const std::string& _Label)
 {
     render_setup_button_style();
 
-    if(controller()->begin_node<UIPopupActionButton>(_ID))
+    if(controller()->begin_node<UIPopupAction>(_ID, UINodeSettings_None))
     {
-        UIPopupActionButton* widget = controller()->rendering_stack_top<UIPopupActionButton>();
-        widget->Label    = controller()->absorb_text(_Label);
-        widget->Settings = UINodeSettings_None;
-        controller()->end_node<UIPopupActionButton>();
-        return widget->Clicked;
+        UIPopupAction* widget = controller()->rendering_stack_top<UIPopupAction>();
+        widget->Label = controller()->absorb_text(_Label);
+        controller()->end_node<UIPopupAction>();
+        return widget != nullptr && widget->Clicked;
     }
 
     return false;
+}
+
+bool Frenchie::Application::GUI::combobox_action(const std::string_view _ID, const std::string& _Label)
+{
+    return menu_action(_ID, _Label);
 }
 
 bool Frenchie::Application::GUI::input_string_mutiline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))

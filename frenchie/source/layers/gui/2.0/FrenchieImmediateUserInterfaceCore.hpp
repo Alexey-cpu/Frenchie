@@ -46,7 +46,6 @@ namespace Frenchie
                 UINodeSettings_Defaults                    =
                   UINodeSettings_Movable
                 | UINodeSettings_Resizable
-                | UINodeSettings_Selectable
                 | UINodeSettings_ScrollableByWheel
                 | UINodeSettings_HorizontalAlignment_Center
                 | UINodeSettings_VerticalAlignment_Center

@@ -24,9 +24,10 @@ namespace Frenchie
             };
 
             void label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount);
-            bool push_button  (const std::string_view _ID, const std::string& _Label = "Button");
-            bool menu_action  (const std::string_view _ID, const std::string& _Label = "Button");
-            bool check_box    (const std::string_view _ID, bool* _Checked);
+            bool push_button(const std::string_view _ID, const std::string& _Label = "Button");
+            bool menu_action(const std::string_view _ID, const std::string& _Label = "Button");
+            bool combobox_action(const std::string_view _ID, const std::string& _Label = "Button");
+            bool check_box(const std::string_view _ID, bool* _Checked);
             bool radio_button (const std::string_view _ID, bool* _Checked);
             bool slider_button(const std::string_view _ID, bool* _Checked);
 
