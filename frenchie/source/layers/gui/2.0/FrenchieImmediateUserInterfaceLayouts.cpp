@@ -1114,11 +1114,8 @@ void UIScrollArea::measure()
             MaximumSize.y = PrevMaximumHeight.value();
         PrevMaximumHeight.reset();
     }
-}
 
-void UIScrollArea::layout()
-{
-    // layout self
+    // clamp self
     State.BoundingBox = gs_2d_boxf(
         State.BoundingBox.Min,
         State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
@@ -1169,7 +1166,10 @@ void UIScrollArea::layout()
 
     if(!HorizontalScroll.is_scrollable())
         HorizontalScroll.set_slider_offset(0.f);
+}
 
+void UIScrollArea::layout()
+{
     // layout children
     layout_nodes_as_scroll_area(
         this,
