@@ -2087,7 +2087,7 @@ bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID, cons
 {
     render_setup_inputs_style();
 
-    if(controller()->begin_node<UICombobox>(_ID, UINodeSettings_Selectable))
+    if(controller()->begin_node<UICombobox>(_ID, UINodeSettings_None))
     {
         UICombobox* widget = controller()->rendering_stack_top<UICombobox>();
         widget->Label      = controller()->absorb_text(_Text);
