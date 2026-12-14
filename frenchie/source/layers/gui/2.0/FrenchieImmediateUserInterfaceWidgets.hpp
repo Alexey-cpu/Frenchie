@@ -23,7 +23,7 @@ namespace Frenchie
                     | UIInputStringSettings_StopEditOnEscape
             };
 
-            void label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount);
+            void label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount = gs_huge<int>());
             bool push_button(const std::string_view _ID, const std::string& _Label = "Button");
             bool menu_action(const std::string_view _ID, const std::string& _Label = "Button");
             bool combobox_action(const std::string_view _ID, const std::string& _Label = "Button");

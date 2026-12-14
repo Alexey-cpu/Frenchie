@@ -1801,14 +1801,7 @@ void UIPopupAction::render()
         style.Font.font());
 }
 
-void UIPopupAction::events()
-{
-    // if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
-    //     return;
-
-    // Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
-    // UINode::events();
-}
+void UIPopupAction::events(){}
 
 // UICombobox
 UICombobox::UICombobox(const std::string_view _ID) : UINode(_ID){}
@@ -1854,7 +1847,7 @@ void UICombobox::render()
         style.Border.radius(),
         style.Background.texture());
 
-    if(Selected && Clicked)
+    if(Clicked)
     {
         gs_vec2f p1 = gs_vec2f(trianglePosition.x - triangleWidth * 0.5, trianglePosition.y + triangleWidth * 0.35f);
         gs_vec2f p2 = gs_vec2f(p1.x + triangleWidth, p1.y);
@@ -1898,14 +1891,7 @@ void UICombobox::render()
         style.Font.font());
 }
 
-void UICombobox::events()
-{
-    // if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
-    //     return;
-
-    // if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-    //     Clicked = !Clicked;
-}
+void UICombobox::events(){}
 
 // API
 bool Frenchie::Application::GUI::begin_panel(const std::string_view _ID, const int _Settings)
@@ -2140,6 +2126,44 @@ bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID, cons
 void Frenchie::Application::GUI::end_combobox()
 {
     end_popup();
+}
+
+bool Frenchie::Application::GUI::begin_tree(const std::string_view _ID, const std::string& _Text)
+{
+    render_setup_labels_style();
+
+    if(begin_scroll_area(
+        _ID,
+        UINodeSettings_ResizeToContentVertically
+        | UINodeSettings_ResizeToContentHorizontally))
+    {
+        render_setup_labels_style();
+
+        if(controller()->begin_node<UICombobox>(std::string(_ID).append("/Combobox"), UINodeSettings_Selectable))
+        {
+            UICombobox* widget = controller()->rendering_stack_top<UICombobox>();
+            widget->Label      = controller()->absorb_text(_Text);
+            controller()->end_node<UICombobox>();
+        }
+
+        auto widget = controller()->rendered_stack_top<UICombobox>();
+
+        if(is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked())
+            widget->Clicked = !widget->Clicked;
+
+        if(widget->Clicked)
+            return true;
+
+        end_scroll_area();
+        return false;
+    }
+
+    return false;
+}
+
+void Frenchie::Application::GUI::end_tree()
+{
+    end_scroll_area();
 }
 
 bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const std::string& _Label)

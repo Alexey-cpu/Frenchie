@@ -34,6 +34,9 @@ namespace Frenchie
 
             bool begin_combobox(const std::string_view _ID, const std::string& _Text = "Combobox");
             void end_combobox();
+
+            bool begin_tree(const std::string_view _ID, const std::string& _Text = "Tree");
+            void end_tree();
         }
     }
 }

@@ -249,24 +249,24 @@ namespace Frenchie
                     mutable UIStyle NormalStyle
                     {
                         UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIBackgroundStyle(gs_color_rgba(128, 128, 128, 0), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgba(32, 32, 32, 0)),
                             UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
                     
                     mutable UIStyle HoveredStyle
                     {
                         UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIBackgroundStyle(gs_color_rgba(164, 164, 164, 0), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgba(32, 32, 32, 0)),
                             UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
                     
                     mutable UIStyle PressedStyle
                     {
                         UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
+                            UIBackgroundStyle(gs_color_rgba(64, 64, 64, 0), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(4.f, 16.f, gs_color_rgba(32, 32, 32, 0)),
                             UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
 
