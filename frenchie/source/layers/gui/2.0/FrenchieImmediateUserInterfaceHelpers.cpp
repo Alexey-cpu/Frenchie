@@ -1511,7 +1511,7 @@ bool UIController::awake()
     push_system<UIRenderingSystem>();
     push_system<UIEventsSystem>();
     push_system<UIMaintananceSystem>();
-    return (m_Renderer = Frenchie::Application::App::push_layer<RenderingQueue2D>()) != nullptr;
+    return true;
 }
 
 void UIController::setup_node(UINode* _Node, const int _Settings)

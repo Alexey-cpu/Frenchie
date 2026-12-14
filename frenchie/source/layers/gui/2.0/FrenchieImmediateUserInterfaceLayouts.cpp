@@ -191,8 +191,6 @@ public:
     virtual ~UIPopupAction();
     virtual void render() override;
     virtual void events() override;
-    bool                Clicked{false};
-    std::pair<int, int> Label;
 };
 
 // UICombobox
@@ -205,6 +203,7 @@ public:
     virtual void render() override;
     virtual void events() override;
     std::pair<int, int> Label;
+    bool                Clicked{false};
 };
 
 // UIInputString
@@ -1804,11 +1803,11 @@ void UIPopupAction::render()
 
 void UIPopupAction::events()
 {
-    if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
-        return;
+    // if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
+    //     return;
 
-    Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
-    UINode::events();
+    // Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
+    // UINode::events();
 }
 
 // UICombobox
@@ -1837,6 +1836,15 @@ void UICombobox::render()
     float    triangleWidth    = style.Font.size();
     gs_vec2f trianglePosition = gs_vec2f(State.BoundingBox.Min.x + triangleWidth, State.BoundingBox.center().y - triangleWidth * 0.5f);
 
+    // border
+    controller()->renderer()->push_rectangle_filled(
+        State.BoundingBox.Min,
+        State.BoundingBox.Max,
+        style.Border.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Border.radius(),
+        style.Background.texture());
+
     // fill
     controller()->renderer()->push_rectangle_filled(
         State.BoundingBox.Min + style.Border.width(),
@@ -1846,7 +1854,7 @@ void UICombobox::render()
         style.Border.radius(),
         style.Background.texture());
 
-    if(Selected)
+    if(Selected && Clicked)
     {
         gs_vec2f p1 = gs_vec2f(trianglePosition.x - triangleWidth * 0.5, trianglePosition.y + triangleWidth * 0.35f);
         gs_vec2f p2 = gs_vec2f(p1.x + triangleWidth, p1.y);
@@ -2091,6 +2099,8 @@ void Frenchie::Application::GUI::end_menu()
 
 bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID, const std::string& _Text)
 {
+    render_setup_inputs_style();
+
     if(controller()->begin_node<UICombobox>(_ID, UINodeSettings_Selectable))
     {
         UICombobox* widget = controller()->rendering_stack_top<UICombobox>();
@@ -2100,11 +2110,23 @@ bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID, cons
         next_position(gs_vec2f(widget->State.BoundingBox.Min.x, widget->State.BoundingBox.Max.y));
         next_rendering_order(widget->get_order());
 
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() &&
+            gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f)
+        {
+            if(is_current_node_mouse_hovered(widget))
+                widget->Clicked = !widget->Clicked;
+            else
+                widget->Clicked = false;
+        }
+
+        next_width(current_bounding_box(widget).width());
+        next_height(256.f);
+
         if(begin_popup(
             std::string(_ID).append("/Popup"),
-             widget->Selected,
-            !widget->Selected,
-            UINodeSettings_ResizeToContentHorizontally))
+            widget->Clicked,
+            !widget->Clicked,
+            UINodeSettings_ScrollableByWheel))
         {
             return true;
         }
@@ -2129,7 +2151,7 @@ bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const s
         UIPopupAction* widget = controller()->rendering_stack_top<UIPopupAction>();
         widget->Label = controller()->absorb_text(_Label);
         controller()->end_node<UIPopupAction>();
-        return widget != nullptr && widget->Clicked;
+        return is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
     }
 
     return false;

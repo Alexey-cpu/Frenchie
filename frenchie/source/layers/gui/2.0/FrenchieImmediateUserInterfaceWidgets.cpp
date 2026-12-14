@@ -31,7 +31,6 @@ public:
     virtual void gizmos() override;
     virtual void events() override;
     static  bool create(std::string_view _ID, std::pair<int, int> _Label);
-    bool                Clicked{false};
     std::pair<int, int> Label;
 };
 
@@ -176,14 +175,7 @@ void UIPushButton::render()
 
 void UIPushButton::gizmos(){}
 
-void UIPushButton::events()
-{
-    if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
-        return;
-
-    Clicked = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
-    UINode::events();
-}
+void UIPushButton::events(){}
 
 bool UIPushButton::create(std::string_view _ID, std::pair<int, int> _Label)
 {
@@ -195,7 +187,7 @@ bool UIPushButton::create(std::string_view _ID, std::pair<int, int> _Label)
         widget->Label    = _Label;
         widget->Settings = UINodeSettings_None;
         controller()->end_node<UIPushButton>();
-        return widget->Clicked;
+        return is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
     }
 
     return false;
