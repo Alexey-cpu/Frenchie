@@ -8,6 +8,20 @@ namespace Frenchie
     {
         namespace GUI
         {
+            enum UITreeSettrings_
+            {
+                UITreeSettrings_RenderLines       = 1 << 0,
+                UITreeSettrings_RenderEllipses    = 1 << 1,
+                UITreeSettrings_RenderTriangles   = 1 << 2,
+                UITreeSettrings_OpenOnClick       = 1 << 3,
+                UITreeSettrings_OpenOnDoubleClick = 1 << 4,
+
+                UITreeSettrings_Defaults =
+                      UITreeSettrings_RenderLines
+                    | UITreeSettrings_RenderTriangles
+                    | UITreeSettrings_OpenOnClick
+            };
+
             bool begin_panel(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
             void end_panel();
 
@@ -35,7 +49,7 @@ namespace Frenchie
             bool begin_combobox(const std::string_view _ID, const std::string& _Text = "Combobox");
             void end_combobox();
 
-            bool begin_tree(const std::string_view _ID, const std::string& _Text = "Tree");
+            bool begin_tree(const std::string_view _ID, const std::string& _Text = "Tree", const int _Settings = UITreeSettrings_Defaults);
             void end_tree();
         }
     }

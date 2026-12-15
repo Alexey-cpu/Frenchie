@@ -217,7 +217,7 @@ public:
     {
         UIPanel::measure();
 
-        std::string_view text            = controller()->request_text(Text);
+        std::string_view text            = controller()->request_text(Label);
         UIStyle          style           = render_request_node_style(this);
         gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), style.Font.size(), style.Font.font());
         float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
@@ -253,17 +253,8 @@ public:
 
     virtual void render() override
     {
-        auto label = controller()->request_text(Text);
+        auto label = controller()->request_text(Label);
         auto style = render_request_node_style(this, Title);
-
-        // border
-        controller()->renderer()->push_rectangle_filled(
-            Title.Min,
-            Title.Max,
-            style.Border.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
-            style.Border.radius(),
-            style.Background.texture());
 
         // fill
         controller()->renderer()->push_rectangle_filled(
@@ -274,23 +265,10 @@ public:
             style.Border.radius(),
             style.Background.texture());
 
-        if(Clicked)
-        {
-            controller()->renderer()->push_triangle_filled(
-                gs_vec2f(Icon.center().x - Icon.width() * 0.5f, Icon.center().y - style.Border.width() * 0.5f),
-                gs_vec2f(Icon.center().x + Icon.width() * 0.5f, Icon.center().y - style.Border.width() * 0.5f),
-                gs_vec2f(Icon.center().x, Icon.center().y + Icon.width() * 0.5f),
-                style.Font.color(), controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
-        else
-        {
-            controller()->renderer()->push_triangle_filled(
-                gs_vec2f(Icon.center().x, Icon.center().y - Icon.width() * 0.5f),
-                gs_vec2f(Icon.center().x, Icon.center().y + Icon.width() * 0.5f),
-                gs_vec2f(Icon.center().x + Icon.width() * 0.5f, Icon.center().y),
-                style.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
+        if(Config & UITreeSettrings_RenderTriangles)
+            render_triangles(style);
+        else if(Config & UITreeSettrings_RenderEllipses)
+            render_ellipses(style);
 
         // text
         gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
@@ -313,33 +291,36 @@ public:
             style.Font.font());
 
         // render lines
-        controller()->foreach_node_of(this, [&](const UINode* _Node)
+        if(Config & UITreeSettrings_RenderLines)
         {
-            const UITree* treeNode =
-                dynamic_cast<const UITree*>(_Node);
+            controller()->foreach_node_of(this, [&](const UINode* _Node)
+            {
+                const UITree* treeNode =
+                    dynamic_cast<const UITree*>(_Node);
 
-            if(treeNode == nullptr)
-                return;
+                if(treeNode == nullptr)
+                    return;
 
-            gs_2d_linef line = gs_2d_linef(
-                Icon.center(),
-                gs_vec2f(Icon.center().x, treeNode->Icon.center().y));
+                gs_2d_linef line = gs_2d_linef(
+                    Icon.center(),
+                    gs_vec2f(Icon.center().x, treeNode->Icon.center().y));
 
-            controller()->renderer()->push_line(
-                line.P1,
-                line.P2,
-                style.Border.width(),
-                style.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()));
+                controller()->renderer()->push_line(
+                    line.P1,
+                    line.P2,
+                    style.Border.width(),
+                    style.Font.color(),
+                    controller()->renderer()->calculate_transform_matrix((float)depth()));
 
-            controller()->renderer()->push_line(
-                line.P2,
-                treeNode->Icon.center(),
-                style.Border.width(),
-                style.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()),
-                line);
-        });
+                controller()->renderer()->push_line(
+                    line.P2,
+                    treeNode->Icon.center(),
+                    style.Border.width(),
+                    style.Font.color(),
+                    controller()->renderer()->calculate_transform_matrix((float)depth()),
+                    line);
+            });
+        }
     }
 
     virtual void events() override
@@ -347,14 +328,64 @@ public:
         if(!get_visible_box().clip_with(Title).contains(controller()->renderer()->get_cursor_postion()))
             return;
             
-        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-            Clicked = !Clicked;
+        if((Config & UITreeSettrings_OpenOnClick) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked())
+            Opened = !Opened;
+        else if((Config & UITreeSettrings_OpenOnDoubleClick) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_double_clicked())
+            Opened = !Opened;
     }
 
-    std::pair<int,int> Text;
-    gs_2d_boxf         Icon;
-    gs_2d_boxf         Title;
-    bool               Clicked{false};
+    std::pair<int,int> Label;
+    bool               Opened{false};
+    int                Config{UITreeSettrings_Defaults};
+
+private:
+    gs_2d_boxf Icon;
+    gs_2d_boxf Title;
+
+    void render_triangles(const UIStyle& _Style)
+    {
+        if(Opened)
+        {
+            controller()->renderer()->push_triangle_filled(
+                gs_vec2f(Icon.center().x - Icon.width() * 0.5f, Icon.center().y - _Style.Border.width() * 0.5f),
+                gs_vec2f(Icon.center().x + Icon.width() * 0.5f, Icon.center().y - _Style.Border.width() * 0.5f),
+                gs_vec2f(Icon.center().x, Icon.center().y + Icon.width() * 0.5f),
+                _Style.Font.color(), controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
+        else
+        {
+            controller()->renderer()->push_triangle_filled(
+                gs_vec2f(Icon.center().x, Icon.center().y - Icon.width() * 0.5f),
+                gs_vec2f(Icon.center().x, Icon.center().y + Icon.width() * 0.5f),
+                gs_vec2f(Icon.center().x + Icon.width() * 0.5f, Icon.center().y),
+                _Style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }   
+    }
+
+    void render_ellipses(const UIStyle& _Style)
+    {
+        if(Opened)
+        {
+            controller()->renderer()->push_arc_filled(
+                Icon.center(),
+                Icon.width() * 0.50f,
+                Icon.width() * 0.50f,
+                0.f, 360.f,
+                _Style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
+        else
+        {
+            controller()->renderer()->push_arc_filled(
+                Icon.center(),
+                Icon.width() * 0.25f,
+                Icon.width() * 0.25f,
+                0.f, 360.f,
+                _Style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }   
+    }
 };
 
 // UIInputString
@@ -363,7 +394,11 @@ class UIInputString : public UIScrollArea
 {
 public:
 
-    UIInputString(const std::string_view _ID) : UIScrollArea(_ID){}
+    UIInputString(const std::string_view _ID) : UIScrollArea(_ID)
+    {
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(128.f, 64.f));
+    }
+
     virtual ~UIInputString(){}
 
     virtual void measure () override
@@ -783,6 +818,8 @@ public:
 
         if(!paddingBox.contains(CursorRenderingData.CursorPosition))
         {
+            std::cout << "I AM HERE !!!! \n";
+
             // adjust horizontal scrollbar
             if(CursorRenderingData.CursorPosition.x > paddingBox.Max.x)
                 HorizontalScroll.set_slider_offset(CursorRenderingData.CursorPosition.x - paddingBox.Max.x + get_maximum_font_size());
@@ -1087,7 +1124,7 @@ public:
             widget->TextRef  = _Input;
             widget->Config   = _Settings;
             widget->Filter   = _Filter;
-            widget->Settings = UINodeSettings_Selectable;
+            widget->Settings = UINodeSettings_Selectable | UINodeSettings_ScrollableByArrows;
             controller()->end_node<UIInputString<Multiline>>();
             return widget->Edited;
         }
@@ -1265,7 +1302,10 @@ void UIScrollArea::measure()
             MaximumSize.y = PrevMaximumHeight.value();
         PrevMaximumHeight.reset();
     }
+}
 
+void UIScrollArea::layout()
+{
     // clamp self
     State.BoundingBox = gs_2d_boxf(
         State.BoundingBox.Min,
@@ -1317,10 +1357,7 @@ void UIScrollArea::measure()
 
     if(!HorizontalScroll.is_scrollable())
         HorizontalScroll.set_slider_offset(0.f);
-}
 
-void UIScrollArea::layout()
-{
     // layout children
     layout_nodes_as_scroll_area(
         this,
@@ -2279,59 +2316,38 @@ void Frenchie::Application::GUI::end_combobox()
     end_popup();
 }
 
-bool Frenchie::Application::GUI::begin_tree(const std::string_view _ID, const std::string& _Text)
+bool Frenchie::Application::GUI::begin_tree(const std::string_view _ID, const std::string& _Text, const int _Settings)
 {
-    render_setup_button_style();
+    render_setup_inputs_style();
 
     if(controller()->begin_node<UITree>(_ID, UINodeSettings_None))
     {
         UITree* widget = controller()->rendering_stack_top<UITree>();
-        widget->Text   = controller()->absorb_text(_Text);
-
-        if(!widget->Clicked)
+        widget->Label  = controller()->absorb_text(_Text);
+        widget->Config = ([&]()->int
         {
-            controller()->end_node<UITree>();
-            return false;
-        }
+            for (auto parent = widget->get_parent(); parent != nullptr; parent = parent->get_parent())
+            {
+                if(auto tree = dynamic_cast<UITree*>(parent); tree != nullptr)
+                    return tree->Config;
+            }
+
+            return _Settings;
+        })();
+
+        if(widget->Opened)
+            return true;
+
+        controller()->end_node<UITree>();
+        return false;
     }
 
     return true;
-
-    // render_setup_labels_style();
-
-    // if(begin_scroll_area(
-    //     _ID,
-    //     UINodeSettings_ResizeToContentVertically
-    //     | UINodeSettings_ResizeToContentHorizontally))
-    // {
-    //     render_setup_labels_style();
-
-    //     if(controller()->begin_node<UICombobox>(std::string(_ID).append("/Combobox"), UINodeSettings_Selectable))
-    //     {
-    //         UICombobox* widget = controller()->rendering_stack_top<UICombobox>();
-    //         widget->Label      = controller()->absorb_text(_Text);
-    //         controller()->end_node<UICombobox>();
-    //     }
-
-    //     auto widget = controller()->rendered_stack_top<UICombobox>();
-
-    //     if(is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked())
-    //         widget->Clicked = !widget->Clicked;
-
-    //     if(widget->Clicked)
-    //         return true;
-
-    //     end_scroll_area();
-    //     return false;
-    // }
-
-    // return false;
 }
 
 void Frenchie::Application::GUI::end_tree()
 {
     controller()->end_node<UITree>();
-    //end_scroll_area();
 }
 
 bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const std::string& _Label)

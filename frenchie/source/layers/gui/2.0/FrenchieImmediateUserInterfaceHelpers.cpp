@@ -669,12 +669,12 @@ void Frenchie::Application::GUI::layout_nodes_as_scroll_area(const UINode* _Targ
 
             if(_Node->Line > 0)
             {
-                position = gs_vec2f(origin.x + _Node->Indent, position.y + maxHeight * _Node->Line + (topPadding - bottomPadding));
+                position = gs_vec2f(origin.x + _Node->Indent, position.y + maxHeight * _Node->Line + (topPadding + bottomPadding) * 0.5f);
                 maxHeight = 0.f;
             }
             else
             {
-                position += gs_vec2f(_Node->State.BoundingBox.size().x + (leftPadding - rightPadding) + _Node->Indent, 0.f);
+                position += gs_vec2f(_Node->State.BoundingBox.size().x + (leftPadding + rightPadding) * 0.5f + _Node->Indent, 0.f);
             }
         });
 }
