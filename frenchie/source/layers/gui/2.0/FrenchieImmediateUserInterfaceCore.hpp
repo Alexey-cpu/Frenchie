@@ -368,7 +368,7 @@ namespace Frenchie
             private:
                 std::vector<gs_color>           Colors;
                 float                           BorderWidth {1.f};
-                float                           BorderRadius{8.f};
+                float                           BorderRadius{16.f};
                 float                           FontHeight  {24.f};
                 ApplicationRenderingBackendFont FontRef;
             };
