@@ -236,7 +236,6 @@ public:
         State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
 
         gs_2d_boxf marginBox  = compute_margin_box(State.BoundingBox, Margin);
-        gs_2d_boxf paddingBox = compute_margin_box(marginBox, Padding);
 
         Title = gs_2d_boxf(
             marginBox.Min,
@@ -323,8 +322,13 @@ public:
             style.Font.color(),
             controller()->renderer()->calculate_transform_matrix((float)depth()),
             style.Font.font());
+    }
 
+    virtual void gizmos() override
+    {
         // render lines
+        auto style = render_request_node_style(this, Title);
+
         if(Config & UITreeSettrings_RenderLines)
         {
             controller()->foreach_node_of(this, [&](const UINode* _Node)
@@ -344,14 +348,14 @@ public:
                     line.P2,
                     style.Border.width() * 0.5f,
                     style.Font.color(),
-                    controller()->renderer()->calculate_transform_matrix((float)depth()));
+                    controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++));
 
                 controller()->renderer()->push_line(
                     line.P2,
                     gs_vec2f(treeNode->Icon.Min.x, treeNode->Icon.center().y),
                     style.Border.width() * 0.5f,
                     style.Font.color(),
-                    controller()->renderer()->calculate_transform_matrix((float)depth()),
+                    controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
                     line);
             });
         }
