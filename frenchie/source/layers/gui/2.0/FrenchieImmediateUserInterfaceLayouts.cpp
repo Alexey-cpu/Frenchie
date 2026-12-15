@@ -1195,8 +1195,6 @@ public:
         if(Value == nullptr)
             return;
 
-        UIInputString<false>::events();
-
         if(!Selected)
         {
             Text = Frenchie::Core::String::format(Format, *Value);
@@ -1222,6 +1220,8 @@ public:
         {
             *Value = gs_clamp(Frenchie::Core::String::from_string<Type>(Text), Minimum, Maximum);
         }
+
+        UIInputString<false>::events();
     }
 
     static void create(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::string& _Format)
