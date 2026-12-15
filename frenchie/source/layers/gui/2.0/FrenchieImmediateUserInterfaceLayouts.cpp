@@ -416,8 +416,6 @@ public:
             State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
         }
 
-        TextPosition = paddingBox.Min + gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position());
-
         gs_2d_boxf textBoundingBox(gs_vec2f(0.f), gs_vec2f(0.f));
 
         controller()->renderer()->push_text(
@@ -454,12 +452,20 @@ public:
 
         if(!Multiline)
         {
+            TextPosition =
+                gs_vec2f(paddingBox.Min.x, paddingBox.center().y - textBoundingBox.height() * 0.5f) +
+                    gs_vec2f(-HorizontalScroll.get_slider_position(), 0.f);
+
             ContentBox = gs_2d_boxf(
                 State.BoundingBox.Min - gs_vec2f(Margin.y, 0.f),
                 State.BoundingBox.Min + textBoundingBox.size() + gs_vec2f(Margin.z, 0.f));
         }
         else
         {
+            TextPosition =
+                paddingBox.Min +
+                    gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position());
+
             ContentBox = gs_2d_boxf(
                 State.BoundingBox.Min - gs_vec2f(Margin.y, Margin.x),
                 State.BoundingBox.Min + textBoundingBox.size() + gs_vec2f(Margin.z, Margin.w));
@@ -714,7 +720,7 @@ public:
                     Cursor.set_right(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
                 }
 
-                if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+                if(Selected && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
                     Cursor.set_right(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
             }
 
@@ -1176,16 +1182,20 @@ class UIInputScalar : public UIInputString<false>
 public:
     UIInputScalar(const std::string_view _ID) : UIInputString<false>(_ID)
     {
-        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 256.f));
-        TextRef           = &Text;        
+        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 256.f));      
     }
 
     virtual ~UIInputScalar(){}
 
     virtual void measure() override
     {
+        TextRef = Selected ? &EditText : &IdleText;
+
         if(!Selected && Value != nullptr)
-            Text = Frenchie::Core::String::format(Format, *Value);
+        {
+            EditText = Frenchie::Core::String::format(EditFormat, *Value);
+            IdleText = Frenchie::Core::String::format(IdleFormat, *Value);
+        }
 
         UIInputString<false>::measure();
     }
@@ -1195,9 +1205,12 @@ public:
         if(Value == nullptr)
             return;
 
+        bool changed = false;
+
         if(!Selected)
         {
-            Text = Frenchie::Core::String::format(Format, *Value);
+            EditText = Frenchie::Core::String::format(EditFormat, *Value);
+            IdleText = Frenchie::Core::String::format(IdleFormat, *Value);
 
             if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
@@ -1208,38 +1221,49 @@ public:
             gs_vec2f delta = Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta();
 
             if(Pressed)
+            {
                 *Value = gs_clamp<Type>(Previous + delta.x / State.BoundingBox.width() * (Maximum - Minimum), Minimum, Maximum);
+                changed = true;
+            }
 
             if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
             {
                 Pressed = false;
-                *Value  = gs_clamp(Frenchie::Core::String::from_string<Type>(Text), Minimum, Maximum);
+                *Value  = gs_clamp(Frenchie::Core::String::from_string<Type>(EditText), Minimum, Maximum);
+                changed = true;
             }
         }
         else
         {
-            *Value = gs_clamp(Frenchie::Core::String::from_string<Type>(Text), Minimum, Maximum);
+            *Value = gs_clamp(Frenchie::Core::String::from_string<Type>(EditText), Minimum, Maximum);
         }
 
         UIInputString<false>::events();
+
+        if(changed && (Config & UIInputScalarSettings_ReturnTrueOnEdit))
+            Edited = changed;
     }
 
-    static void create(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::string& _Format)
+    static bool create(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::string& _IdleFormat, const std::string& _EditFormat, const int _Settings)
     {
         render_setup_inputs_style();
 
         if(controller()->begin_node<UIInputScalar<Type>>(_ID))
         {
             UIInputScalar<Type>* widget = controller()->rendering_stack_top<UIInputScalar<Type>>();
-            widget->Value     = _Input;
-            widget->Minimum   = _Min;
-            widget->Maximum   = _Max;
-            widget->Delta     = _Delta;
-            widget->Format    = _Format;
-            widget->Settings  = UINodeSettings_Selectable;
-            widget->Config   |= UIInputStringSettings_ReturnTrueOnEnter | UIInputStringSettings_StopEditOnEscape;
+            widget->Value      = _Input;
+            widget->Minimum    = _Min;
+            widget->Maximum    = _Max;
+            widget->Delta      = _Delta;
+            widget->IdleFormat = _IdleFormat;
+            widget->EditFormat = _EditFormat;
+            widget->Settings   = UINodeSettings_Selectable;
+            widget->Config    |= _Settings | UIInputStringSettings_StopEditOnEscape;
             controller()->end_node<UIInputScalar<Type>>();
+            return widget->Edited;
         }
+
+        return false;
     }
 
 private:
@@ -1248,8 +1272,10 @@ private:
     Type        Maximum {(Type)1};
     Type        Previous{(Type)0};
     int         Delta   {1};
-    std::string Text;
-    std::string Format;
+    std::string IdleText;
+    std::string EditText;
+    std::string IdleFormat;
+    std::string EditFormat;
     bool        Pressed{false};
 };
 
@@ -2423,50 +2449,159 @@ bool Frenchie::Application::GUI::input_string_singleline(const std::string_view 
 }
 
 #define Type float
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const int _Settings)
 {
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%f");
+    return UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%f", "%f", _Settings);
 }
 #undef Type
 
 #define Type double
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const int _Settings)
 {
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%.4f");
+    return UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%.4f", "%.4f", _Settings);
 }
 #undef Type
 
 #define Type long double
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const int _Settings)
 {
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%.4f");
+    return UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%.4f", "%.4f", _Settings);
 }
 #undef Type
 
 #define Type int
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const int _Settings)
 {
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d");
+    return UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d", "%d", _Settings);
 }
 #undef Type
 
 #define Type short
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const int _Settings)
 {
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d");
+    return UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d", "%d", _Settings);
 }
 #undef Type
 
 #define Type unsigned short
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const int _Settings)
 {
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%u");
+    return UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%u", "%u", _Settings);
 }
 #undef Type
 
 #define Type unsigned int
-template<> void Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const int _Settings)
 {
-    UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d");
+    return UIInputScalar<Type>::create(_ID, _Input, _Min, _Max, _Delta, "%d", "%d", _Settings);
 }
 #undef Type
+
+void Frenchie::Application::GUI::input_color(std::string_view _ID, gs_color* _Input)
+{
+    class UIInputColor : public UIHorizontalStack
+    {
+    public:
+        UIInputColor(std::string_view _ID) : UIHorizontalStack(_ID){}
+        virtual ~UIInputColor(){}
+
+        void render() override
+        {
+            // border
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min,
+                State.BoundingBox.Max,
+                NormalStyle.Border.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                NormalStyle.Border.radius());
+
+            // fill
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min + NormalStyle.Border.width(),
+                State.BoundingBox.Max - NormalStyle.Border.width(),
+                NormalStyle.Background.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                NormalStyle.Border.radius(),
+                NormalStyle.Background.texture());
+        }
+
+        void measure() override
+        {
+            // measure self
+            UINode::measure();
+
+            Padding = gs_clamp(Padding, gs_vec4f(get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
+            Margin  = gs_clamp(Margin, gs_vec4f(get_maximum_border_width(), 0.f, 0.f, get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
+
+            ContentBox = gs_2d_boxf(
+                ContentBox.Min - gs_vec2f(Margin.y, Margin.x),
+                ContentBox.Max + gs_vec2f(Margin.z, Margin.w));
+
+            // cache previous layout data
+            if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentVertically)
+            {
+                if(!PrevMinimumHeight.has_value())
+                    PrevMinimumHeight = MinimumSize.y;
+
+                if(!PrevMaximumHeight.has_value())
+                    PrevMaximumHeight = MaximumSize.y;
+
+                MinimumSize.y = ContentBox.height();
+                MaximumSize.y = ContentBox.height();
+            }
+            else
+            {
+                if(PrevMinimumHeight.has_value())
+                    MinimumSize.y = PrevMinimumHeight.value();
+                PrevMinimumHeight.reset();
+
+                if(PrevMaximumHeight.has_value())
+                    MaximumSize.y = PrevMaximumHeight.value();
+                PrevMaximumHeight.reset();
+            }
+        }
+
+        gs_vec4ui Color{0};
+    };
+
+    if(controller()->begin_node<UIInputColor>(
+        _ID,
+          UINodeSettings_ResizeToContentVertically
+        | UINodeSettings_HorizontalAlignment_Left
+        | UINodeSettings_VerticalAlignment_Center))
+    {
+        UIInputColor* widget   = controller()->rendering_stack_top<UIInputColor>(); 
+        bool          changed  = false;
+        int           settings = UIInputScalarSettings_ReturnTrueOnEdit | UIInputScalarSettings_ReturnTrueOnEnter;
+
+        if(UIInputScalar<gs_color>::create(next_id("R"), &widget->Color.x, 0, 255, 1, "R:%d", "%d", settings))
+            changed = true;
+
+        if(UIInputScalar<gs_color>::create(next_id("G"), &widget->Color.y, 0, 255, 1, "G:%d", "%d", settings))
+            changed = true;
+
+        if(UIInputScalar<gs_color>::create(next_id("B"), &widget->Color.z, 0, 255, 1, "B:%d", "%d", settings))
+            changed = true;
+
+        if(UIInputScalar<gs_color>::create(next_id("A"), &widget->Color.w, 0, 255, 1, "A:%d", "%d", settings))
+            changed = true;
+
+        next_width(32.f);
+        next_height(controller()->rendered_stack_top()->State.BoundingBox.height());
+        image(next_id("Color"), _Input != nullptr ? *_Input : gs_color_rgba(0, 0, 0, 0));
+
+        if(changed && _Input != nullptr)
+        {
+            *_Input = gs_color_rgba(widget->Color.x, widget->Color.y, widget->Color.z, widget->Color.w);
+        }
+        else
+        {
+            widget->Color.x = gs_color_rgba_get_r(_Input != nullptr ? *_Input : 0);
+            widget->Color.y = gs_color_rgba_get_g(_Input != nullptr ? *_Input : 0);
+            widget->Color.z = gs_color_rgba_get_b(_Input != nullptr ? *_Input : 0);
+            widget->Color.w = gs_color_rgba_get_a(_Input != nullptr ? *_Input : 0);
+        }
+
+        controller()->end_node<UIInputColor>();
+    }
+}

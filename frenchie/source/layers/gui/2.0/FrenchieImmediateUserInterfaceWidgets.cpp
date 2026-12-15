@@ -20,6 +20,21 @@ public:
     int                 MaximumSymbolsCount{gs_huge<int>()};
 };
 
+class UIImage : public UINode
+{
+public:
+    UIImage(const std::string_view _ID);
+    virtual ~UIImage();
+    virtual void layout() override;
+    virtual void render() override;
+    virtual void gizmos() override;
+    virtual void events() override;
+    static  void create(const std::string_view _ID, const gs_color _Color, const ApplicationRenderingBackendTexture& _Texture);
+    
+    gs_color                           Color;
+    ApplicationRenderingBackendTexture Texture;
+};
+
 // UIPushButton
 class UIPushButton : public UINode
 {
@@ -116,6 +131,41 @@ void UILabel::create(std::string_view _ID, std::pair<int, int> _Text, const int 
         widget->MaximumSymbolsCount = _MaximumSymbolsCount;
         widget->Settings            = UINodeSettings_None;
         controller()->end_node<UILabel>();
+    }
+}
+
+// UIImage
+UIImage::UIImage(const std::string_view _ID) : UINode(_ID){}
+UIImage::~UIImage(){}
+
+void UIImage::layout()
+{
+    UINode::layout();
+}
+
+void UIImage::render()
+{
+    auto style = render_request_node_style(this);
+
+    controller()->renderer()->push_rectangle_filled(
+        State.BoundingBox.Min,
+        State.BoundingBox.Max,
+        Color,
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Border.radius(),
+        Texture);
+}
+void UIImage::gizmos(){}
+void UIImage::events(){}
+
+void UIImage::create(const std::string_view _ID, const gs_color _Color, const ApplicationRenderingBackendTexture& _Texture)
+{
+    if(controller()->begin_node<UIImage>(_ID, UINodeSettings_None))
+    {
+        UIImage* widget = controller()->rendering_stack_top<UIImage>();
+        widget->Color   = _Color;
+        widget->Texture = _Texture;
+        controller()->end_node<UIImage>();
     }
 }
 
@@ -719,6 +769,11 @@ private:
 void Frenchie::Application::GUI::label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount)
 {
     UILabel::create(_ID, controller()->absorb_text(_Text), _MaximumSymbolsCount);
+}
+
+void Frenchie::Application::GUI::image(const std::string_view _ID, const gs_color _Color, const ApplicationRenderingBackendTexture& _Texture)
+{
+    UIImage::create(_ID, _Color, _Texture);
 }
 
 bool Frenchie::Application::GUI::push_button(const std::string_view _ID, const std::string& _Label)

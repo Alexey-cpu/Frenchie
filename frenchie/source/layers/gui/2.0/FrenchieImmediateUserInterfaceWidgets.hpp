@@ -23,7 +23,19 @@ namespace Frenchie
                     | UIInputStringSettings_StopEditOnEscape
             };
 
+            enum UIInputScalarSettings_ : int
+            {
+                UIInputScalarSettings_NoInput           = UIInputStringSettings_NoInput,
+                UIInputScalarSettings_ReturnTrueOnEdit  = UIInputStringSettings_ReturnTrueOnEdit,
+                UIInputScalarSettings_ReturnTrueOnEnter = UIInputStringSettings_ReturnTrueOnEnter,
+
+                UIInputScalarSettings_Defaults          = UIInputScalarSettings_ReturnTrueOnEnter
+            };
+
             void label(const std::string_view _ID, const std::string& _Text, const int _MaximumSymbolsCount = gs_huge<int>());
+
+            void image(const std::string_view _ID, const gs_color _Color, const ApplicationRenderingBackendTexture& _Texture = ApplicationRenderingBackendTexture());
+
             bool push_button(const std::string_view _ID, const std::string& _Label = "Button");
             bool menu_action(const std::string_view _ID, const std::string& _Label = "Button");
             bool combobox_action(const std::string_view _ID, const std::string& _Label = "Button");
@@ -53,7 +65,15 @@ namespace Frenchie
                 bool                 (*_Filter)(const unsigned int) = nullptr);
 
             template<typename Type>
-            void input_scalar(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
+            bool input_scalar(
+                std::string_view _ID,
+                Type*            _Input,
+                const Type       _Min = (Type)0,
+                const Type       _Max = (Type)65535,
+                const int        _Delta = 1,
+                const int        _Settings = UIInputScalarSettings_Defaults);
+
+            void input_color(std::string_view _ID, gs_color* _Input);
         }
     }
 }

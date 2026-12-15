@@ -487,7 +487,7 @@ gs_color Frenchie::Application::GUI::gizmo_color()
 
 gs_vec4f Frenchie::Application::GUI::compute_default_margin(float _BorderWidth, float _BorderRadius)
 {
-    return _BorderWidth * 2.f + _BorderRadius * 0.5f ;
+    return _BorderWidth * 2.f + _BorderRadius * 0.5f;
 }
 
 gs_vec4f Frenchie::Application::GUI::compute_default_padding(float _BorderWidth)
