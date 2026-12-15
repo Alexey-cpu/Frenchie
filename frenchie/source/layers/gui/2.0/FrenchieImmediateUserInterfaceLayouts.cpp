@@ -1629,6 +1629,9 @@ void UIVerticalStack::measure()
 
         if(!PrevMaximumWidth.has_value())
             PrevMaximumWidth = MaximumSize.x;
+
+        MinimumSize.x = ContentBox.width();
+        MaximumSize.x = ContentBox.width();
     }
     else
     {
@@ -1674,6 +1677,9 @@ void UIHorizontalStack::measure()
 
         if(!PrevMaximumHeight.has_value())
             PrevMaximumHeight = MaximumSize.y;
+
+        MinimumSize.y = ContentBox.height();
+        MaximumSize.y = ContentBox.height();
     }
     else
     {
