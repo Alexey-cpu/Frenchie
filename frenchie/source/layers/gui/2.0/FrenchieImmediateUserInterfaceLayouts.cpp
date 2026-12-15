@@ -265,10 +265,10 @@ public:
             style.Border.radius(),
             style.Background.texture());
 
-        if(Config & UITreeSettrings_RenderTriangles)
+        //if(Config & UITreeSettrings_RenderTriangles)
             render_triangles(style);
-        else if(Config & UITreeSettrings_RenderEllipses)
-            render_ellipses(style);
+        // else if(Config & UITreeSettrings_RenderEllipses)
+        //     render_ellipses(style);
 
         // text
         gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
@@ -302,20 +302,20 @@ public:
                     return;
 
                 gs_2d_linef line = gs_2d_linef(
-                    Icon.center(),
+                    gs_vec2f(Icon.center().x, Icon.Max.y),
                     gs_vec2f(Icon.center().x, treeNode->Icon.center().y));
 
                 controller()->renderer()->push_line(
                     line.P1,
                     line.P2,
-                    style.Border.width(),
+                    style.Border.width() * 0.5f,
                     style.Font.color(),
                     controller()->renderer()->calculate_transform_matrix((float)depth()));
 
                 controller()->renderer()->push_line(
                     line.P2,
-                    treeNode->Icon.center(),
-                    style.Border.width(),
+                    gs_vec2f(treeNode->Icon.Min.x, treeNode->Icon.center().y),
+                    style.Border.width() * 0.5f,
                     style.Font.color(),
                     controller()->renderer()->calculate_transform_matrix((float)depth()),
                     line);
@@ -344,20 +344,26 @@ private:
 
     void render_triangles(const UIStyle& _Style)
     {
-        if(Opened)
+        controller()->renderer()->push_rectangle(
+            Icon.Min,
+            Icon.Max,
+            _Style.Font.color(),
+            _Style.Border.width() * 0.5f,
+            controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+        controller()->renderer()->push_line(
+            gs_vec2f(Icon.Min.x + _Style.Border.width(), Icon.center().y),
+            gs_vec2f(Icon.Max.x - _Style.Border.width(), Icon.center().y),
+            _Style.Border.width() * 0.5f,
+            _Style.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+        if(!Opened)
         {
-            controller()->renderer()->push_triangle_filled(
-                gs_vec2f(Icon.center().x - Icon.width() * 0.5f, Icon.center().y - _Style.Border.width() * 0.5f),
-                gs_vec2f(Icon.center().x + Icon.width() * 0.5f, Icon.center().y - _Style.Border.width() * 0.5f),
-                gs_vec2f(Icon.center().x, Icon.center().y + Icon.width() * 0.5f),
-                _Style.Font.color(), controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
-        else
-        {
-            controller()->renderer()->push_triangle_filled(
-                gs_vec2f(Icon.center().x, Icon.center().y - Icon.width() * 0.5f),
-                gs_vec2f(Icon.center().x, Icon.center().y + Icon.width() * 0.5f),
-                gs_vec2f(Icon.center().x + Icon.width() * 0.5f, Icon.center().y),
+            controller()->renderer()->push_line(
+                gs_vec2f(Icon.center().x, Icon.Min.y + _Style.Border.width()),
+                gs_vec2f(Icon.center().x, Icon.Max.y - _Style.Border.width()),
+                _Style.Border.width() * 0.5f,
                 _Style.Font.color(),
                 controller()->renderer()->calculate_transform_matrix((float)depth()));
         }   
@@ -399,7 +405,7 @@ public:
         State.BoundingBox =
             Multiline ?
                 gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(512.f, 512.f)) :
-                    gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(128.f, 64.f));
+                    gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(256.f, 64.f));
     }
 
     virtual ~UIInputString(){}
@@ -459,9 +465,18 @@ public:
             },
             SymbolChanger);
 
-        ContentBox = gs_2d_boxf(
-            State.BoundingBox.Min - gs_vec2f(Margin.x, Margin.y),
-            State.BoundingBox.Min + textBoundingBox.size() + gs_vec2f(Margin.z, Margin.w));
+        if(!Multiline)
+        {
+            ContentBox = gs_2d_boxf(
+                State.BoundingBox.Min - gs_vec2f(Margin.y, 0.f),
+                State.BoundingBox.Min + textBoundingBox.size() + gs_vec2f(Margin.z, 0.f));
+        }
+        else
+        {
+            ContentBox = gs_2d_boxf(
+                State.BoundingBox.Min - gs_vec2f(Margin.y, Margin.x),
+                State.BoundingBox.Min + textBoundingBox.size() + gs_vec2f(Margin.z, Margin.w));
+        }
     }
 
     virtual void render () override
@@ -614,7 +629,10 @@ public:
     virtual void events () override
     {
         if(catch_textual_events())
+        {
             adjust_scroll_bar();
+            Events = UINodeEvents_Other;
+        }
 
         if((Config & UIInputStringSettings_ReturnTrueOnEnter))
         {
@@ -633,7 +651,7 @@ public:
             Edited = false;
         }
 
-        if(Multiline)
+        if(Multiline && Events == UINodeEvents_None)
             UIScrollArea::events();
     }
 
@@ -1261,7 +1279,7 @@ void UIPanel::measure()
     Margin  = gs_clamp(Margin, compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
 
     ContentBox = gs_2d_boxf(
-        ContentBox.Min - gs_vec2f(Margin.x, Margin.y),
+        ContentBox.Min - gs_vec2f(Margin.y, Margin.x),
         ContentBox.Max + gs_vec2f(Margin.z, Margin.w));
 }
 

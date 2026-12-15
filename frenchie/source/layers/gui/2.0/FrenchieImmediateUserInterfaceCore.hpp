@@ -72,6 +72,7 @@ namespace Frenchie
                 UINodeEvents_ResizedTopRight    = 1 << 6,
                 UINodeEvents_ResizedBottomLeft  = 1 << 7,
                 UINodeEvents_ResizedBottomRight = 1 << 8,
+                UINodeEvents_Other              = 1 << 9,
             };
 
             enum UINodeHover_ : int
