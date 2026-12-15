@@ -81,6 +81,37 @@ namespace Frenchie
                 UINodeHover_Hovered = 1
             };
 
+            enum UISkinColors_ : int
+            {
+                UISkinColors_Begin,
+
+                // text/labels
+                UISkinColors_Text = UISkinColors_Begin,
+
+                // layouts
+                UISkinColors_LayoutsBorder,
+                UISkinColors_LayoutsBackground,
+
+                // buttons
+                UISkinColors_ButtonsBorder,
+                UISkinColors_ButtonsBackgroundDefault,
+                UISkinColors_ButtonsBackgroundHovered,
+                UISkinColors_ButtonsBackgroundPressed,
+
+                // progress bars
+                UISkinColors_ProgressBarsBorder,
+                UISkinColors_ProgressBarsBackgroundDefault,
+                UISkinColors_ProgressBarsBackgroundHovered,
+                UISkinColors_ProgressBarsBackgroundPressed,
+
+                // controlls
+                UISkinColors_ControllsBorder,
+                UISkinColors_ControllsBackgroundDefault,
+                UISkinColors_ControllsBackgroundSelected,
+
+                UISkinColors_End
+            };
+
             struct UIBackgroundStyle final
             {
             public:
@@ -161,7 +192,33 @@ namespace Frenchie
             class  UISkin final
             {
             public:
-                struct
+                UISkin()
+                {
+                    Colors.resize(UISkinColors_End);
+
+                    Colors[UISkinColors_Text                         ] = gs_color_rgb(255, 255, 255);
+
+                    Colors[UISkinColors_LayoutsBorder                ] = gs_color_rgb(32, 32, 32);
+                    Colors[UISkinColors_LayoutsBackground            ] = gs_color_rgb(128, 128, 128);
+
+                    Colors[UISkinColors_ButtonsBorder                ] = gs_color_rgb(32, 32, 32);
+                    Colors[UISkinColors_ButtonsBackgroundDefault     ] = gs_color_rgb(128, 128, 128);
+                    Colors[UISkinColors_ButtonsBackgroundHovered     ] = gs_color_rgb(164, 164, 164);
+                    Colors[UISkinColors_ButtonsBackgroundPressed     ] = gs_color_rgb(64, 64, 64);
+
+                    Colors[UISkinColors_ProgressBarsBorder           ] = gs_color_rgb(32, 32, 32);
+                    Colors[UISkinColors_ProgressBarsBackgroundDefault] = gs_color_rgb(128, 128, 128);
+                    Colors[UISkinColors_ProgressBarsBackgroundHovered] = gs_color_rgb(164, 164, 164);
+                    Colors[UISkinColors_ProgressBarsBackgroundPressed] = gs_color_rgb(64, 64, 64);
+
+                    Colors[UISkinColors_ControllsBorder              ] = gs_color_rgb(32, 32, 32);
+                    Colors[UISkinColors_ControllsBackgroundDefault   ] = gs_color_rgb(128, 128, 128);
+                    Colors[UISkinColors_ControllsBackgroundSelected  ] = gs_color_rgb(164, 164, 164);
+                }       
+
+                ~UISkin(){}
+
+                struct UINodeSkin
                 {
                     mutable UIStyle NormalStyle
                     {
@@ -186,120 +243,134 @@ namespace Frenchie
                             UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
                             UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
+                };
 
-                } Layouts;
-
-                struct
+                UINodeSkin labels() const
                 {
-                    mutable UIStyle NormalStyle
+                    return
                     {
+                        // normal
                         UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UIStyle HoveredStyle
-                    {
-                        UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UIStyle PressedStyle
-                    {
-                        UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
+                            UIBackgroundStyle(gs_color_rgba(0, 0, 0, 0), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, gs_color_rgba(0, 0, 0, 0)),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
 
-                } Buttons;
+                        // hovered
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgba(0, 0, 0, 0), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, gs_color_rgba(0, 0, 0, 0)),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                        
+                        // pressed
+                        UIStyle(
+                            UIBackgroundStyle(gs_color_rgba(0, 0, 0, 0), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, gs_color_rgba(0, 0, 0, 0)),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                    };
+                }
 
-                struct
+                UINodeSkin layouts() const
                 {
-                    mutable UIStyle NormalStyle
+                    return
                     {
+                        // normal
                         UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UIStyle HoveredStyle
-                    {
-                        UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UIStyle PressedStyle
-                    {
-                        UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(64, 64, 64), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
+                            UIBackgroundStyle(Colors[UISkinColors_LayoutsBackground], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_LayoutsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
 
-                } ProgressBars;
+                        // hovered
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_LayoutsBackground], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_LayoutsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                        
+                        // pressed
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_LayoutsBackground], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_LayoutsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                    };
+                }
 
-                struct
+                UINodeSkin buttons() const
                 {
-                    mutable UIStyle NormalStyle
+                    return
                     {
+                        // normal
                         UIStyle(
-                            UIBackgroundStyle(gs_color_rgba(128, 128, 128, 0), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgba(32, 32, 32, 0)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UIStyle HoveredStyle
-                    {
-                        UIStyle(
-                            UIBackgroundStyle(gs_color_rgba(164, 164, 164, 0), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgba(32, 32, 32, 0)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UIStyle PressedStyle
-                    {
-                        UIStyle(
-                            UIBackgroundStyle(gs_color_rgba(64, 64, 64, 0), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgba(32, 32, 32, 0)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
+                            UIBackgroundStyle(Colors[UISkinColors_ButtonsBackgroundDefault], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ButtonsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
 
-                } Labels;
+                        // hovered
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_ButtonsBackgroundHovered], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ButtonsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                        
+                        // pressed
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_ButtonsBackgroundPressed], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ButtonsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                    };
+                }
 
-                struct
+                UINodeSkin progress_bars() const
                 {
-                    mutable UIStyle NormalStyle
+                    return
                     {
+                        // normal
                         UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(128, 128, 128), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UIStyle HoveredStyle
-                    {
-                        UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
-                    
-                    mutable UIStyle PressedStyle
-                    {
-                        UIStyle(
-                            UIBackgroundStyle(gs_color_rgb(164, 164, 164), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(4.f, 16.f, gs_color_rgb(32, 32, 32)),
-                            UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
-                    };
+                            UIBackgroundStyle(Colors[UISkinColors_ProgressBarsBackgroundDefault], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ProgressBarsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
 
-                } Inputs;
+                        // hovered
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_ProgressBarsBackgroundHovered], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ProgressBarsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                        
+                        // pressed
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_ProgressBarsBackgroundPressed], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ProgressBarsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                    };
+                }
+
+                UINodeSkin controlls() const
+                {
+                    return
+                    {
+                        // normal
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_ControllsBackgroundDefault], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ControllsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+
+                        // hovered
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_ControllsBackgroundSelected], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ControllsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                        
+                        // pressed
+                        UIStyle(
+                            UIBackgroundStyle(Colors[UISkinColors_ControllsBackgroundSelected], ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ControllsBorder]),
+                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                    };
+                }
+            
+            private:
+                std::vector<gs_color>           Colors;
+                float                           BorderWidth {1.f};
+                float                           BorderRadius{8.f};
+                float                           FontHeight  {24.f};
+                ApplicationRenderingBackendFont FontRef;
             };
 
             class  UINode

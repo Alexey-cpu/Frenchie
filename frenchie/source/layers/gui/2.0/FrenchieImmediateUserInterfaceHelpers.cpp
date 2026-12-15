@@ -487,7 +487,7 @@ gs_color Frenchie::Application::GUI::gizmo_color()
 
 gs_vec4f Frenchie::Application::GUI::compute_default_margin(float _BorderWidth, float _BorderRadius)
 {
-    return _BorderWidth * 2.f + _BorderRadius * 0.5f;
+    return _BorderWidth * 2.f + _BorderRadius * 0.5f ;
 }
 
 gs_vec4f Frenchie::Application::GUI::compute_default_padding(float _BorderWidth)
@@ -497,7 +497,7 @@ gs_vec4f Frenchie::Application::GUI::compute_default_padding(float _BorderWidth)
 
 float Frenchie::Application::GUI::compute_text_line_height(float _BorderWidth, float _BorderRadius, float _FontSize)
 {
-    return _FontSize + _BorderRadius * 0.5f + _BorderWidth * 0.5f;
+    return _FontSize + _BorderRadius * 0.5f + _BorderWidth * 2.f;
 }
 
 gs_vec2f Frenchie::Application::GUI::compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings)
@@ -536,61 +536,61 @@ gs_2d_boxf Frenchie::Application::GUI::compute_margin_box(const gs_2d_boxf& _Bou
 void Frenchie::Application::GUI::render_setup_button_style()
 {
     if(!is_next_node_normal_style_overriden())
-        next_normal_style(controller()->skin().Buttons.NormalStyle);
+        next_normal_style(controller()->skin().buttons().NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_hovered_style(controller()->skin().Buttons.HoveredStyle);
+        next_hovered_style(controller()->skin().buttons().HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_pressed_style(controller()->skin().Buttons.PressedStyle);
+        next_pressed_style(controller()->skin().buttons().PressedStyle);
 }
 
 void Frenchie::Application::GUI::render_setup_layout_style()
 {
     if(!is_next_node_normal_style_overriden())
-        next_normal_style(controller()->skin().Layouts.NormalStyle);
+        next_normal_style(controller()->skin().layouts().NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_hovered_style(controller()->skin().Layouts.HoveredStyle);
+        next_hovered_style(controller()->skin().layouts().HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_pressed_style(controller()->skin().Layouts.PressedStyle);
+        next_pressed_style(controller()->skin().layouts().PressedStyle);
 }
 
 void Frenchie::Application::GUI::render_setup_progress_style()
 {
     if(!is_next_node_normal_style_overriden())
-        next_normal_style(controller()->skin().ProgressBars.NormalStyle);
+        next_normal_style(controller()->skin().progress_bars().NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_hovered_style(controller()->skin().ProgressBars.HoveredStyle);
+        next_hovered_style(controller()->skin().progress_bars().HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_pressed_style(controller()->skin().ProgressBars.PressedStyle);
+        next_pressed_style(controller()->skin().progress_bars().PressedStyle);
 }
 
 void Frenchie::Application::GUI::render_setup_labels_style()
 {
     if(!is_next_node_normal_style_overriden())
-        next_normal_style(controller()->skin().Labels.NormalStyle);
+        next_normal_style(controller()->skin().labels().NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_hovered_style(controller()->skin().Labels.HoveredStyle);
+        next_hovered_style(controller()->skin().labels().HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_pressed_style(controller()->skin().Labels.PressedStyle);
+        next_pressed_style(controller()->skin().labels().PressedStyle);
 }
 
 void Frenchie::Application::GUI::render_setup_inputs_style()
 {
     if(!is_next_node_normal_style_overriden())
-        next_normal_style(controller()->skin().Inputs.NormalStyle);
+        next_normal_style(controller()->skin().controlls().NormalStyle);
 
     if(!is_next_node_hovered_style_overriden())
-        next_hovered_style(controller()->skin().Inputs.HoveredStyle);
+        next_hovered_style(controller()->skin().controlls().HoveredStyle);
 
     if(!is_next_node_pressed_style_overriden())
-        next_pressed_style(controller()->skin().Inputs.PressedStyle);
+        next_pressed_style(controller()->skin().controlls().PressedStyle);
 }
 
 void Frenchie::Application::GUI::layout_nodes_as_panel(const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings)

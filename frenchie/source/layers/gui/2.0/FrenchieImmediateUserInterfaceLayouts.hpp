@@ -10,15 +10,12 @@ namespace Frenchie
         {
             enum UITreeSettrings_
             {
-                UITreeSettrings_RenderLines       = 1 << 0,
-                UITreeSettrings_RenderEllipses    = 1 << 1,
-                UITreeSettrings_RenderTriangles   = 1 << 2,
-                UITreeSettrings_OpenOnClick       = 1 << 3,
-                UITreeSettrings_OpenOnDoubleClick = 1 << 4,
+                UITreeSettrings_RenderLines       = 1 << 1,
+                UITreeSettrings_OpenOnClick       = 1 << 2,
+                UITreeSettrings_OpenOnDoubleClick = 1 << 3,
 
                 UITreeSettrings_Defaults =
                       UITreeSettrings_RenderLines
-                    | UITreeSettrings_RenderTriangles
                     | UITreeSettrings_OpenOnClick
             };
 

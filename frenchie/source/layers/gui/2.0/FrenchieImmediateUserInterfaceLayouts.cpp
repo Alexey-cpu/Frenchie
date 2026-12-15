@@ -215,24 +215,32 @@ public:
 
     virtual void measure() override
     {
-        UIPanel::measure();
+        //UIPanel::measure();
+
+        UINode::measure();
 
         std::string_view text            = controller()->request_text(Label);
         UIStyle          style           = render_request_node_style(this);
         gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), style.Font.size(), style.Font.font());
         float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
 
+        Padding = gs_clamp(Padding, compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
+        Margin  = gs_clamp(Margin, compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
+
         ContentBox = gs_2d_boxf(
-            ContentBox.Min - gs_vec2f(0.f, textLineHeight),
-            ContentBox.Max + gs_vec2f(textBoundingBox.width() + textLineHeight * 2.f, 0.f));
+            ContentBox.Min - gs_vec2f(0.f, textLineHeight) - gs_vec2f(Margin.y, Margin.x) * 2.f,
+            ContentBox.Max + gs_vec2f(textBoundingBox.width() + textLineHeight * 2.f, 0.f) + gs_vec2f(Margin.z, Margin.w) * 2.f);
 
         MinimumSize       = ContentBox.size();
         MaximumSize       = MinimumSize;
         State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
 
+        gs_2d_boxf marginBox  = compute_margin_box(State.BoundingBox, Margin);
+        gs_2d_boxf paddingBox = compute_margin_box(marginBox, Padding);
+
         Title = gs_2d_boxf(
-            State.BoundingBox.Min,
-            State.BoundingBox.Min + gs_vec2f(textBoundingBox.width() + textLineHeight * 2.f, textLineHeight));
+            marginBox.Min,
+            marginBox.Min + gs_vec2f(textBoundingBox.width() + textLineHeight * 2.f, textLineHeight));
 
         Icon = gs_2d_boxf(
             gs_vec2f(Title.Min.x, Title.center().y) - style.Font.size() * 0.5f,
@@ -247,8 +255,8 @@ public:
                 State.BoundingBox.Min + gs_vec2f(0.f, Title.height()),
                 State.BoundingBox.Max),
             gs_vec2f(0.f, 0.f),
-            Padding,
-            Margin);
+            Padding * 2.f,
+            Margin * 2.f);
     }
 
     virtual void render() override
@@ -257,18 +265,44 @@ public:
         auto style = render_request_node_style(this, Title);
 
         // fill
+        gs_2d_boxf titleBox = gs_2d_boxf(Title.Min, Title.Max, Icon.Min, Icon.Max);
+
+        titleBox = gs_2d_boxf(
+            titleBox.Min - style.Border.radius(),
+            titleBox.Max + style.Border.radius());
+
         controller()->renderer()->push_rectangle_filled(
-            Title.Min + style.Border.width(),
-            Title.Max - style.Border.width(),
+            titleBox.Min + style.Border.width(),
+            titleBox.Max - style.Border.width(),
             style.Background.color(),
             controller()->renderer()->calculate_transform_matrix((float)depth()),
             style.Border.radius(),
             style.Background.texture());
 
-        //if(Config & UITreeSettrings_RenderTriangles)
-            render_triangles(style);
-        // else if(Config & UITreeSettrings_RenderEllipses)
-        //     render_ellipses(style);
+        // button
+        controller()->renderer()->push_rectangle(
+            Icon.Min,
+            Icon.Max,
+            style.Font.color(),
+            style.Border.width() * 0.5f,
+            controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+        controller()->renderer()->push_line(
+            gs_vec2f(Icon.Min.x + style.Border.width(), Icon.center().y),
+            gs_vec2f(Icon.Max.x - style.Border.width(), Icon.center().y),
+            style.Border.width() * 0.5f,
+            style.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+        if(!Opened)
+        {
+            controller()->renderer()->push_line(
+                gs_vec2f(Icon.center().x, Icon.Min.y + style.Border.width()),
+                gs_vec2f(Icon.center().x, Icon.Max.y - style.Border.width()),
+                style.Border.width() * 0.5f,
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
 
         // text
         gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
@@ -341,57 +375,6 @@ public:
 private:
     gs_2d_boxf Icon;
     gs_2d_boxf Title;
-
-    void render_triangles(const UIStyle& _Style)
-    {
-        controller()->renderer()->push_rectangle(
-            Icon.Min,
-            Icon.Max,
-            _Style.Font.color(),
-            _Style.Border.width() * 0.5f,
-            controller()->renderer()->calculate_transform_matrix((float)depth()));
-
-        controller()->renderer()->push_line(
-            gs_vec2f(Icon.Min.x + _Style.Border.width(), Icon.center().y),
-            gs_vec2f(Icon.Max.x - _Style.Border.width(), Icon.center().y),
-            _Style.Border.width() * 0.5f,
-            _Style.Font.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()));
-
-        if(!Opened)
-        {
-            controller()->renderer()->push_line(
-                gs_vec2f(Icon.center().x, Icon.Min.y + _Style.Border.width()),
-                gs_vec2f(Icon.center().x, Icon.Max.y - _Style.Border.width()),
-                _Style.Border.width() * 0.5f,
-                _Style.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }   
-    }
-
-    void render_ellipses(const UIStyle& _Style)
-    {
-        if(Opened)
-        {
-            controller()->renderer()->push_arc_filled(
-                Icon.center(),
-                Icon.width() * 0.50f,
-                Icon.width() * 0.50f,
-                0.f, 360.f,
-                _Style.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
-        else
-        {
-            controller()->renderer()->push_arc_filled(
-                Icon.center(),
-                Icon.width() * 0.25f,
-                Icon.width() * 0.25f,
-                0.f, 360.f,
-                _Style.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }   
-    }
 };
 
 // UIInputString
