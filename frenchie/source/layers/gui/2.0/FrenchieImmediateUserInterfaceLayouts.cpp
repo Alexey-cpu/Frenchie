@@ -396,7 +396,10 @@ public:
 
     UIInputString(const std::string_view _ID) : UIScrollArea(_ID)
     {
-        State.BoundingBox = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(128.f, 64.f));
+        State.BoundingBox =
+            Multiline ?
+                gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(512.f, 512.f)) :
+                    gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(128.f, 64.f));
     }
 
     virtual ~UIInputString(){}
@@ -422,14 +425,43 @@ public:
 
         TextPosition = paddingBox.Min + gs_vec2f(-HorizontalScroll.get_slider_position(), -VerticalScroll.get_slider_position());
 
-        ContentBox   = gs_2d_boxf(
-            TextPosition,
-            TextPosition + controller()->renderer()->calculate_bounding_box(
-                (*TextRef).begin(),
-                (*TextRef).end(),
-                style.Font.size(),
-                style.Font.font(),
-                SymbolChanger).size());
+        gs_2d_boxf textBoundingBox(gs_vec2f(0.f), gs_vec2f(0.f));
+
+        controller()->renderer()->push_text(
+            gs_vec2f(0.f),
+            (*TextRef).begin(),
+            (*TextRef).end(),
+            style.Font.size(),
+            style.Font.color(),
+            gs_mat4f(1.f),
+            style.Font.font(),
+            true,
+            [&textBoundingBox](
+                const gs_2d_boxf&   _SymbolBoundingBox,
+                const gs_vec2f&     _CursorPosition,
+                const int&,
+                const unsigned int&)
+            {
+                gs_vec2f minimum(
+                    gs_min(_SymbolBoundingBox.Min.x, _CursorPosition.x),
+                    gs_min(_SymbolBoundingBox.Min.y, _CursorPosition.y));
+                gs_vec2f maximum(
+                    gs_max(_SymbolBoundingBox.Max.x, _CursorPosition.x),
+                    gs_max(_SymbolBoundingBox.Max.y, _CursorPosition.y));
+
+                textBoundingBox = gs_2d_boxf(
+                    gs_vec2f(
+                        gs_min(textBoundingBox.Min.x, minimum.x),
+                        gs_min(textBoundingBox.Min.y, minimum.y)),
+                    gs_vec2f(
+                        gs_max(textBoundingBox.Max.x, maximum.x),
+                        gs_max(textBoundingBox.Max.y, maximum.y)));
+            },
+            SymbolChanger);
+
+        ContentBox = gs_2d_boxf(
+            State.BoundingBox.Min - gs_vec2f(Margin.x, Margin.y),
+            State.BoundingBox.Min + textBoundingBox.size() + gs_vec2f(Margin.z, Margin.w));
     }
 
     virtual void render () override
@@ -791,47 +823,46 @@ public:
 
     void adjust_scroll_bar()
     {
-        gs_2d_boxf marginBox  = compute_margin_box(State.BoundingBox, Margin);
-        gs_2d_boxf paddingBox = compute_margin_box(marginBox, Padding);
+        const gs_2d_boxf marginBox      = compute_margin_box(State.BoundingBox, Margin);
+        const gs_2d_boxf paddingBox     = compute_margin_box(marginBox, Padding);
+        const gs_vec2f   cursorPosition = CursorRenderingData.CursorPosition;
 
         if(  Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_hold() &&
             !Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
         {
-            if( CursorRenderingData.CursorPosition.x > paddingBox.Max.x ||
-                CursorRenderingData.CursorPosition.x < paddingBox.Min.x)
-            {
-                HorizontalScroll.set_slider_offset(
-                    HorizontalScrollBarSliderPreviousOffset +
-                    Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
-            }
+            const gs_vec2f mousePosition = controller()->renderer()->get_cursor_postion();
 
-            if( CursorRenderingData.CursorPosition.y > paddingBox.Max.y ||
-                CursorRenderingData.CursorPosition.y < paddingBox.Min.y)
-            {
-                VerticalScroll.set_slider_offset(
-                    VerticalScrollBarSliderPreviousOffset +
-                    Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().y);
-            }
+            const float horizontalOverflow =
+                mousePosition.x < paddingBox.Min.x ? mousePosition.x - paddingBox.Min.x :
+                mousePosition.x > paddingBox.Max.x ? mousePosition.x - paddingBox.Max.x : 0.f;
+            const float verticalOverflow =
+                mousePosition.y < paddingBox.Min.y ? mousePosition.y - paddingBox.Min.y :
+                mousePosition.y > paddingBox.Max.y ? mousePosition.y - paddingBox.Max.y : 0.f;
 
+            HorizontalScroll.set_slider_offset(
+                HorizontalScroll.get_slider_offset() +
+                horizontalOverflow * HorizontalScroll.get_slider_offset_ratio());
+            VerticalScroll.set_slider_offset(
+                VerticalScroll.get_slider_offset() +
+                verticalOverflow * VerticalScroll.get_slider_offset_ratio());
             return;
         }
 
-        if(!paddingBox.contains(CursorRenderingData.CursorPosition))
-        {
-            std::cout << "I AM HERE !!!! \n";
+        std::cout << "adjust: " << cursorPosition.x << "\t" << paddingBox.Max.x << "\n";
 
-            // adjust horizontal scrollbar
-            if(CursorRenderingData.CursorPosition.x > paddingBox.Max.x)
-                HorizontalScroll.set_slider_offset(CursorRenderingData.CursorPosition.x - paddingBox.Max.x + get_maximum_font_size());
-            if(CursorRenderingData.CursorPosition.x < paddingBox.Min.x)
-                HorizontalScroll.set_slider_offset(CursorRenderingData.CursorPosition.x - paddingBox.Min.x + get_maximum_font_size());
+        const float horizontalOverflow =
+            cursorPosition.x < paddingBox.Min.x ? cursorPosition.x - paddingBox.Min.x :
+            cursorPosition.x > paddingBox.Max.x ? cursorPosition.x - paddingBox.Max.x : 0.f;
+        const float verticalOverflow =
+            cursorPosition.y < paddingBox.Min.y ? cursorPosition.y - paddingBox.Min.y :
+            cursorPosition.y > paddingBox.Max.y ? cursorPosition.y - paddingBox.Max.y : 0.f;
 
-            // adjust vertical scrollbar position
-            if(CursorRenderingData.CursorPosition.y > paddingBox.Max.y)
-                VerticalScroll.set_slider_offset(CursorRenderingData.CursorPosition.y - paddingBox.Max.y + get_maximum_font_size());
-            if(CursorRenderingData.CursorPosition.y < paddingBox.Min.y)
-                VerticalScroll.set_slider_offset(CursorRenderingData.CursorPosition.y - paddingBox.Min.y + get_maximum_font_size());
-        }
+        HorizontalScroll.set_slider_offset(
+            HorizontalScroll.get_slider_offset() +
+            horizontalOverflow * HorizontalScroll.get_slider_offset_ratio());
+        VerticalScroll.set_slider_offset(
+            VerticalScroll.get_slider_offset() +
+            verticalOverflow * VerticalScroll.get_slider_offset_ratio());
     }
 
     class UTF8Cursor
@@ -2370,7 +2401,7 @@ bool Frenchie::Application::GUI::combobox_action(const std::string_view _ID, con
     return menu_action(_ID, _Label);
 }
 
-bool Frenchie::Application::GUI::input_string_mutiline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
+bool Frenchie::Application::GUI::input_string_multiline(const std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
 {
     return UIInputString<true>::create(_ID, _Input, _Settings, _Filter);
 }

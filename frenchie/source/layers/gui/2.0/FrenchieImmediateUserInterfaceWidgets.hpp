@@ -40,7 +40,7 @@ namespace Frenchie
             template<typename Type>
             void input_scalar_slider(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
 
-            bool input_string_mutiline(
+            bool input_string_multiline(
                 const std::string_view _ID,
                 std::string*           _Input,
                 const int              _Settings = UIInputStringSettings_Defaults,
