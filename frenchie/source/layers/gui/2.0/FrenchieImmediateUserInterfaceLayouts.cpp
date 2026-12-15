@@ -206,6 +206,157 @@ public:
     bool                Clicked{false};
 };
 
+// UITree
+class UITree : public UIPanel
+{
+public:
+    UITree(const std::string_view _ID) : UIPanel(_ID){}
+    virtual ~UITree(){}
+
+    virtual void measure() override
+    {
+        UIPanel::measure();
+
+        std::string_view text            = controller()->request_text(Text);
+        UIStyle          style           = render_request_node_style(this);
+        gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), style.Font.size(), style.Font.font());
+        float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+        ContentBox = gs_2d_boxf(
+            ContentBox.Min - gs_vec2f(0.f, textLineHeight),
+            ContentBox.Max + gs_vec2f(textBoundingBox.width() + textLineHeight * 2.f, 0.f));
+
+        MinimumSize       = ContentBox.size();
+        MaximumSize       = MinimumSize;
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+
+        Title = gs_2d_boxf(
+            State.BoundingBox.Min,
+            State.BoundingBox.Min + gs_vec2f(textBoundingBox.width() + textLineHeight * 2.f, textLineHeight));
+
+        Icon = gs_2d_boxf(
+            gs_vec2f(Title.Min.x, Title.center().y) - style.Font.size() * 0.5f,
+            gs_vec2f(Title.Min.x, Title.center().y) + style.Font.size() * 0.5f);
+    }
+
+    virtual void layout() override
+    {
+        layout_nodes_as_scroll_area(
+            this,
+            gs_2d_boxf(
+                State.BoundingBox.Min + gs_vec2f(0.f, Title.height()),
+                State.BoundingBox.Max),
+            gs_vec2f(0.f, 0.f),
+            Padding,
+            Margin);
+    }
+
+    virtual void render() override
+    {
+        auto label = controller()->request_text(Text);
+        auto style = render_request_node_style(this, Title);
+
+        // border
+        controller()->renderer()->push_rectangle_filled(
+            Title.Min,
+            Title.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        // fill
+        controller()->renderer()->push_rectangle_filled(
+            Title.Min + style.Border.width(),
+            Title.Max - style.Border.width(),
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Border.radius(),
+            style.Background.texture());
+
+        if(Clicked)
+        {
+            controller()->renderer()->push_triangle_filled(
+                gs_vec2f(Icon.center().x - Icon.width() * 0.5f, Icon.center().y - style.Border.width() * 0.5f),
+                gs_vec2f(Icon.center().x + Icon.width() * 0.5f, Icon.center().y - style.Border.width() * 0.5f),
+                gs_vec2f(Icon.center().x, Icon.center().y + Icon.width() * 0.5f),
+                style.Font.color(), controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
+        else
+        {
+            controller()->renderer()->push_triangle_filled(
+                gs_vec2f(Icon.center().x, Icon.center().y - Icon.width() * 0.5f),
+                gs_vec2f(Icon.center().x, Icon.center().y + Icon.width() * 0.5f),
+                gs_vec2f(Icon.center().x + Icon.width() * 0.5f, Icon.center().y),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
+
+        // text
+        gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
+            label.begin(),
+            label.end(),
+            style.Font.size(),
+            style.Font.font());
+
+        controller()->renderer()->push_text_wrapped(
+            gs_clamp(
+                gs_vec2f(Icon.Max.x + Icon.width(), (Title.center() - textBoundingBox.size() * 0.5f).y),
+                Title.Min + style.Border.width(),
+                Title.Max - style.Border.width()),
+            label.begin(),
+            label.end(),
+            Title,
+            style.Font.size(),
+            style.Font.color(),
+            controller()->renderer()->calculate_transform_matrix((float)depth()),
+            style.Font.font());
+
+        // render lines
+        controller()->foreach_node_of(this, [&](const UINode* _Node)
+        {
+            const UITree* treeNode =
+                dynamic_cast<const UITree*>(_Node);
+
+            if(treeNode == nullptr)
+                return;
+
+            gs_2d_linef line = gs_2d_linef(
+                Icon.center(),
+                gs_vec2f(Icon.center().x, treeNode->Icon.center().y));
+
+            controller()->renderer()->push_line(
+                line.P1,
+                line.P2,
+                style.Border.width(),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+            controller()->renderer()->push_line(
+                line.P2,
+                treeNode->Icon.center(),
+                style.Border.width(),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                line);
+        });
+    }
+
+    virtual void events() override
+    {
+        if(!get_visible_box().clip_with(Title).contains(controller()->renderer()->get_cursor_postion()))
+            return;
+            
+        if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+            Clicked = !Clicked;
+    }
+
+    std::pair<int,int> Text;
+    gs_2d_boxf         Icon;
+    gs_2d_boxf         Title;
+    bool               Clicked{false};
+};
+
 // UIInputString
 template<bool Multiline = true>
 class UIInputString : public UIScrollArea
@@ -2130,40 +2281,57 @@ void Frenchie::Application::GUI::end_combobox()
 
 bool Frenchie::Application::GUI::begin_tree(const std::string_view _ID, const std::string& _Text)
 {
-    render_setup_labels_style();
+    render_setup_button_style();
 
-    if(begin_scroll_area(
-        _ID,
-        UINodeSettings_ResizeToContentVertically
-        | UINodeSettings_ResizeToContentHorizontally))
+    if(controller()->begin_node<UITree>(_ID, UINodeSettings_None))
     {
-        render_setup_labels_style();
+        UITree* widget = controller()->rendering_stack_top<UITree>();
+        widget->Text   = controller()->absorb_text(_Text);
 
-        if(controller()->begin_node<UICombobox>(std::string(_ID).append("/Combobox"), UINodeSettings_Selectable))
+        if(!widget->Clicked)
         {
-            UICombobox* widget = controller()->rendering_stack_top<UICombobox>();
-            widget->Label      = controller()->absorb_text(_Text);
-            controller()->end_node<UICombobox>();
+            controller()->end_node<UITree>();
+            return false;
         }
-
-        auto widget = controller()->rendered_stack_top<UICombobox>();
-
-        if(is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked())
-            widget->Clicked = !widget->Clicked;
-
-        if(widget->Clicked)
-            return true;
-
-        end_scroll_area();
-        return false;
     }
 
-    return false;
+    return true;
+
+    // render_setup_labels_style();
+
+    // if(begin_scroll_area(
+    //     _ID,
+    //     UINodeSettings_ResizeToContentVertically
+    //     | UINodeSettings_ResizeToContentHorizontally))
+    // {
+    //     render_setup_labels_style();
+
+    //     if(controller()->begin_node<UICombobox>(std::string(_ID).append("/Combobox"), UINodeSettings_Selectable))
+    //     {
+    //         UICombobox* widget = controller()->rendering_stack_top<UICombobox>();
+    //         widget->Label      = controller()->absorb_text(_Text);
+    //         controller()->end_node<UICombobox>();
+    //     }
+
+    //     auto widget = controller()->rendered_stack_top<UICombobox>();
+
+    //     if(is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked())
+    //         widget->Clicked = !widget->Clicked;
+
+    //     if(widget->Clicked)
+    //         return true;
+
+    //     end_scroll_area();
+    //     return false;
+    // }
+
+    // return false;
 }
 
 void Frenchie::Application::GUI::end_tree()
 {
-    end_scroll_area();
+    controller()->end_node<UITree>();
+    //end_scroll_area();
 }
 
 bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const std::string& _Label)

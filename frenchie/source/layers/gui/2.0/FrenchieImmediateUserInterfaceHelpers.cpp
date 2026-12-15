@@ -1211,13 +1211,18 @@ std::shared_ptr<Frenchie::Application::GUI::UIController> Frenchie::Application:
 
 UIStyle Frenchie::Application::GUI::render_request_node_style(const UINode* _Target)
 {
+    return _Target != nullptr ? render_request_node_style(_Target, _Target->State.BoundingBox) : UIStyle();
+}
+
+UIStyle Frenchie::Application::GUI::render_request_node_style(const UINode* _Target, const gs_2d_boxf _BoundingBox)
+{
     if(_Target == nullptr)
         return UIStyle();
 
     if(_Target->Hover == UINodeHover_None && !_Target->Selected)
         return _Target->NormalStyle;
 
-    if(_Target->get_visible_box().contains(controller()->renderer()->get_cursor_postion()) || _Target->Selected)
+    if(_Target->get_visible_box().clip_with(_BoundingBox).contains(controller()->renderer()->get_cursor_postion()) || _Target->Selected)
         return Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down() ? _Target->PressedStyle : _Target->HoveredStyle;
 
     return _Target->NormalStyle;

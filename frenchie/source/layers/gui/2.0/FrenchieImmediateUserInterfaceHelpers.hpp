@@ -77,6 +77,7 @@ namespace Frenchie
             gs_2d_boxf compute_margin_box(const gs_2d_boxf& _Box, const gs_vec4f& _Margin);
 
             UIStyle    render_request_node_style(const UINode* _Target);
+            UIStyle    render_request_node_style(const UINode* _Target, const gs_2d_boxf _BoundingBox);
             void       render_setup_button_style();
             void       render_setup_layout_style();
             void       render_setup_progress_style();
