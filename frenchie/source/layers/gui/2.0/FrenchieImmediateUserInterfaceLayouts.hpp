@@ -49,6 +49,30 @@ namespace Frenchie
             /** Ends the current window. */
             void end_window();
 
+            /** Begins a tab container. Pair with end_tabs().
+             *  @param _ID Stable container identifier.
+             *  @param _Settings Node settings for the tab container.
+             *  @return `true` when the container is available for submitting tabs.
+             */
+            bool begin_tabs(const std::string_view _ID, const int _Settings = UINodeSettings_Defaults);
+            /** Ends the current tab container. */
+            void end_tabs();
+
+            /** Adds a tab and begins its content when it is selected.
+             *  @param _ID Stable tab identifier.
+             *  @param _Label Text displayed in the tab header.
+             *  @param _Opened Optional open state. When supplied, the tab can be closed.
+             *  @param _Settings Layout settings for the tab content.
+             *  @return `true` if this tab is selected and its content may be submitted.
+             */
+            bool begin_tab(
+                const std::string_view _ID,
+                const std::string&     _Label,
+                bool*                  _Opened   = nullptr,
+                const int              _Settings = UINodeSettings_Defaults);
+            /** Ends the current selected tab's content. */
+            void end_tab();
+
             /** Begins a scrollable area; pair with end_scroll_area().
              *  @param _ID Stable container identifier.
              *  @param _Settings Bitwise combination of UINodeSettings_ values.
