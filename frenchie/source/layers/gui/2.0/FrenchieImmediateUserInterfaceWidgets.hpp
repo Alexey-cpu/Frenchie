@@ -28,11 +28,6 @@ namespace Frenchie
                 UIInputStringSettings_StopEditOnEscape  = 1 << 5,
                 /** Reports a change when Enter is pressed. */
                 UIInputStringSettings_ReturnTrueOnEnter = 1 << 6,
-
-                /** Default text-input behavior: report on Enter and stop on Escape. */
-                UIInputStringSettings_Defaults          =
-                      UIInputStringSettings_ReturnTrueOnEnter
-                    | UIInputStringSettings_StopEditOnEscape
             };
 
             /** Options controlling scalar input behavior. */
@@ -120,7 +115,7 @@ namespace Frenchie
             bool input_string_multiline(
                 const std::string_view _ID,
                 std::string*           _Input,
-                const int              _Settings = UIInputStringSettings_Defaults,
+                const int              _Settings = UIInputStringSettings_StopEditOnEscape,
                 bool                 (*_Filter)(const unsigned int) = nullptr);
             
             /** Adds a single-line text input.
@@ -133,7 +128,7 @@ namespace Frenchie
             bool input_string_singleline(
                 const std::string_view _ID,
                 std::string*           _Input,
-                const int              _Settings = UIInputStringSettings_Defaults,
+                const int              _Settings = UIInputStringSettings_ReturnTrueOnEnter | UIInputStringSettings_StopEditOnEscape,
                 bool                 (*_Filter)(const unsigned int) = nullptr);
 
             /** Adds an editable scalar input.

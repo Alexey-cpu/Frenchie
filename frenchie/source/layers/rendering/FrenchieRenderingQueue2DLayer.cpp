@@ -218,6 +218,19 @@ void RenderingQueue2D::build_poly_mesh_filled(const gs_vec2f _Points[], const gs
     build_poly_mesh_filled(m_MeshGeneratorPointsBuffer.data(), m_MeshGeneratorColorsBuffer.data(), nullptr, m_MeshGeneratorPointsBuffer.size());
 }
 
+void RenderingQueue2D::build_poly_mesh_filled_semi_rounded(const gs_vec2f _Points[], const gs_color _Colors[], const float _Radius[], const int& _Count)
+{
+    if(_Points == nullptr || _Colors == nullptr || _Radius == nullptr || _Count <= 0) return; 
+
+    generate_rounded_mesh(
+        _Points,
+        _Count,
+        [_Radius](const int& _Index){return _Radius[_Index];},
+        [_Colors](const int& _Index){return _Colors[_Index];});
+
+    build_poly_mesh_filled(m_MeshGeneratorPointsBuffer.data(), m_MeshGeneratorColorsBuffer.data(), nullptr, m_MeshGeneratorPointsBuffer.size());
+}
+
 void RenderingQueue2D::build_line_mesh(const gs_vec2f&  _P1, const gs_vec2f&  _P2, const float& _Width, const gs_color& _Color, const std::optional<gs_2d_linef>& _PreviousSegment)
 {
     // build default mesh

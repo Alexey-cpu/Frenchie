@@ -159,37 +159,144 @@ public:
     int                     RowsCount {4};
 };
 
+// UITabs
+class UITabs final : public UIVerticalStack
+{
+public:
+    explicit UITabs(std::string_view _ID) : UIVerticalStack(_ID){}
+    virtual ~UITabs(){}
+
+    void begin_frame()
+    {
+        SubmittedTabs.clear();
+    }
+
+    void submit_tab(UINode* _Header)
+    {
+        if(_Header == nullptr)
+            return;
+
+        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), _Header) == SubmittedTabs.end())
+            SubmittedTabs.push_back(_Header);
+
+        if(ActiveTab == nullptr)
+            ActiveTab = _Header;
+    }
+
+    void remove_tab(UINode* _Header)
+    {
+        if(_Header == nullptr)
+            return;
+
+        SubmittedTabs.erase(
+            std::remove(SubmittedTabs.begin(), SubmittedTabs.end(), _Header),
+            SubmittedTabs.end());
+
+        if(ActiveTab == _Header)
+            ActiveTab = nullptr;
+    }
+
+    void select_tab(UINode* _Header)
+    {
+        ActiveTab = _Header;
+    }
+
+    bool is_tab_active(const UINode* _Header) const
+    {
+        return ActiveTab == _Header;
+    }
+
+    void end_frame()
+    {
+        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), ActiveTab) == SubmittedTabs.end())
+            ActiveTab = SubmittedTabs.empty() ? nullptr : SubmittedTabs.front();
+    }
+
+    UINode* Frame   {nullptr};
+    UINode* Contents{nullptr};
+
+private:
+    UINode*              ActiveTab    {nullptr};
+    std::vector<UINode*> SubmittedTabs{std::vector<UINode*>()};
+};
+
 class UITabHeader final : public UINode
 {
 public:
-    explicit UITabHeader(std::string_view _ID) : UINode(_ID){}
+    explicit UITabHeader(std::string_view _ID) : UINode(_ID)
+    {
+        Line = 0;
+    }
 
-    void render() override
+    virtual ~UITabHeader(){}
+
+    virtual void restore  () override
+    {
+        UINode::restore();
+        Line = 0;
+    }
+
+    virtual void set_parent(UINode* _Parent) override
+    {
+        for(auto parent = _Parent; parent != nullptr; parent = parent->get_parent())
+        {
+            if(auto tabs = dynamic_cast<UITabs*>(parent); tabs != nullptr && tabs->Frame != nullptr)
+            {
+                UINode::set_parent(tabs->Frame);
+                return;
+            }
+        }
+
+        UINode::set_parent(_Parent);
+    }
+
+    virtual void layout() override
+    {
+        std::string_view text            = controller()->request_text(Label);
+        UIStyle          textStyle       = render_request_node_style(this);
+        gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+        float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+        MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
+    
+        float buttonSize = textLineHeight * 0.5f;
+
+        ButtonBox = gs_2d_boxf(
+            gs_vec2f(State.BoundingBox.Max.x - (buttonSize  + 4.f), State.BoundingBox.center().y - buttonSize * 0.5f),
+            gs_vec2f(State.BoundingBox.Max.x - 4.f, State.BoundingBox.center().y + buttonSize * 0.5f));
+    }
+
+    virtual void render() override
     {
         const UIStyle style = Active ? PressedStyle : render_request_node_style(this);
 
         // border
-        controller()->renderer()->push_rectangle_filled(
-            State.BoundingBox.Min,
-            State.BoundingBox.Max,
-            style.Border.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
-            style.Border.radius());
+        {
+            gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
+            gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
+            float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
+            controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+            controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
 
         // background
-        controller()->renderer()->push_rectangle_filled(
-            State.BoundingBox.Min + style.Border.width(),
-            State.BoundingBox.Max - style.Border.width(),
-            style.Background.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
-            style.Border.radius(),
-            style.Background.texture());
+        {
+            gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - style.Border.width());
+
+            gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
+            gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
+            float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
+            controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+            controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
 
         // label
         const std::string_view label        = controller()->request_text(Label);
         const gs_2d_boxf       labelBounds  = controller()->renderer()->calculate_bounding_box(label.begin(), label.end(), style.Font.size(), style.Font.font());
         const float            labelPadding = style.Font.size() * 0.5f;
-        const float            labelRight   = Opened != nullptr ? CloseButtonBox.Min.x : State.BoundingBox.Max.x;
+        const float            labelRight   = Opened != nullptr ? ButtonBox.Min.x : State.BoundingBox.Max.x;
 
         controller()->renderer()->push_text_wrapped(
             gs_vec2f(
@@ -211,7 +318,7 @@ public:
             auto buttonStyle = controller()->skin().buttons().NormalStyle;
 
             const auto styles = controller()->skin().buttons();
-            const bool hovered = CloseButtonBox.contains(controller()->renderer()->get_cursor_postion());
+            const bool hovered = ButtonBox.contains(controller()->renderer()->get_cursor_postion());
             const bool pressed = hovered && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down();
 
             buttonStyle = pressed ? styles.PressedStyle
@@ -220,33 +327,33 @@ public:
 
             // border
             controller()->renderer()->push_rectangle_filled(
-                CloseButtonBox.Min,
-                CloseButtonBox.Max,
+                ButtonBox.Min,
+                ButtonBox.Max,
                 buttonStyle.Border.color(),
                 controller()->renderer()->calculate_transform_matrix((float)depth()),
                 buttonStyle.Border.radius());
 
             // background
             controller()->renderer()->push_rectangle_filled(
-                CloseButtonBox.Min + buttonStyle.Border.width(),
-                CloseButtonBox.Max - buttonStyle.Border.width(),
+                ButtonBox.Min + buttonStyle.Border.width(),
+                ButtonBox.Max - buttonStyle.Border.width(),
                 buttonStyle.Background.color(),
                 controller()->renderer()->calculate_transform_matrix((float)depth()),
                 buttonStyle.Border.radius(),
                 buttonStyle.Background.texture());
             
-            gs_vec2f lineVector = CloseButtonBox.size() * 0.25f;
+            gs_vec2f lineVector = ButtonBox.size() * 0.25f;
                     
             controller()->renderer()->push_line(
-                CloseButtonBox.center() + gs_vec2f(-lineVector.x, -lineVector.y),
-                CloseButtonBox.center() + gs_vec2f(+lineVector.x, +lineVector.y),
+                ButtonBox.center() + gs_vec2f(-lineVector.x, -lineVector.y),
+                ButtonBox.center() + gs_vec2f(+lineVector.x, +lineVector.y),
                 buttonStyle.Border.width(),
                 buttonStyle.Font.color(),
                 controller()->renderer()->calculate_transform_matrix((float)depth()));
 
             controller()->renderer()->push_line(
-                CloseButtonBox.center() + gs_vec2f(+lineVector.x, -lineVector.y),
-                CloseButtonBox.center() + gs_vec2f(-lineVector.x, +lineVector.y),
+                ButtonBox.center() + gs_vec2f(+lineVector.x, -lineVector.y),
+                ButtonBox.center() + gs_vec2f(-lineVector.x, +lineVector.y),
                 buttonStyle.Border.width(),
                 buttonStyle.Font.color(),
                 controller()->renderer()->calculate_transform_matrix((float)depth()));
@@ -254,9 +361,9 @@ public:
     }
 
     std::pair<int, int> Label;
-    bool* Opened{nullptr};
-    bool Active{false};
-    gs_2d_boxf CloseButtonBox;
+    bool*               Opened{nullptr};
+    bool                Active{false};
+    gs_2d_boxf          ButtonBox;
 };
 
 class UITabPage final : public UIPanel
@@ -264,110 +371,45 @@ class UITabPage final : public UIPanel
 public:
     explicit UITabPage(std::string_view _ID) : UIPanel(_ID){}
     virtual ~UITabPage(){}
-};
 
-class UITabs final : public UIPanel
-{
-public:
-    explicit UITabs(std::string_view _ID) : UIPanel(_ID){}
-    virtual ~UITabs(){}
-
-    void begin_frame()
+    virtual void set_parent(UINode* _Parent) override
     {
-        SubmittedTabs.clear();
-    }
-
-    void submit_tab(UITabHeader* _Header)
-    {
-        if(_Header == nullptr)
-            return;
-
-        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), _Header) == SubmittedTabs.end())
-            SubmittedTabs.push_back(_Header);
-
-        if(ActiveTab == nullptr)
-            ActiveTab = _Header;
-    }
-
-    void remove_tab(UITabHeader* _Header)
-    {
-        if(_Header == nullptr)
-            return;
-
-        SubmittedTabs.erase(
-            std::remove(SubmittedTabs.begin(), SubmittedTabs.end(), _Header),
-            SubmittedTabs.end());
-
-        if(ActiveTab == _Header)
-            ActiveTab = nullptr;
-    }
-
-    void select_tab(UITabHeader* _Header)
-    {
-        ActiveTab = _Header;
-    }
-
-    bool is_tab_active(const UITabHeader* _Header) const
-    {
-        return ActiveTab == _Header;
-    }
-
-    void end_frame()
-    {
-        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), ActiveTab) == SubmittedTabs.end())
-            ActiveTab = SubmittedTabs.empty() ? nullptr : SubmittedTabs.front();
-    }
-
-    void layout() override
-    {
-        State.BoundingBox = gs_2d_boxf(
-            State.BoundingBox.Min,
-            State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
-
-        const UIStyle    style      = render_request_node_style(this);
-        const gs_2d_boxf marginBox  = compute_margin_box(State.BoundingBox, Margin);
-        const gs_2d_boxf contentBox = compute_margin_box(marginBox, Padding);
-
-        const float headerHeight = gs_min(compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size()) + get_maximum_border_width() * 2.f, contentBox.height());
-        const float pageTop      = gs_min(contentBox.Max.y, contentBox.Min.y + headerHeight);
-        float       headerLeft   = contentBox.Min.x;
-
-        controller()->foreach_node_of(this, [&](UINode* _Node)
+        for(auto parent = _Parent; parent != nullptr; parent = parent->get_parent())
         {
-            if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr)
+            if(auto tabs = dynamic_cast<UITabs*>(parent); tabs != nullptr && tabs->Contents != nullptr)
             {
-                const UIStyle          headerStyle      = render_request_node_style(header);
-                const std::string_view headerText       = controller()->request_text(header->Label);
-                const gs_2d_boxf       headerTextBounds = controller()->renderer()->calculate_bounding_box(headerText.begin(), headerText.end(), headerStyle.Font.size(), headerStyle.Font.font());
-
-                const float closeWidth = header->Opened != nullptr ? headerHeight : 0.f;
-
-                const float horizontalPadding = headerStyle.Font.size() * 0.5f;
-
-                const float headerWidth = gs_max(
-                    headerHeight * 1.5f,
-                    headerTextBounds.width() + horizontalPadding * 2.f + closeWidth);
-
-                header->State.BoundingBox = gs_2d_boxf(
-                    gs_vec2f(headerLeft, contentBox.Min.y),
-                    gs_vec2f(headerLeft + headerWidth, pageTop));
-
-                header->CloseButtonBox = gs_2d_boxf(
-                    gs_vec2f(headerLeft + headerWidth - closeWidth, contentBox.Min.y),
-                    gs_vec2f(headerLeft + headerWidth, pageTop));
-
-                headerLeft += headerWidth;
+                UINode::set_parent(tabs->Contents);
+                return;
             }
-            else if(dynamic_cast<UITabPage*>(_Node) != nullptr)
-            {
-                _Node->State.BoundingBox = gs_2d_boxf(gs_vec2f(contentBox.Min.x, pageTop), contentBox.Max);
-            }
-        });
+        }
+
+        UINode::set_parent(_Parent);
     }
 
-private:
-    UITabHeader*              ActiveTab    {nullptr};
-    std::vector<UITabHeader*> SubmittedTabs{std::vector<UITabHeader*>()};
+    virtual void render() override
+    {
+        const UIStyle style = render_request_node_style(this);
+
+        // border
+        {
+            gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
+            gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
+            float    radius[] = {0.f, 0.f, style.Border.radius(), style.Border.radius()};
+            controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+            controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
+
+        // background
+        {
+            gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - style.Border.width());
+
+            gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
+            gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
+            float    radius[] = {0.f, 0.f, style.Border.radius(), style.Border.radius()};
+            controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+            controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
+    }
 };
 
 // UIPopup
@@ -1351,7 +1393,7 @@ public:
     gs_vec2f                                    TextPosition                {gs_vec2f(0.0, 0.f)};
     std::string*                                TextRef                     {nullptr};
     bool                                        Edited                      {false};
-    int                                         Config                      {UIInputStringSettings_Defaults};
+    int                                         Config                      {UIInputStringSettings_StopEditOnEscape};
     bool                                       (*Filter)(const unsigned int){nullptr};
     std::function<unsigned char(unsigned char)> SymbolChanger               {[this](unsigned char _Symbol){return (Config & UIInputStringSettings_Password) ? '*' : _Symbol;}};
 
@@ -1487,8 +1529,11 @@ void UIPanel::measure()
     // measure self
     UINode::measure();
 
-    Padding = gs_clamp(Padding, compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
-    Margin  = gs_clamp(Margin, compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
+    if(!(Settings & UINodeSettings_EnableNullMarginsAndPaddings))
+    {
+        Padding = gs_clamp(Padding, compute_default_padding(get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
+        Margin  = gs_clamp(Margin, compute_default_margin(get_maximum_border_width(), get_maximum_border_radius()), gs_vec4f(gs_huge<float>()));
+    }
 
     ContentBox = gs_2d_boxf(
         ContentBox.Min - gs_vec2f(Margin.y, Margin.x),
@@ -1574,7 +1619,10 @@ void UIScrollArea::layout()
 
     // layout scrollbars
     UIStyle style       = render_request_node_style(this);
-    float   scrollWidth = style.Border.radius() * 2.f;
+    float   scrollWidth =
+        State.BoundingBox.height() < compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size()) * 2.f
+            ? style.Border.radius() * 0.5f :
+                style.Border.radius() * 2.f;
 
     // calculate vertical scroll
     VerticalScroll.setup(State.BoundingBox.height(), ContentBox.height());
@@ -2306,10 +2354,114 @@ void Frenchie::Application::GUI::end_window()
 
 bool Frenchie::Application::GUI::begin_tabs(const std::string_view _ID, const int _Settings)
 {
+    // nested types
+    class UITabFrame final : public UIScrollArea
+    {
+    public:
+        explicit UITabFrame(std::string_view _ID) : UIScrollArea(_ID){}
+        virtual ~UITabFrame(){}
+
+        virtual void render() override
+        {
+            const UIStyle style = render_request_node_style(this);
+
+            // border
+            {
+                gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
+                gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
+                float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
+                controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+                controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+            }
+
+            // background
+            {
+                gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - style.Border.width());
+
+                gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
+                gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
+                float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
+                controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+                controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+            }
+        }
+
+        virtual void measure() override
+        {
+            UIScrollArea::measure();
+
+            float maximumWidth = 0.f;
+
+            controller()->foreach_node_of(
+                this,
+                [&](const UINode* _Node)
+                {
+                    if(const UITabHeader* header = dynamic_cast<const UITabHeader*>(_Node); header != nullptr)
+                    {
+                        maximumWidth = gs_max(header->State.BoundingBox.width(), maximumWidth);
+                    }
+                });
+
+            controller()->foreach_node_of(
+                this,
+                [&](const UINode* _Node)
+                {
+                    if(const UITabHeader* header = dynamic_cast<const UITabHeader*>(_Node); header != nullptr)
+                    {
+                        header->MinimumSize       = gs_vec2f(maximumWidth, header->MinimumSize.y);
+                        header->MaximumSize       = header->MinimumSize;
+                        header->State.BoundingBox = gs_2d_boxf(
+                            header->State.BoundingBox.Min,
+                            header->State.BoundingBox.Min + gs_clamp(header->State.BoundingBox.size(), header->MinimumSize, header->MaximumSize));
+                    }
+                });
+        }
+
+        virtual void layout() override
+        {
+            UIScrollArea::layout();
+        }
+    };
+
+    class UITabContent final : public UIPanel
+    {
+    public:
+        explicit UITabContent(std::string_view _ID) : UIPanel(_ID){}
+        virtual ~UITabContent(){}
+
+        virtual void render() override{}
+    };
+
+    // direver code
     render_setup_layout_style();
 
-    if(controller()->begin_node<UITabs>(_ID, _Settings))
+    if(controller()->begin_node<UITabs>(
+        _ID,
+        _Settings
+        | UINodeSettings_EnableNullMarginsAndPaddings))
     {
+        UITabs* widget = controller()->rendering_stack_top<UITabs>();
+
+        render_setup_layout_style();
+
+        if(controller()->begin_node<UITabFrame>(
+            std::string(_ID).append("/Frame"),
+              UINodeSettings_ResizeToContentVertically
+            | UINodeSettings_EnableNullMarginsAndPaddings
+            | UINodeSettings_Movable))
+        {
+            widget->Frame = controller()->rendering_stack_top();
+            controller()->end_node<UITabFrame>();
+        }
+
+        if(controller()->begin_node<UITabContent>(
+            std::string(_ID).append("/Contents"),
+            UINodeSettings_EnableNullMarginsAndPaddings))
+        {
+            widget->Contents = controller()->rendering_stack_top();
+            controller()->end_node<UITabContent>();
+        }
+
         controller()->rendering_stack_top<UITabs>()->begin_frame();
         return true;
     }
@@ -2351,9 +2503,10 @@ bool Frenchie::Application::GUI::begin_tab(const std::string_view _ID, const std
     header->Active = tabs->is_tab_active(header);
     controller()->end_node<UITabHeader>();
 
+    // close tab
     if(is_current_node_mouse_clicked(header))
     {
-        if(_Opened != nullptr && header->CloseButtonBox.contains(controller()->renderer()->get_cursor_postion()))
+        if(_Opened != nullptr && header->ButtonBox.contains(controller()->renderer()->get_cursor_postion()))
         {
             *_Opened = false;
             header->disable();
@@ -2824,46 +2977,15 @@ void Frenchie::Application::GUI::input_color(std::string_view _ID, gs_color* _In
 
         void render() override{}
 
-        void measure() override
-        {
-            // measure self
-            UINode::measure();
-
-            Padding = 0.f;
-            Margin  = 0.f;
-
-            ContentBox = gs_2d_boxf(
-                ContentBox.Min - gs_vec2f(Margin.y, Margin.x),
-                ContentBox.Max + gs_vec2f(Margin.z, Margin.w));
-
-            // cache previous layout data
-            if(Settings & UINodeSettings_::UINodeSettings_ResizeToContentVertically)
-            {
-                if(!PrevMinimumHeight.has_value())
-                    PrevMinimumHeight = MinimumSize.y;
-
-                if(!PrevMaximumHeight.has_value())
-                    PrevMaximumHeight = MaximumSize.y;
-
-                MinimumSize.y = ContentBox.height();
-                MaximumSize.y = ContentBox.height();
-            }
-            else
-            {
-                if(PrevMinimumHeight.has_value())
-                    MinimumSize.y = PrevMinimumHeight.value();
-                PrevMinimumHeight.reset();
-
-                if(PrevMaximumHeight.has_value())
-                    MaximumSize.y = PrevMaximumHeight.value();
-                PrevMaximumHeight.reset();
-            }
-        }
-
         gs_vec4ui Color{0};
     };
 
-    if(controller()->begin_node<UIInputColor>(_ID, UINodeSettings_ResizeToContentVertically | UINodeSettings_VerticalAlignment_Center | UINodeSettings_HorizontalAlignment_Center))
+    if(controller()->begin_node<UIInputColor>(
+        _ID,
+        UINodeSettings_ResizeToContentVertically
+        | UINodeSettings_VerticalAlignment_Center
+        | UINodeSettings_HorizontalAlignment_Center
+        | UINodeSettings_EnableNullMarginsAndPaddings))
     {
         UIInputColor* widget   = controller()->rendering_stack_top<UIInputColor>(); 
         bool          changed  = false;

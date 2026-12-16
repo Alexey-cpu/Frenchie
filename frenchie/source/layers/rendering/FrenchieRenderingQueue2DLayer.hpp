@@ -202,6 +202,8 @@ namespace Frenchie
              */
             void build_poly_mesh_filled(const gs_vec2f _Points[], const gs_color _Colors[], const int& _Count, const float& _Radius);
 
+            void build_poly_mesh_filled_semi_rounded(const gs_vec2f _Points[], const gs_color _Colors[], const float _Radius[], const int& _Count);
+
             /**
              * @brief Builds line mesh
              * @param _P1 line source point

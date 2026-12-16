@@ -62,6 +62,8 @@ namespace Frenchie
 
                 /** Selects the node on a double-click. */
                 UINodeSettings_SelectOnDoubleClick         = 1 << 14,
+
+                UINodeSettings_EnableNullMarginsAndPaddings = 1 << 15,
                 
                 /** Default node behavior and alignment settings. */
                 UINodeSettings_Defaults                    =
@@ -652,7 +654,7 @@ namespace Frenchie
                 std::string_view get_id() const;
 
                 /** Sets this node's parent. */
-                void set_parent(UINode*);
+                virtual void set_parent(UINode*);
                 /** Sets this node's scope. */
                 void set_scope(UINode*);
                 /** Sets this node's rendering order. */
