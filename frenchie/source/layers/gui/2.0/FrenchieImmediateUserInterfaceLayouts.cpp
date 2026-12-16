@@ -442,11 +442,11 @@ public:
 
     void gizmos()
     {
-        if(((Hover == UINodeHover_None) && !Selected))
-            return;
-
         // render default gizmos
         UINode::gizmos();
+
+        if(Hover == UINodeHover_None)
+            return;
 
         if(node_events_if_wants_move_event(this, Events) || node_events_if_wants_resize_event(this, Events))
             return;
@@ -508,7 +508,7 @@ public:
             if(HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) && 
                 Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
             {
-                HorizontalScrollBarSliderMoves          = true;
+                HorizontalScrollBarSliderMoves  = true;
 
                 HorizontalScroll.set_slider_offset(
                     controller()->renderer()->get_cursor_postion().x -
@@ -527,16 +527,6 @@ public:
                     HorizontalScrollBarSliderPreviousOffset +
                     Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
                 return;
-            }
-
-            // scroll by arrows
-            if((Settings & UINodeSettings_ScrollableByArrows))
-            {
-                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_LeftArrow))
-                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() - deltaScroll.x * deltaTime * 0.5f);
-                
-                if(Frenchie::Application::ApplicationPlatformBackend::is_key_down(ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_RightArrow))
-                    HorizontalScroll.set_slider_offset(HorizontalScroll.get_slider_offset() + deltaScroll.x * deltaTime * 0.5f);
             }
         }
 
