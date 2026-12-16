@@ -2079,6 +2079,20 @@ void Frenchie::Application::GUI::end_panel()
     controller()->end_node<UIPanel>();
 }
 
+bool Frenchie::Application::GUI::begin_window(const std::string_view _ID, const std::string& _Title, const int _Settings)
+{
+    if(!begin_vertical_stack(_ID, _Settings | UINodeSettings_Singletone))
+        return false;
+
+    label(next_id("WindowTitle"), _Title);
+    return true;
+}
+
+void Frenchie::Application::GUI::end_window()
+{
+    end_panel();
+}
+
 bool Frenchie::Application::GUI::begin_scroll_area(const std::string_view _ID, const int _Settings)
 {
     render_setup_layout_style();

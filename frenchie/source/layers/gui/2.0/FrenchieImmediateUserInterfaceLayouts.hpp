@@ -37,6 +37,18 @@ namespace Frenchie
             /** Ends the current panel container. */
             void end_panel();
 
+            /** Begins a floating window with a title label.
+             *  The window is detached from the current layout parent. Its children
+             *  should be submitted between this call and end_window().
+             *  @param _ID Stable window identifier.
+             *  @param _Title Text displayed at the start of the window contents.
+             *  @param _Settings Bitwise combination of UINodeSettings_ values.
+             *  @return `true` when the window is available for submitting children.
+             */
+            bool begin_window(const std::string_view _ID, const std::string& _Title, const int _Settings = UINodeSettings_Defaults);
+            /** Ends the current window. */
+            void end_window();
+
             /** Begins a scrollable area; pair with end_scroll_area().
              *  @param _ID Stable container identifier.
              *  @param _Settings Bitwise combination of UINodeSettings_ values.
