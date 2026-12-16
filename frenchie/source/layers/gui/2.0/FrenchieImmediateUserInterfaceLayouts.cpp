@@ -488,9 +488,6 @@ public:
 
     void events()
     {
-        float    deltaTime   = 1.f / (float)controller()->renderer()->get_rendering_queue_metrics().FrameRate;
-        gs_vec2f deltaScroll = gs_vec2f(HorizontalScroll.get_slider_offset_scale(), 0.f) * ContentBox.size();
-
         // catch resize event
         if(!HorizontalScrollBarSliderMoves)
         {
