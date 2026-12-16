@@ -160,95 +160,11 @@ public:
 };
 
 // UITabs
-class UITabs final : public UIVerticalStack
-{
-public:
-    explicit UITabs(std::string_view _ID) : UIVerticalStack(_ID){}
-    virtual ~UITabs(){}
-
-    void begin_frame()
-    {
-        SubmittedTabs.clear();
-    }
-
-    void submit_tab(UINode* _Header)
-    {
-        if(_Header == nullptr)
-            return;
-
-        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), _Header) == SubmittedTabs.end())
-            SubmittedTabs.push_back(_Header);
-
-        if(ActiveTab == nullptr)
-            ActiveTab = _Header;
-    }
-
-    void remove_tab(UINode* _Header)
-    {
-        if(_Header == nullptr)
-            return;
-
-        SubmittedTabs.erase(
-            std::remove(SubmittedTabs.begin(), SubmittedTabs.end(), _Header),
-            SubmittedTabs.end());
-
-        if(ActiveTab == _Header)
-            ActiveTab = nullptr;
-    }
-
-    void select_tab(UINode* _Header)
-    {
-        ActiveTab = _Header;
-    }
-
-    bool is_tab_active(const UINode* _Header) const
-    {
-        return ActiveTab == _Header;
-    }
-
-    void end_frame()
-    {
-        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), ActiveTab) == SubmittedTabs.end())
-            ActiveTab = SubmittedTabs.empty() ? nullptr : SubmittedTabs.front();
-    }
-
-    UINode* Frame   {nullptr};
-    UINode* Contents{nullptr};
-
-private:
-    UINode*              ActiveTab    {nullptr};
-    std::vector<UINode*> SubmittedTabs{std::vector<UINode*>()};
-};
-
 class UITabHeader final : public UINode
 {
 public:
-    explicit UITabHeader(std::string_view _ID) : UINode(_ID)
-    {
-        Line = 0;
-    }
-
+    explicit UITabHeader(std::string_view _ID) : UINode(_ID){}
     virtual ~UITabHeader(){}
-
-    virtual void restore  () override
-    {
-        UINode::restore();
-        Line = 0;
-    }
-
-    virtual void set_parent(UINode* _Parent) override
-    {
-        for(auto parent = _Parent; parent != nullptr; parent = parent->get_parent())
-        {
-            if(auto tabs = dynamic_cast<UITabs*>(parent); tabs != nullptr && tabs->Frame != nullptr)
-            {
-                UINode::set_parent(tabs->Frame);
-                return;
-            }
-        }
-
-        UINode::set_parent(_Parent);
-    }
 
     virtual void layout() override
     {
@@ -372,20 +288,6 @@ public:
     explicit UITabPage(std::string_view _ID) : UIPanel(_ID){}
     virtual ~UITabPage(){}
 
-    virtual void set_parent(UINode* _Parent) override
-    {
-        for(auto parent = _Parent; parent != nullptr; parent = parent->get_parent())
-        {
-            if(auto tabs = dynamic_cast<UITabs*>(parent); tabs != nullptr && tabs->Contents != nullptr)
-            {
-                UINode::set_parent(tabs->Contents);
-                return;
-            }
-        }
-
-        UINode::set_parent(_Parent);
-    }
-
     virtual void render() override
     {
         const UIStyle style = render_request_node_style(this);
@@ -410,6 +312,109 @@ public:
             controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
         }
     }
+};
+
+class UITabs final : public UINode
+{
+public:
+    explicit UITabs(std::string_view _ID) : UINode(_ID){}
+    virtual ~UITabs(){}
+
+    void begin_frame()
+    {
+        SubmittedTabs.clear();
+    }
+
+    virtual void layout() override
+    {
+        gs_2d_boxf frameBox = gs_2d_boxf(
+            State.BoundingBox.Min,
+            gs_vec2f(
+                State.BoundingBox.Max.x,
+                State.BoundingBox.Min.y + compute_text_line_height(
+                    get_maximum_border_width(),
+                    get_maximum_border_radius(),
+                    get_maximum_font_size())));
+
+        gs_2d_boxf pageBox  = gs_2d_boxf(
+            gs_vec2f(State.BoundingBox.Min.x, frameBox.Max.y),
+            State.BoundingBox.Max);
+
+        gs_vec2f headerPosition = frameBox.Min;
+
+        controller()->foreach_node_of(this, [&](const UINode* _Node)
+        {
+            // TODO: layout headers as scroll area
+            if(auto header = dynamic_cast<const UITabHeader*>(_Node); header != nullptr)
+            {
+                header->State.BoundingBox = gs_2d_boxf(
+                    headerPosition,
+                    headerPosition + header->State.BoundingBox.size());
+
+                header->State.BoundingBox = gs_2d_boxf(
+                    header->State.BoundingBox.Min,
+                    header->State.BoundingBox.Min + gs_clamp(header->State.BoundingBox.size(), header->MinimumSize, header->MaximumSize));
+
+                headerPosition = gs_vec2f(headerPosition.x + header->State.BoundingBox.width(), headerPosition.y);
+            }
+
+            if(auto page = dynamic_cast<const UITabPage*>(_Node); page != nullptr)
+            {
+                page->State.BoundingBox = pageBox;
+                page->State.BoundingBox = gs_2d_boxf(
+                    page->State.BoundingBox.Min,
+                    page->State.BoundingBox.Min + gs_clamp(page->State.BoundingBox.size(), page->MinimumSize, page->MaximumSize));
+            }
+        });
+    }
+
+    void submit_tab(UINode* _Header)
+    {
+        if(_Header == nullptr)
+            return;
+
+        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), _Header) == SubmittedTabs.end())
+            SubmittedTabs.push_back(_Header);
+
+        if(ActiveTab == nullptr)
+            ActiveTab = _Header;
+    }
+
+    void remove_tab(UINode* _Header)
+    {
+        if(_Header == nullptr)
+            return;
+
+        SubmittedTabs.erase(
+            std::remove(SubmittedTabs.begin(), SubmittedTabs.end(), _Header),
+            SubmittedTabs.end());
+
+        if(ActiveTab == _Header)
+            ActiveTab = nullptr;
+    }
+
+    void select_tab(UINode* _Header)
+    {
+        ActiveTab = _Header;
+    }
+
+    bool is_tab_active(const UINode* _Header) const
+    {
+        return ActiveTab == _Header;
+    }
+
+    void end_frame()
+    {
+        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), ActiveTab) == SubmittedTabs.end())
+            ActiveTab = SubmittedTabs.empty() ? nullptr : SubmittedTabs.front();
+    }
+
+    UINode* Frame   {nullptr};
+    UINode* Contents{nullptr};
+
+private:
+    UINode*              ActiveTab    {nullptr};
+    std::vector<UINode*> SubmittedTabs{std::vector<UINode*>()};
 };
 
 // UIPopup
@@ -2354,114 +2359,11 @@ void Frenchie::Application::GUI::end_window()
 
 bool Frenchie::Application::GUI::begin_tabs(const std::string_view _ID, const int _Settings)
 {
-    // nested types
-    class UITabFrame final : public UIScrollArea
-    {
-    public:
-        explicit UITabFrame(std::string_view _ID) : UIScrollArea(_ID){}
-        virtual ~UITabFrame(){}
-
-        virtual void render() override
-        {
-            const UIStyle style = render_request_node_style(this);
-
-            // border
-            {
-                gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
-                gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
-                float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
-                controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
-                controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
-            }
-
-            // background
-            {
-                gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - style.Border.width());
-
-                gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
-                gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
-                float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
-                controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
-                controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
-            }
-        }
-
-        virtual void measure() override
-        {
-            UIScrollArea::measure();
-
-            float maximumWidth = 0.f;
-
-            controller()->foreach_node_of(
-                this,
-                [&](const UINode* _Node)
-                {
-                    if(const UITabHeader* header = dynamic_cast<const UITabHeader*>(_Node); header != nullptr)
-                    {
-                        maximumWidth = gs_max(header->State.BoundingBox.width(), maximumWidth);
-                    }
-                });
-
-            controller()->foreach_node_of(
-                this,
-                [&](const UINode* _Node)
-                {
-                    if(const UITabHeader* header = dynamic_cast<const UITabHeader*>(_Node); header != nullptr)
-                    {
-                        header->MinimumSize       = gs_vec2f(maximumWidth, header->MinimumSize.y);
-                        header->MaximumSize       = header->MinimumSize;
-                        header->State.BoundingBox = gs_2d_boxf(
-                            header->State.BoundingBox.Min,
-                            header->State.BoundingBox.Min + gs_clamp(header->State.BoundingBox.size(), header->MinimumSize, header->MaximumSize));
-                    }
-                });
-        }
-
-        virtual void layout() override
-        {
-            UIScrollArea::layout();
-        }
-    };
-
-    class UITabContent final : public UIPanel
-    {
-    public:
-        explicit UITabContent(std::string_view _ID) : UIPanel(_ID){}
-        virtual ~UITabContent(){}
-
-        virtual void render() override{}
-    };
-
     // direver code
     render_setup_layout_style();
 
-    if(controller()->begin_node<UITabs>(
-        _ID,
-        _Settings
-        | UINodeSettings_EnableNullMarginsAndPaddings))
+    if(controller()->begin_node<UITabs>(_ID, _Settings))
     {
-        UITabs* widget = controller()->rendering_stack_top<UITabs>();
-
-        render_setup_layout_style();
-
-        if(controller()->begin_node<UITabFrame>(
-            std::string(_ID).append("/Frame"),
-              UINodeSettings_ResizeToContentVertically
-            | UINodeSettings_EnableNullMarginsAndPaddings
-            | UINodeSettings_Movable))
-        {
-            widget->Frame = controller()->rendering_stack_top();
-            controller()->end_node<UITabFrame>();
-        }
-
-        if(controller()->begin_node<UITabContent>(
-            std::string(_ID).append("/Contents"),
-            UINodeSettings_EnableNullMarginsAndPaddings))
-        {
-            widget->Contents = controller()->rendering_stack_top();
-            controller()->end_node<UITabContent>();
-        }
-
         controller()->rendering_stack_top<UITabs>()->begin_frame();
         return true;
     }
