@@ -487,17 +487,17 @@ gs_color Frenchie::Application::GUI::gizmo_color()
 
 gs_vec4f Frenchie::Application::GUI::compute_default_margin(float _BorderWidth, float _BorderRadius)
 {
-    return _BorderWidth * 2.f + _BorderRadius * 0.5f;
+    return _BorderWidth * 0.5f + _BorderRadius * 0.5f;
 }
 
 gs_vec4f Frenchie::Application::GUI::compute_default_padding(float _BorderWidth)
 {
-    return _BorderWidth * 2.f;
+    return _BorderWidth * 0.5f;
 }
 
 float Frenchie::Application::GUI::compute_text_line_height(float _BorderWidth, float _BorderRadius, float _FontSize)
 {
-    return _FontSize + _BorderRadius * 0.5f + _BorderWidth * 2.f;
+    return _FontSize + _BorderRadius * 0.5f + _BorderWidth * 0.5f;
 }
 
 gs_vec2f Frenchie::Application::GUI::compute_aligned_position(const gs_2d_boxf& _MarginBox, const gs_2d_boxf& _PaddingBox, const int _Settings)

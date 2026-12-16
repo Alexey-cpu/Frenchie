@@ -199,7 +199,7 @@ public:
 
         // background
         {
-            gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - style.Border.width());
+            gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - gs_vec2f(style.Border.width(), 0.f));
 
             gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
             gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
@@ -327,7 +327,7 @@ public:
 
     virtual void layout() override
     {
-        gs_2d_boxf frameBox = gs_2d_boxf(
+        frameBox = gs_2d_boxf(
             State.BoundingBox.Min,
             gs_vec2f(
                 State.BoundingBox.Max.x,
@@ -336,7 +336,7 @@ public:
                     get_maximum_border_radius(),
                     get_maximum_font_size())));
 
-        gs_2d_boxf pageBox  = gs_2d_boxf(
+        pageBox  = gs_2d_boxf(
             gs_vec2f(State.BoundingBox.Min.x, frameBox.Max.y),
             State.BoundingBox.Max);
 
@@ -409,10 +409,10 @@ public:
             ActiveTab = SubmittedTabs.empty() ? nullptr : SubmittedTabs.front();
     }
 
-    UINode* Frame   {nullptr};
-    UINode* Contents{nullptr};
-
 private:
+    gs_2d_boxf frameBox;
+    gs_2d_boxf pageBox;
+
     UINode*              ActiveTab    {nullptr};
     std::vector<UINode*> SubmittedTabs{std::vector<UINode*>()};
 };

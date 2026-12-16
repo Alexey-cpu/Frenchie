@@ -150,6 +150,13 @@ void UIImage::render()
     controller()->renderer()->push_rectangle_filled(
         State.BoundingBox.Min,
         State.BoundingBox.Max,
+        style.Border.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Border.radius());
+
+    controller()->renderer()->push_rectangle_filled(
+        State.BoundingBox.Min + style.Border.width(),
+        State.BoundingBox.Max - style.Border.width(),
         Color,
         controller()->renderer()->calculate_transform_matrix((float)depth()),
         style.Border.radius(),
@@ -160,6 +167,8 @@ void UIImage::events(){}
 
 void UIImage::create(const std::string_view _ID, const gs_color _Color, const ApplicationRenderingBackendTexture& _Texture)
 {
+    render_setup_button_style();
+
     if(controller()->begin_node<UIImage>(_ID, UINodeSettings_None))
     {
         UIImage* widget = controller()->rendering_stack_top<UIImage>();
