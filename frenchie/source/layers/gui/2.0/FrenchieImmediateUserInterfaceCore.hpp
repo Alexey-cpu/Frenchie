@@ -1,3 +1,6 @@
+/** @file FrenchieImmediateUserInterfaceCore.hpp
+ *  @brief Core types and controller for the immediate-mode GUI system.
+ */
 #pragma once
 
 // Application
@@ -20,29 +23,47 @@ namespace Frenchie
             class UISystem;
             class UIController;
 
+            /** Bit flags configuring a UI node's interaction, alignment, and sizing. */
             enum UINodeSettings_ : int
             {
+                /** No optional node behavior. */
                 UINodeSettings_None                        = 0,
+                /** Allows the node to be moved. */
                 UINodeSettings_Movable                     = 1 << 0,
+                /** Allows the node to be resized. */
                 UINodeSettings_Resizable                   = 1 << 1,
+                /** Keeps the node outside the ordinary parent-child rendering relation. */
                 UINodeSettings_Singletone                  = 1 << 2,
+                /** Allows the node to be selected. */
                 UINodeSettings_Selectable                  = 1 << 3,
 
+                /** Enables scrolling with the mouse wheel. */
                 UINodeSettings_ScrollableByWheel           = 1 << 4,
+                /** Enables scrolling with arrow keys. */
                 UINodeSettings_ScrollableByArrows          = 1 << 5,
 
+                /** Aligns content to the left. */
                 UINodeSettings_HorizontalAlignment_Left    = 1 << 6,
+                /** Centers content horizontally. */
                 UINodeSettings_HorizontalAlignment_Center  = 1 << 7,
+                /** Aligns content to the right. */
                 UINodeSettings_HorizontalAlignment_Right   = 1 << 8,
+                /** Aligns content to the top. */
                 UINodeSettings_VerticalAlignment_Top       = 1 << 9,
+                /** Centers content vertically. */
                 UINodeSettings_VerticalAlignment_Center    = 1 << 10,
+                /** Aligns content to the bottom. */
                 UINodeSettings_VerticalAlignment_Bottom    = 1 << 11,
 
+                /** Resizes the node to fit its content horizontally. */
                 UINodeSettings_ResizeToContentHorizontally = 1 << 12,
+                /** Resizes the node to fit its content vertically. */
                 UINodeSettings_ResizeToContentVertically   = 1 << 13,
 
+                /** Selects the node on a double-click. */
                 UINodeSettings_SelectOnDoubleClick         = 1 << 14,
                 
+                /** Default node behavior and alignment settings. */
                 UINodeSettings_Defaults                    =
                   UINodeSettings_Movable
                 | UINodeSettings_Resizable
@@ -51,79 +72,125 @@ namespace Frenchie
                 | UINodeSettings_VerticalAlignment_Center
             };
 
+            /** Rendering layers ordered from back to front. */
             enum UINodeRenderingOrder_ : int
             {
+                /** Render behind ordinary nodes. */
                 UINodeRenderingOrder_Back,
+                /** Render in the main layer. */
                 UINodeRenderingOrder_Main,
+                /** Render above the main layer when focused. */
                 UINodeRenderingOrder_Focus,
+                /** Render in the modal layer. */
                 UINodeRenderingOrder_Modal,
+                /** Render above other layers as a popup. */
                 UINodeRenderingOrder_Popup
             };
 
+            /** Bit flags describing movement, resize, and other node events. */
             enum UINodeEvents_ : int
             {
+                /** No events. */
                 UINodeEvents_None               = 0,
+                /** Node was moved. */
                 UINodeEvents_Moved              = 1 << 0,
+                /** Node was resized along its top edge. */
                 UINodeEvents_ResizedTop         = 1 << 1,
+                /** Node was resized along its left edge. */
                 UINodeEvents_ResizedLeft        = 1 << 2,
+                /** Node was resized along its right edge. */
                 UINodeEvents_ResizedRight       = 1 << 3,
+                /** Node was resized along its bottom edge. */
                 UINodeEvents_ResizedBottom      = 1 << 4,
+                /** Node was resized at its top-left corner. */
                 UINodeEvents_ResizedTopLeft     = 1 << 5,
+                /** Node was resized at its top-right corner. */
                 UINodeEvents_ResizedTopRight    = 1 << 6,
+                /** Node was resized at its bottom-left corner. */
                 UINodeEvents_ResizedBottomLeft  = 1 << 7,
+                /** Node was resized at its bottom-right corner. */
                 UINodeEvents_ResizedBottomRight = 1 << 8,
+                /** Other node event. */
                 UINodeEvents_Other              = 1 << 9,
             };
 
+            /** Hover state of a node. */
             enum UINodeHover_ : int
             {
+                /** Node is not hovered. */
                 UINodeHover_None    = 0,
+                /** Node is hovered. */
                 UINodeHover_Hovered = 1
             };
 
+            /** Color slots used by the default GUI skin. */
             enum UISkinColors_ : int
             {
+                /** First color slot. */
                 UISkinColors_Begin,
 
                 // text/labels
+                /** Label and text color. */
                 UISkinColors_Text = UISkinColors_Begin,
 
+                /** Color used to draw interaction gizmos. */
                 UISkinColors_Gizmos,
 
                 // layouts
+                /** Border color for layout containers. */
                 UISkinColors_LayoutsBorder,
+                /** Background color for layout containers. */
                 UISkinColors_LayoutsBackground,
 
                 // buttons
+                /** Button border color. */
                 UISkinColors_ButtonsBorder,
+                /** Default button background color. */
                 UISkinColors_ButtonsBackgroundDefault,
+                /** Hovered button background color. */
                 UISkinColors_ButtonsBackgroundHovered,
+                /** Pressed button background color. */
                 UISkinColors_ButtonsBackgroundPressed,
 
                 // progress bars
+                /** Progress indicator border color. */
                 UISkinColors_ProgressBarsBorder,
+                /** Default progress indicator background color. */
                 UISkinColors_ProgressBarsBackgroundDefault,
+                /** Hovered progress indicator background color. */
                 UISkinColors_ProgressBarsBackgroundHovered,
+                /** Pressed progress indicator background color. */
                 UISkinColors_ProgressBarsBackgroundPressed,
 
                 // controlls
+                /** Control border color. */
                 UISkinColors_ControllsBorder,
+                /** Default control background color. */
                 UISkinColors_ControllsBackgroundDefault,
+                /** Selected control background color. */
                 UISkinColors_ControllsBackgroundSelected,
 
+                /** One past the final color slot. */
                 UISkinColors_End
             };
 
+            /** Background color and optional texture for a UI style. */
             struct UIBackgroundStyle final
             {
             public:
+                /** Constructs a background style.
+                 *  @param _Color Background tint.
+                 *  @param _Texture Background texture, empty by default.
+                 */
                 UIBackgroundStyle(
                     gs_color                           _Color   = gs_color_rgb(128, 128, 128),
                     ApplicationRenderingBackendTexture _Texture = ApplicationRenderingBackendTexture()) :
                     Color(_Color),
                     Texture(_Texture){}
                 ~UIBackgroundStyle(){}
+                /** Returns the background color. */
                 gs_color                           color()   const{ return Color;   }
+                /** Returns the background texture. */
                 ApplicationRenderingBackendTexture texture() const{ return Texture; }
 
             private:
@@ -131,8 +198,14 @@ namespace Frenchie
                 ApplicationRenderingBackendTexture Texture {ApplicationRenderingBackendTexture()};
             };
 
+            /** Border width, corner radius, and color for a UI style. */
             struct UIBorderStyle final
             {
+                /** Constructs a border style.
+                 *  @param _Width Border width.
+                 *  @param _Radius Corner radius.
+                 *  @param _Color Border color.
+                 */
                 UIBorderStyle(
                     float    _Width  = 4.f,
                     float    _Radius = 16.f,
@@ -142,8 +215,11 @@ namespace Frenchie
                         Color (_Color){}
                 ~UIBorderStyle(){}
 
+                /** Returns the border width. */
                 float    width () const { return Width; }
+                /** Returns the corner radius. */
                 float    radius() const { return Radius;}
+                /** Returns the border color. */
                 gs_color color () const { return Color; };
 
             private:
@@ -152,9 +228,15 @@ namespace Frenchie
                 gs_color Color {gs_color_rgb(32, 32, 32)};
             };
 
+            /** Font color, size, and rendering font for a UI style. */
             struct UIFontStyle final
             {
             public:
+                /** Constructs a font style.
+                 *  @param _Color Text color.
+                 *  @param _Size Font size.
+                 *  @param _Font Font resource; the default font is used when empty.
+                 */
                 UIFontStyle(
                     gs_color                        _Color = gs_color_rgb(255, 255, 255),
                     float                           _Size  = 24.f,
@@ -164,8 +246,11 @@ namespace Frenchie
                     Font(_Font){}
                 ~UIFontStyle(){}
 
+                /** Returns the text color. */
                 gs_color                        color() const { return Color; }
+                /** Returns the font size. */
                 float                           size()  const { return Size;}
+                /** Returns the configured font or the application default font. */
                 ApplicationRenderingBackendFont font()  const { return Font.is_null() ? Frenchie::Application::ApplicationRenderingBackend::get_default_font() : Font;}
 
             private:
@@ -174,13 +259,16 @@ namespace Frenchie
                 ApplicationRenderingBackendFont Font  {ApplicationRenderingBackendFont()};
             };
 
+            /** Complete visual style for a GUI node. */
             class  UIStyle final
             {
             public:
+                /** Background, border, and font components of the style. */
                 UIBackgroundStyle Background;
                 UIBorderStyle     Border;
                 UIFontStyle       Font;
 
+                /** Constructs a style from its component styles. */
                 UIStyle(
                     const UIBackgroundStyle& _Background = UIBackgroundStyle(),
                     const UIBorderStyle&     _Border     = UIBorderStyle(),
@@ -191,9 +279,11 @@ namespace Frenchie
                 ~UIStyle(){}
             };
 
+            /** Palette and style presets used by GUI widgets. */
             class  UISkin final
             {
             public:
+                /** Creates a skin populated with the default palette. */
                 UISkin()
                 {
                     Colors.resize(UISkinColors_End);
@@ -222,8 +312,10 @@ namespace Frenchie
 
                 ~UISkin(){}
 
+                /** Normal, hovered, and pressed styles for a widget category. */
                 struct UINodeSkin
                 {
+                    /** Style used in the normal state. */
                     mutable UIStyle NormalStyle
                     {
                         UIStyle(
@@ -232,6 +324,7 @@ namespace Frenchie
                             UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
                     
+                    /** Style used while hovered. */
                     mutable UIStyle HoveredStyle
                     {
                         UIStyle(
@@ -240,6 +333,7 @@ namespace Frenchie
                             UIFontStyle(gs_color_rgb(255, 255, 255), 24.f, ApplicationRenderingBackendFont()))
                     };
                     
+                    /** Style used while pressed. */
                     mutable UIStyle PressedStyle
                     {
                         UIStyle(
@@ -249,6 +343,7 @@ namespace Frenchie
                     };
                 };
 
+                /** Builds the three label-state styles from the current skin settings. */
                 UINodeSkin labels() const
                 {
                     return
@@ -273,6 +368,7 @@ namespace Frenchie
                     };
                 }
 
+                /** Builds the three layout-state styles from the current skin settings. */
                 UINodeSkin layouts() const
                 {
                     return
@@ -297,6 +393,7 @@ namespace Frenchie
                     };
                 }
 
+                /** Builds the three button-state styles from the current skin settings. */
                 UINodeSkin buttons() const
                 {
                     return
@@ -321,6 +418,7 @@ namespace Frenchie
                     };
                 }
 
+                /** Builds the three progress-indicator-state styles. */
                 UINodeSkin progress_bars() const
                 {
                     return
@@ -345,6 +443,7 @@ namespace Frenchie
                     };
                 }
 
+                /** Builds the three control-state styles. */
                 UINodeSkin controlls() const
                 {
                     return
@@ -369,61 +468,73 @@ namespace Frenchie
                     };
                 }
             
+                /** Returns the mutable palette color at the clamped color index. */
                 gs_color& color(const int _Color) const
                 {
                     return Colors[gs_clamp<int>(_Color, (int)UISkinColors_Begin, (int)UISkinColors_End - 1)];
                 }
 
+                /** Returns the clamped border width setting. */
                 float& border_width() const
                 {
                     return (BorderWidth = gs_clamp(BorderWidth, border_width_minimum(), border_width_maximum()));
                 }
 
+                /** Returns the minimum supported border width. */
                 float border_width_minimum() const
                 {
                     return 1.f;
                 }
 
+                /** Returns the maximum supported border width. */
                 float border_width_maximum() const
                 {
                     return 4.f;
                 }
 
+                /** Returns the clamped border-radius setting. */
                 float& border_radius() const
                 {
                     return (BorderRadius = gs_clamp(BorderRadius, border_radius_minimum(), border_radius_maximum()));
                 }
 
+                /** Returns the minimum supported border radius. */
                 float border_radius_minimum() const
                 {
                     return 16.f;
                 }
 
+                /** Returns the maximum supported border radius. */
                 float border_radius_maximum() const
                 {
                     return 32.f;
                 }
 
+                /** Returns the clamped font-height setting. */
                 float& font_height() const
                 {
                     return (FontHeight = gs_clamp(FontHeight, font_height_minimum(), font_height_maximum()));
                 }
 
+                /** Returns the minimum font height supported by the active font. */
                 float font_height_minimum() const
                 {
                     return font().SizeInPixels * 0.5f;
                 }
 
+                /** Returns the maximum font height supported by the active font. */
                 float font_height_maximum() const
                 {
                     return font().SizeInPixels * 2.f;
                 }
 
+                /** Returns the configured font or the application default font. */
                 ApplicationRenderingBackendFont font() const
                 {
                     return FontRef.is_null() ? Frenchie::Application::ApplicationRenderingBackend::get_default_font() : FontRef;
                 }
 
+                /** Returns a human-readable name for a skin color slot. */
                 std::string color_name(const int _Color) const
                 {
                     switch (_Color)
@@ -471,100 +582,159 @@ namespace Frenchie
                 mutable ApplicationRenderingBackendFont FontRef;
             };
 
+            /** Base class representing a persistent GUI node.
+             *  Nodes are identified by their ID and reused by the UI controller across
+             *  immediate-mode submissions.
+             */
             class  UINode
             {
             public:
+                /** Geometry and render-depth data associated with a node. */
                 struct Data final
                 {
+                    /** Node bounds in UI coordinates. */
                     gs_2d_boxf BoundingBox{gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(512.f, 512.f))};
+                    /** Node depth in its layout hierarchy. */
                     int        Depth      {0};
+                    /** Rendering thickness. */
                     int        Thickness  {0};
+                    /** Depth used when rendering gizmos. */
                     int        GizmoDepth {0};
                 };
 
+                /** Constructs a node with a stable identifier. */
                 UINode(std::string_view _ID);
+                /** Destroys the node. */
                 ~UINode();
 
-                // API
+                /** Measures this node and its content. */
                 virtual void measure  ();
+                /** Computes this node's layout. */
                 virtual void layout   ();
+                /** Renders this node. */
                 virtual void render   ();
+                /** Renders node interaction gizmos. */
                 virtual void gizmos   ();
+                /** Processes node input and interaction events. */
                 virtual void events   ();
+                /** Determines whether this node intercepts input. */
                 virtual bool intercept();
+                /** Restores transient node state after processing. */
                 virtual void restore  ();
                 
+                /** Returns this node's depth. */
                 int  depth() const;
+                /** Enables this node. */
                 void enable();
+                /** Disables this node. */
                 void disable();
+                /** Reports whether this node is enabled. */
                 bool enabled() const;
 
+                /** Returns the greatest border width required by this node's styles. */
                 float get_maximum_border_width()  const;
+                /** Returns the greatest border radius required by this node's styles. */
                 float get_maximum_border_radius() const;
+                /** Returns the greatest font size required by this node's styles. */
                 float get_maximum_font_size()   const;
 
+                /** Returns the box used to clip this node's rendering. */
                 virtual gs_2d_boxf get_clipping_box() const;
+                /** Returns the visible portion of this node's bounding box. */
                 gs_2d_boxf       get_visible_box() const;
+                /** Returns this node's parent, if any. */
                 UINode*          get_parent() const;
+                /** Returns this node's scope, if any. */
                 UINode*          get_scope() const;
+                /** Returns this node's rendering order. */
                 int              get_order() const;
+                /** Returns this node's stable identifier. */
                 std::string_view get_id() const;
 
-                // setters
+                /** Sets this node's parent. */
                 void set_parent(UINode*);
+                /** Sets this node's scope. */
                 void set_scope(UINode*);
+                /** Sets this node's rendering order. */
                 void set_order(const int);
 
-                // info
+                /** Current and cached geometry and render-depth data. */
                 mutable Data       State;
                 mutable Data       Cache;
+                /** Visual styles for the normal, hovered, and pressed states. */
                 mutable UIStyle    NormalStyle;
                 mutable UIStyle    HoveredStyle;
                 mutable UIStyle    PressedStyle;
+                /** Node behavior and layout flags. */
                 mutable int        Settings       {UINodeSettings_::UINodeSettings_Defaults};
+                /** Events currently associated with this node. */
                 mutable int        Events         {UINodeEvents_::UINodeEvents_None};
+                /** Current pointer-hover state. */
                 mutable int        Hover          {UINodeHover_::UINodeHover_None};
+                /** Horizontal indentation used by layout. */
                 mutable int        Indent         {0};
+                /** Layout line index. */
                 mutable int        Line           {1};
+                /** Whether this node is selected. */
                 mutable bool       Selected       {false};
+                /** Bounds occupied by node content. */
                 mutable gs_2d_boxf ContentBox     {gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f))};
+                /** Minimum permitted node dimensions. */
                 mutable gs_vec2f   MinimumSize    {gs_vec2f(4.f, 4.f)};
+                /** Maximum permitted node dimensions. */
                 mutable gs_vec2f   MaximumSize    {gs_vec2f(2048.f, 1024.f)};
+                /** Content padding on each side. */
                 mutable gs_vec4f   Padding {gs_vec4f(0.f)};
+                /** Outer margin on each side. */
                 mutable gs_vec4f   Margin  {gs_vec4f(0.f)};
 
             private:
-                mutable std::string        ID;
-                mutable bool               Enabled{true};
-                mutable UINode*            Parent {nullptr};
-                mutable UINode*            Scope  {nullptr};
-                mutable int                Order  {UINodeRenderingOrder_Main};
+                mutable std::string ID;
+                mutable bool        Enabled{true};
+                mutable UINode*     Parent {nullptr};
+                mutable UINode*     Scope  {nullptr};
+                mutable int         Order  {UINodeRenderingOrder_Main};
             };
 
+            /** Node and event flags captured during input processing. */
             struct UIEvent
             {
+                /** Node affected by the event, if any. */
                 UINode* Node  {nullptr};
+                /** Bitwise combination of UINodeEvents_ values. */
                 int     Events{UINodeEvents_None};
             };
 
+            /** Base class for systems that participate in GUI controller execution. */
             class  UISystem
             {
             public:
+                /** Constructs a system. */
                 UISystem(){}
+                /** Destroys the system. */
                 virtual ~UISystem(){}
+                /** Executes this system. Override to implement system behavior. */
                 virtual void execute(){}
             };
 
+            /** Application layer that owns and processes GUI nodes and systems. */
             class  UIController : public Frenchie::Application::Layer
             {
             public:
+                /** Constructs the GUI controller. */
                 UIController();
+                /** Destroys the GUI controller. */
                 virtual ~UIController();
+                /** Initializes the controller layer. */
                 virtual bool awake() override;
+                /** Reports whether multiple instances of this layer are allowed. */
                 virtual bool allows_multiple_instances() const override;
+                /** Starts GUI processing for a frame. */
                 virtual void frame_start() override;
+                /** Processes GUI input for a frame. */
                 virtual void frame_input() override;
                 
+                /** Returns the first node in the controller tree whose parent is @p _Node. */
                 auto begin_nodes_of(const UINode* _Node) const
                 {
                     return std::lower_bound(
@@ -575,6 +745,7 @@ namespace Frenchie
                         {return std::less<const UINode*>()(_Item->get_parent(), _Parent);});
                 }
                 
+                /** Returns the end iterator for nodes whose parent is @p _Node. */
                 auto end_nodes_of(const UINode* _Node) const
                 {
                     return std::upper_bound(
@@ -585,6 +756,7 @@ namespace Frenchie
                         {return std::less<const UINode*>()(_Parent, _Item->get_parent());});
                 }
 
+                /** Calls @p _Callback for every enabled node in the controller tree. */
                 template<typename Callback>
                 void foreach_node(const Callback& _Callback)
                 {
@@ -595,6 +767,7 @@ namespace Frenchie
                     }
                 }
 
+                /** Calls @p _Callback for each enabled direct child of @p _Node. */
                 template<typename Callback>
                 void foreach_node_of(const UINode* _Node, const Callback& _Callback) const
                 {
@@ -608,10 +781,17 @@ namespace Frenchie
                     }
                 }
 
+                /** Returns the number of child nodes belonging to @p _Node. */
                 size_t count_children_of(const UINode* _Node);
+                /** Applies per-submission settings to a node. */
                 void setup_node(UINode*, const int);
+                /** Clears the per-submission node settings. */
                 void reset_node();
 
+                /** Returns a cached node with @p _ID, creating one when needed.
+                 *  @tparam Type Concrete node type.
+                 *  @return The matching node, or `nullptr` if the cached node is not of Type.
+                 */
                 template<typename Type>
                 Type* request_node(std::string_view _ID)
                 {
@@ -620,6 +800,12 @@ namespace Frenchie
                     return dynamic_cast<Type*>((m_Cache[std::string(_ID)] = std::make_shared<Type>(_ID)).get());
                 };
 
+                /** Begins submitting a node and pushes it onto the rendering stack.
+                 *  @tparam Type Concrete node type.
+                 *  @param _ID Stable node identifier.
+                 *  @param _Settings Node settings for this submission.
+                 *  @return `true` if the node was created or retrieved successfully.
+                 */
                 template<typename Type>
                 bool begin_node(std::string_view _ID, const int _Settings = UINodeSettings_Defaults)
                 {
@@ -636,6 +822,9 @@ namespace Frenchie
                     return false;
                 }
 
+                /** Ends the current node submission and resets per-node settings.
+                 *  @tparam Type Kept for compatibility with typed node begin/end pairs.
+                 */
                 template<typename Type>
                 void end_node()
                 {
@@ -648,6 +837,10 @@ namespace Frenchie
                     reset_node();
                 }
 
+                /** Adds a system of Type unless one is already registered.
+                 *  @tparam Type UISystem-derived system type.
+                 *  @param _Args Arguments forwarded to the system constructor.
+                 */
                 template<typename Type, typename ...Args>
                 void push_system(Args... _Args)
                 {
@@ -660,6 +853,10 @@ namespace Frenchie
                     }
                 }
 
+                /** Finds the first registered system of Type.
+                 *  @tparam Type UISystem-derived system type.
+                 *  @return The matching system, or `nullptr` if none is registered.
+                 */
                 template<typename Type>
                 Type* find_system() const
                 {
@@ -674,6 +871,7 @@ namespace Frenchie
                     return nullptr;
                 }
 
+                /** Returns the rendering queue, creating and registering it on first use. */
                 std::shared_ptr<RenderingQueue2D>& renderer() const
                 {
                     if(m_Renderer == nullptr)
@@ -681,21 +879,32 @@ namespace Frenchie
                     return m_Renderer;
                 }
 
+                /** Returns the current top of the node-submission stack.
+                 *  @tparam Type Requested node type.
+                 *  @return The top node cast to Type, or `nullptr` when unavailable or incompatible.
+                 */
                 template<typename Type = UINode>
                 Type* rendering_stack_top() const
                 {
                     return dynamic_cast<Type*>(!m_Stack.empty() ? m_Stack[m_Stack.size() - 1] : nullptr);
                 }
 
+                /** Returns the current top of the rendered-node queue.
+                 *  @tparam Type Requested node type.
+                 *  @return The top node cast to Type, or `nullptr` when unavailable or incompatible.
+                 */
                 template<typename Type = UINode>
                 Type* rendered_stack_top() const
                 {
                     return dynamic_cast<Type*>(!m_Queue.empty() ? m_Queue[m_Queue.size() - 1] : nullptr);
                 }
 
+                /** Returns the GUI skin used by this controller. */
                 UISkin& skin() const;
 
+                /** Stores text and returns its controller-local lookup range. */
                 std::pair<int, int> absorb_text(const std::string_view _Text);
+                /** Retrieves text previously stored using absorb_text(). */
                 std::string_view request_text(const std::pair<int, int>&);
 
             private:
