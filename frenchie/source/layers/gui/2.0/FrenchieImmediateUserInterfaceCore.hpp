@@ -88,6 +88,8 @@ namespace Frenchie
                 // text/labels
                 UISkinColors_Text = UISkinColors_Begin,
 
+                UISkinColors_Gizmos,
+
                 // layouts
                 UISkinColors_LayoutsBorder,
                 UISkinColors_LayoutsBackground,
@@ -140,8 +142,8 @@ namespace Frenchie
                         Color (_Color){}
                 ~UIBorderStyle(){}
 
-                float    width () const { return gs_clamp(Width, 4.f, 16.f); }
-                float    radius() const { return gs_clamp(Radius, 4.f, 32.f);}
+                float    width () const { return Width; }
+                float    radius() const { return Radius;}
                 gs_color color () const { return Color; };
 
             private:
@@ -163,7 +165,7 @@ namespace Frenchie
                 ~UIFontStyle(){}
 
                 gs_color                        color() const { return Color; }
-                float                           size()  const { return gs_clamp(Size, 24.f, 64.f);}
+                float                           size()  const { return Size;}
                 ApplicationRenderingBackendFont font()  const { return Font.is_null() ? Frenchie::Application::ApplicationRenderingBackend::get_default_font() : Font;}
 
             private:
@@ -197,6 +199,8 @@ namespace Frenchie
                     Colors.resize(UISkinColors_End);
 
                     Colors[UISkinColors_Text                         ] = gs_color_rgb(255, 255, 255);
+
+                    Colors[UISkinColors_Gizmos                       ] = gs_color_rgba(32, 32, 255, 128);
 
                     Colors[UISkinColors_LayoutsBorder                ] = gs_color_rgb(32, 32, 32);
                     Colors[UISkinColors_LayoutsBackground            ] = gs_color_rgb(128, 128, 128);
@@ -252,20 +256,20 @@ namespace Frenchie
                         // normal
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgba(0, 0, 0, 0), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, gs_color_rgba(0, 0, 0, 0)),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBorderStyle(border_width(), border_radius(), gs_color_rgba(0, 0, 0, 0)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
 
                         // hovered
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgba(0, 0, 0, 0), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, gs_color_rgba(0, 0, 0, 0)),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBorderStyle(border_width(), border_radius(), gs_color_rgba(0, 0, 0, 0)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
                         
                         // pressed
                         UIStyle(
                             UIBackgroundStyle(gs_color_rgba(0, 0, 0, 0), ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, gs_color_rgba(0, 0, 0, 0)),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                            UIBorderStyle(border_width(), border_radius(), gs_color_rgba(0, 0, 0, 0)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font()))
                     };
                 }
 
@@ -275,21 +279,21 @@ namespace Frenchie
                     {
                         // normal
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_LayoutsBackground], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_LayoutsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBackgroundStyle(color(UISkinColors_LayoutsBackground), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_LayoutsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
 
                         // hovered
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_LayoutsBackground], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_LayoutsBorder]),
+                            UIBackgroundStyle(color(UISkinColors_LayoutsBackground), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_LayoutsBorder)),
                             UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
                         
                         // pressed
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_LayoutsBackground], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_LayoutsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                            UIBackgroundStyle(color(UISkinColors_LayoutsBackground), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_LayoutsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font()))
                     };
                 }
 
@@ -299,21 +303,21 @@ namespace Frenchie
                     {
                         // normal
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ButtonsBackgroundDefault], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ButtonsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBackgroundStyle(color(UISkinColors_ButtonsBackgroundDefault), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_ButtonsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
 
                         // hovered
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ButtonsBackgroundHovered], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ButtonsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBackgroundStyle(color(UISkinColors_ButtonsBackgroundHovered), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_ButtonsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
                         
                         // pressed
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ButtonsBackgroundPressed], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ButtonsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                            UIBackgroundStyle(color(UISkinColors_ButtonsBackgroundPressed), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_ButtonsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font()))
                     };
                 }
 
@@ -323,21 +327,21 @@ namespace Frenchie
                     {
                         // normal
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ProgressBarsBackgroundDefault], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ProgressBarsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBackgroundStyle(color(UISkinColors_ProgressBarsBackgroundDefault), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_ProgressBarsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
 
                         // hovered
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ProgressBarsBackgroundHovered], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ProgressBarsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBackgroundStyle(color(UISkinColors_ProgressBarsBackgroundHovered), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_ProgressBarsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
                         
                         // pressed
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ProgressBarsBackgroundPressed], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ProgressBarsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                            UIBackgroundStyle(color(UISkinColors_ProgressBarsBackgroundPressed), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_ProgressBarsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font()))
                     };
                 }
 
@@ -347,30 +351,124 @@ namespace Frenchie
                     {
                         // normal
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ControllsBackgroundDefault], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ControllsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBackgroundStyle(color(UISkinColors_ControllsBackgroundDefault), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), Colors[UISkinColors_ControllsBorder]),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
 
                         // hovered
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ControllsBackgroundSelected], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ControllsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef)),
+                            UIBackgroundStyle(color(UISkinColors_ControllsBackgroundSelected), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_ControllsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font())),
                         
                         // pressed
                         UIStyle(
-                            UIBackgroundStyle(Colors[UISkinColors_ControllsBackgroundSelected], ApplicationRenderingBackendTexture()),
-                            UIBorderStyle(BorderWidth, BorderRadius, Colors[UISkinColors_ControllsBorder]),
-                            UIFontStyle(Colors[UISkinColors_Text], FontHeight, FontRef))
+                            UIBackgroundStyle(color(UISkinColors_ControllsBackgroundSelected), ApplicationRenderingBackendTexture()),
+                            UIBorderStyle(border_width(), border_radius(), color(UISkinColors_ControllsBorder)),
+                            UIFontStyle(color(UISkinColors_Text), font_height(), font()))
                     };
                 }
             
+                gs_color& color(const int _Color) const
+                {
+                    return Colors[gs_clamp<int>(_Color, (int)UISkinColors_Begin, (int)UISkinColors_End - 1)];
+                }
+
+                float& border_width() const
+                {
+                    return (BorderWidth = gs_clamp(BorderWidth, border_width_minimum(), border_width_maximum()));
+                }
+
+                float border_width_minimum() const
+                {
+                    return 1.f;
+                }
+
+                float border_width_maximum() const
+                {
+                    return 4.f;
+                }
+
+                float& border_radius() const
+                {
+                    return (BorderRadius = gs_clamp(BorderRadius, border_radius_minimum(), border_radius_maximum()));
+                }
+
+                float border_radius_minimum() const
+                {
+                    return 16.f;
+                }
+
+                float border_radius_maximum() const
+                {
+                    return 32.f;
+                }
+
+                float& font_height() const
+                {
+                    return (FontHeight = gs_clamp(FontHeight, font_height_minimum(), font_height_maximum()));
+                }
+
+                float font_height_minimum() const
+                {
+                    return font().SizeInPixels * 0.5f;
+                }
+
+                float font_height_maximum() const
+                {
+                    return font().SizeInPixels * 2.f;
+                }
+
+                ApplicationRenderingBackendFont font() const
+                {
+                    return FontRef.is_null() ? Frenchie::Application::ApplicationRenderingBackend::get_default_font() : FontRef;
+                }
+
+                std::string color_name(const int _Color) const
+                {
+                    switch (_Color)
+                    {
+                    case UISkinColors_Text:
+                        return "Text";
+                    case UISkinColors_Gizmos:
+                        return "Gizmos";
+                    case UISkinColors_LayoutsBorder:
+                        return "Layouts border";
+                    case UISkinColors_LayoutsBackground:
+                        return "Layouts background";
+                    case UISkinColors_ButtonsBorder:
+                        return "Buttons border";
+                    case UISkinColors_ButtonsBackgroundDefault:
+                        return "Buttons background default";
+                    case UISkinColors_ButtonsBackgroundHovered:
+                        return "Buttons background hovered";
+                    case UISkinColors_ButtonsBackgroundPressed:
+                        return "Buttons background pressed";
+                    case UISkinColors_ProgressBarsBorder:
+                        return "Progress bars border";
+                    case UISkinColors_ProgressBarsBackgroundDefault:
+                        return "Progress bars background default";
+                    case UISkinColors_ProgressBarsBackgroundHovered:
+                        return "Progress bars background hovered";
+                    case UISkinColors_ProgressBarsBackgroundPressed:
+                        return "Progress bars background pressed";
+                    case UISkinColors_ControllsBorder:
+                        return "Controlls border";
+                    case UISkinColors_ControllsBackgroundDefault:
+                        return "Controlls background default";
+                    case UISkinColors_ControllsBackgroundSelected:
+                        return "Controlls background selected";
+                    }
+
+                    return "Unknown color";
+                }
+
             private:
-                std::vector<gs_color>           Colors;
-                float                           BorderWidth {1.f};
-                float                           BorderRadius{16.f};
-                float                           FontHeight  {24.f};
-                ApplicationRenderingBackendFont FontRef;
+                mutable std::vector<gs_color>           Colors;
+                mutable float                           BorderWidth {1.f};
+                mutable float                           BorderRadius{16.f};
+                mutable float                           FontHeight  {24.f};
+                mutable ApplicationRenderingBackendFont FontRef;
             };
 
             class  UINode
@@ -405,7 +503,7 @@ namespace Frenchie
                 float get_maximum_border_radius() const;
                 float get_maximum_font_size()   const;
 
-                gs_2d_boxf       get_clipping_box() const;
+                virtual gs_2d_boxf get_clipping_box() const;
                 gs_2d_boxf       get_visible_box() const;
                 UINode*          get_parent() const;
                 UINode*          get_scope() const;

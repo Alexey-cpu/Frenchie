@@ -165,6 +165,7 @@ class UIPopup : public UIScrollArea
 public:
     UIPopup(std::string_view _ID);
     virtual ~UIPopup();
+    virtual void render() override;
     virtual void layout() override;
     bool     Shown{false};
     UIPopup* Child{nullptr};
@@ -191,19 +192,6 @@ public:
     virtual ~UIPopupAction();
     virtual void render() override;
     virtual void events() override;
-};
-
-// UICombobox
-class UICombobox : public UINode
-{
-public:
-    UICombobox(const std::string_view _ID);
-    virtual ~UICombobox();
-    virtual void layout() override;
-    virtual void render() override;
-    virtual void events() override;
-    std::pair<int, int> Label;
-    bool                Clicked{false};
 };
 
 // UITree
@@ -267,8 +255,8 @@ public:
         gs_2d_boxf titleBox = gs_2d_boxf(Title.Min, Title.Max, Icon.Min, Icon.Max);
 
         titleBox = gs_2d_boxf(
-            titleBox.Min - style.Border.radius(),
-            titleBox.Max + style.Border.radius());
+            titleBox.Min - style.Border.radius() * 0.5f,
+            titleBox.Max + style.Border.radius() * 0.5f);
 
         controller()->renderer()->push_rectangle_filled(
             titleBox.Min + style.Border.width(),
@@ -283,22 +271,22 @@ public:
             Icon.Min,
             Icon.Max,
             style.Font.color(),
-            style.Border.width() * 0.5f,
+            gs_max(style.Border.width() * 0.5f, 1.f),
             controller()->renderer()->calculate_transform_matrix((float)depth()));
 
         controller()->renderer()->push_line(
-            gs_vec2f(Icon.Min.x + style.Border.width(), Icon.center().y),
-            gs_vec2f(Icon.Max.x - style.Border.width(), Icon.center().y),
-            style.Border.width() * 0.5f,
+            gs_vec2f(Icon.Min.x + 4.f, Icon.center().y),
+            gs_vec2f(Icon.Max.x - 4.f, Icon.center().y),
+            gs_max(style.Border.width() * 0.5f, 1.f),
             style.Font.color(),
             controller()->renderer()->calculate_transform_matrix((float)depth()));
 
         if(!Opened)
         {
             controller()->renderer()->push_line(
-                gs_vec2f(Icon.center().x, Icon.Min.y + style.Border.width()),
-                gs_vec2f(Icon.center().x, Icon.Max.y - style.Border.width()),
-                style.Border.width() * 0.5f,
+                gs_vec2f(Icon.center().x, Icon.Min.y + 4.f),
+                gs_vec2f(Icon.center().x, Icon.Max.y - 4.f),
+                gs_max(style.Border.width() * 0.5f, 1.f),
                 style.Font.color(),
                 controller()->renderer()->calculate_transform_matrix((float)depth()));
         }
@@ -1158,7 +1146,7 @@ public:
 
     static bool create(std::string_view _ID, std::string* _Input, const int _Settings, bool (*_Filter)(const unsigned int))
     {
-        render_setup_inputs_style();
+        render_setup_controlls_style();
 
         if(controller()->begin_node<UIInputString<Multiline>>(_ID))
         {
@@ -1246,7 +1234,7 @@ public:
 
     static bool create(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::string& _IdleFormat, const std::string& _EditFormat, const int _Settings)
     {
-        render_setup_inputs_style();
+        render_setup_controlls_style();
 
         if(controller()->begin_node<UIInputScalar<Type>>(_ID))
         {
@@ -1913,6 +1901,26 @@ void UIGrid::layout ()
 UIPopup::UIPopup(std::string_view _ID) : UIScrollArea(_ID){}
 UIPopup::~UIPopup(){}
 
+void UIPopup::render()
+{
+    // border
+    controller()->renderer()->push_rectangle_filled(
+        State.BoundingBox.Min,
+        State.BoundingBox.Max,
+        NormalStyle.Border.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        NormalStyle.Border.radius());
+
+    // fill
+    controller()->renderer()->push_rectangle_filled(
+        State.BoundingBox.Min + NormalStyle.Border.width(),
+        State.BoundingBox.Max - NormalStyle.Border.width(),
+        NormalStyle.Background.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        NormalStyle.Border.radius(),
+        NormalStyle.Background.texture());
+}
+
 void UIPopup::layout()
 {
     float width = 0.f;
@@ -2059,96 +2067,6 @@ void UIPopupAction::render()
 
 void UIPopupAction::events(){}
 
-// UICombobox
-UICombobox::UICombobox(const std::string_view _ID) : UINode(_ID){}
-
-UICombobox::~UICombobox(){}
-
-void UICombobox::layout()
-{
-    std::string_view text             = controller()->request_text(Label);
-    UIStyle          textStyle        = render_request_node_style(this);
-    gs_2d_boxf       textBoundingBox  = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
-    float            textLineHeight   = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
-
-    MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 2.f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
-    MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 2.f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
-    State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
-}
-
-void UICombobox::render()
-{
-    auto label = controller()->request_text(Label);
-    auto style = render_request_node_style(this);
-
-    // triangle
-    float    triangleWidth    = style.Font.size();
-    gs_vec2f trianglePosition = gs_vec2f(State.BoundingBox.Min.x + triangleWidth, State.BoundingBox.center().y - triangleWidth * 0.5f);
-
-    // border
-    controller()->renderer()->push_rectangle_filled(
-        State.BoundingBox.Min,
-        State.BoundingBox.Max,
-        style.Border.color(),
-        controller()->renderer()->calculate_transform_matrix((float)depth()),
-        style.Border.radius(),
-        style.Background.texture());
-
-    // fill
-    controller()->renderer()->push_rectangle_filled(
-        State.BoundingBox.Min + style.Border.width(),
-        State.BoundingBox.Max - style.Border.width(),
-        style.Background.color(),
-        controller()->renderer()->calculate_transform_matrix((float)depth()),
-        style.Border.radius(),
-        style.Background.texture());
-
-    if(Clicked)
-    {
-        gs_vec2f p1 = gs_vec2f(trianglePosition.x - triangleWidth * 0.5, trianglePosition.y + triangleWidth * 0.35f);
-        gs_vec2f p2 = gs_vec2f(p1.x + triangleWidth, p1.y);
-        gs_vec2f p3 = gs_vec2f(p1.x + triangleWidth * 0.5, p1.y + triangleWidth * 0.5f);
-
-        controller()->renderer()->push_triangle_filled(
-            p1,
-            p2,
-            p3,
-            style.Font.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()));
-    }
-    else
-    {
-        controller()->renderer()->push_triangle_filled(
-            gs_vec2f(trianglePosition.x, trianglePosition.y),
-            gs_vec2f(trianglePosition.x, trianglePosition.y + triangleWidth),
-            gs_vec2f(trianglePosition.x + triangleWidth * 0.5f, trianglePosition.y + triangleWidth * 0.5f),
-            style.Font.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()));
-    }
-
-    // text
-    gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
-        label.begin(),
-        label.end(),
-        style.Font.size(),
-        style.Font.font());
-
-    controller()->renderer()->push_text_wrapped(
-        gs_clamp(
-            gs_vec2f(trianglePosition.x + triangleWidth, (State.BoundingBox.center() - textBoundingBox.size() * 0.5f).y),
-            State.BoundingBox.Min + style.Border.width(),
-            State.BoundingBox.Max - style.Border.width()),
-        label.begin(),
-        label.end(),
-        State.BoundingBox,
-        style.Font.size(),
-        style.Font.color(),
-        controller()->renderer()->calculate_transform_matrix((float)depth()),
-        style.Font.font());
-}
-
-void UICombobox::events(){}
-
 // API
 bool Frenchie::Application::GUI::begin_panel(const std::string_view _ID, const int _Settings)
 {
@@ -2228,6 +2146,7 @@ void Frenchie::Application::GUI::end_grid_place()
 bool Frenchie::Application::GUI::begin_popup(const std::string_view _ID, bool _Show, bool _Hide, const int _Settings)
 {
     next_rendering_order(UINodeRenderingOrder_Popup);
+    render_setup_controlls_style();
 
     if(auto node = controller()->request_node<UIPopup>(_ID); node != nullptr)
     {
@@ -2341,7 +2260,103 @@ void Frenchie::Application::GUI::end_menu()
 
 bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID, const std::string& _Text)
 {
-    render_setup_inputs_style();
+    class UICombobox : public UINode
+    {
+    public:
+        UICombobox(const std::string_view _ID) : UINode(_ID){}
+
+        virtual ~UICombobox(){}
+
+        virtual void layout() override
+        {
+            std::string_view text             = controller()->request_text(Label);
+            UIStyle          textStyle        = render_request_node_style(this);
+            gs_2d_boxf       textBoundingBox  = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+            float            textLineHeight   = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+            MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 2.f, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+            MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight * 2.f, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+            State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
+        }
+
+        virtual void render() override
+        {
+            auto label = controller()->request_text(Label);
+            auto style = render_request_node_style(this);
+
+            // triangle
+            float    triangleWidth    = style.Font.size();
+            gs_vec2f trianglePosition = gs_vec2f(State.BoundingBox.Min.x + triangleWidth, State.BoundingBox.center().y - triangleWidth * 0.5f);
+
+            // border
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min,
+                State.BoundingBox.Max,
+                style.Border.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                style.Border.radius(),
+                style.Background.texture());
+
+            // fill
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min + style.Border.width(),
+                State.BoundingBox.Max - style.Border.width(),
+                style.Background.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                style.Border.radius(),
+                style.Background.texture());
+
+            if(Clicked)
+            {
+                gs_vec2f p1 = gs_vec2f(trianglePosition.x - triangleWidth * 0.5, trianglePosition.y + triangleWidth * 0.35f);
+                gs_vec2f p2 = gs_vec2f(p1.x + triangleWidth, p1.y);
+                gs_vec2f p3 = gs_vec2f(p1.x + triangleWidth * 0.5, p1.y + triangleWidth * 0.5f);
+
+                controller()->renderer()->push_triangle_filled(
+                    p1,
+                    p2,
+                    p3,
+                    style.Font.color(),
+                    controller()->renderer()->calculate_transform_matrix((float)depth()));
+            }
+            else
+            {
+                controller()->renderer()->push_triangle_filled(
+                    gs_vec2f(trianglePosition.x, trianglePosition.y),
+                    gs_vec2f(trianglePosition.x, trianglePosition.y + triangleWidth),
+                    gs_vec2f(trianglePosition.x + triangleWidth * 0.5f, trianglePosition.y + triangleWidth * 0.5f),
+                    style.Font.color(),
+                    controller()->renderer()->calculate_transform_matrix((float)depth()));
+            }
+
+            // text
+            gs_2d_boxf textBoundingBox = controller()->renderer()->calculate_bounding_box(
+                label.begin(),
+                label.end(),
+                style.Font.size(),
+                style.Font.font());
+
+            controller()->renderer()->push_text_wrapped(
+                gs_clamp(
+                    gs_vec2f(trianglePosition.x + triangleWidth, (State.BoundingBox.center() - textBoundingBox.size() * 0.5f).y),
+                    State.BoundingBox.Min + style.Border.width(),
+                    State.BoundingBox.Max - style.Border.width()),
+                label.begin(),
+                label.end(),
+                State.BoundingBox,
+                style.Font.size(),
+                style.Font.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                style.Font.font());
+        }
+
+        virtual void events() override{}
+
+        std::pair<int, int> Label;
+        bool                Clicked{false};
+    };
+
+    render_setup_controlls_style();
 
     if(controller()->begin_node<UICombobox>(_ID, UINodeSettings_None))
     {
@@ -2364,14 +2379,10 @@ bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID, cons
         next_width(current_bounding_box(widget).width());
         next_height(256.f);
 
-        if(begin_popup(
-            std::string(_ID).append("/Popup"),
-            widget->Clicked,
-            !widget->Clicked,
-            UINodeSettings_ScrollableByWheel))
-        {
+        render_setup_controlls_style();
+
+        if(begin_popup(std::string(_ID).append("/Popup"), widget->Clicked, !widget->Clicked, UINodeSettings_ScrollableByWheel))
             return true;
-        }
 
         return false;
     }
@@ -2386,7 +2397,7 @@ void Frenchie::Application::GUI::end_combobox()
 
 bool Frenchie::Application::GUI::begin_tree(const std::string_view _ID, const std::string& _Text, const int _Settings)
 {
-    render_setup_inputs_style();
+    render_setup_controlls_style();
 
     if(controller()->begin_node<UITree>(_ID, UINodeSettings_None))
     {
@@ -2505,33 +2516,22 @@ void Frenchie::Application::GUI::input_color(std::string_view _ID, gs_color* _In
         UIInputColor(std::string_view _ID) : UIHorizontalStack(_ID){}
         virtual ~UIInputColor(){}
 
-        void render() override
+        virtual gs_2d_boxf get_clipping_box() const override
         {
-            // border
-            controller()->renderer()->push_rectangle_filled(
-                State.BoundingBox.Min,
-                State.BoundingBox.Max,
-                NormalStyle.Border.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()),
-                NormalStyle.Border.radius());
+            auto box = UIHorizontalStack::get_clipping_box();
 
-            // fill
-            controller()->renderer()->push_rectangle_filled(
-                State.BoundingBox.Min + NormalStyle.Border.width(),
-                State.BoundingBox.Max - NormalStyle.Border.width(),
-                NormalStyle.Background.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()),
-                NormalStyle.Border.radius(),
-                NormalStyle.Background.texture());
+            return gs_2d_boxf(box.Min - get_maximum_border_width(), box.Max + get_maximum_border_width());
         }
+
+        void render() override{}
 
         void measure() override
         {
             // measure self
             UINode::measure();
 
-            Padding = gs_clamp(Padding, gs_vec4f(get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
-            Margin  = gs_clamp(Margin, gs_vec4f(get_maximum_border_width(), 0.f, 0.f, get_maximum_border_width()), gs_vec4f(gs_huge<float>()));
+            Padding = 0.f;
+            Margin  = 0.f;
 
             ContentBox = gs_2d_boxf(
                 ContentBox.Min - gs_vec2f(Margin.y, Margin.x),
@@ -2564,11 +2564,7 @@ void Frenchie::Application::GUI::input_color(std::string_view _ID, gs_color* _In
         gs_vec4ui Color{0};
     };
 
-    if(controller()->begin_node<UIInputColor>(
-        _ID,
-          UINodeSettings_ResizeToContentVertically
-        | UINodeSettings_HorizontalAlignment_Left
-        | UINodeSettings_VerticalAlignment_Center))
+    if(controller()->begin_node<UIInputColor>(_ID, UINodeSettings_ResizeToContentVertically | UINodeSettings_VerticalAlignment_Center | UINodeSettings_HorizontalAlignment_Center))
     {
         UIInputColor* widget   = controller()->rendering_stack_top<UIInputColor>(); 
         bool          changed  = false;
@@ -2586,8 +2582,8 @@ void Frenchie::Application::GUI::input_color(std::string_view _ID, gs_color* _In
         if(UIInputScalar<gs_color>::create(next_id("A"), &widget->Color.w, 0, 255, 1, "A:%d", "%d", settings))
             changed = true;
 
-        next_width(32.f);
-        next_height(controller()->rendered_stack_top()->State.BoundingBox.height());
+        next_width(controller()->rendered_stack_top()->get_maximum_font_size() * 2.f);
+        next_height(current_bounding_box(controller()->rendered_stack_top()).height());
         image(next_id("Color"), _Input != nullptr ? *_Input : gs_color_rgba(0, 0, 0, 0));
 
         if(changed && _Input != nullptr)

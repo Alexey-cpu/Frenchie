@@ -82,7 +82,7 @@ namespace Frenchie
             void       render_setup_layout_style();
             void       render_setup_progress_style();
             void       render_setup_labels_style();
-            void       render_setup_inputs_style();
+            void       render_setup_controlls_style();
 
             void       layout_nodes_as_panel(const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec4f& _Padding, const gs_vec4f& _Margin, const int _Settings);
             void       layout_nodes_as_scroll_area(const UINode* _Target, const gs_2d_boxf& _BoundingBox, const gs_vec2f& _Offset, const gs_vec4f& _Padding, const gs_vec4f& _Margin);

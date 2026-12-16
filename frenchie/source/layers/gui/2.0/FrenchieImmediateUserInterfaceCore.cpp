@@ -51,22 +51,24 @@ void UINode::layout ()
 
 void UINode::render ()
 {
+    auto style = render_request_node_style(this);
+
     // border
     controller()->renderer()->push_rectangle_filled(
         State.BoundingBox.Min,
         State.BoundingBox.Max,
-        NormalStyle.Border.color(),
+        style.Border.color(),
         controller()->renderer()->calculate_transform_matrix((float)depth()),
-        NormalStyle.Border.radius());
+        style.Border.radius());
 
     // fill
     controller()->renderer()->push_rectangle_filled(
-        State.BoundingBox.Min + NormalStyle.Border.width(),
-        State.BoundingBox.Max - NormalStyle.Border.width(),
-        NormalStyle.Background.color(),
+        State.BoundingBox.Min + style.Border.width(),
+        State.BoundingBox.Max - style.Border.width(),
+        style.Background.color(),
         controller()->renderer()->calculate_transform_matrix((float)depth()),
-        NormalStyle.Border.radius(),
-        NormalStyle.Background.texture());
+        style.Border.radius(),
+        style.Background.texture());
 }
 
 void UINode::gizmos ()

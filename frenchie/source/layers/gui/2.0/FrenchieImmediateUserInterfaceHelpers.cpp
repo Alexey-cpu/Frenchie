@@ -482,7 +482,7 @@ float Frenchie::Application::GUI::gizmo_radius()
 
 gs_color Frenchie::Application::GUI::gizmo_color()
 {
-    return gs_color_rgba(128, 128, 255, 64);
+    return controller()->skin().color(UISkinColors_Gizmos);
 }
 
 gs_vec4f Frenchie::Application::GUI::compute_default_margin(float _BorderWidth, float _BorderRadius)
@@ -581,7 +581,7 @@ void Frenchie::Application::GUI::render_setup_labels_style()
         next_pressed_style(controller()->skin().labels().PressedStyle);
 }
 
-void Frenchie::Application::GUI::render_setup_inputs_style()
+void Frenchie::Application::GUI::render_setup_controlls_style()
 {
     if(!is_next_node_normal_style_overriden())
         next_normal_style(controller()->skin().controlls().NormalStyle);
