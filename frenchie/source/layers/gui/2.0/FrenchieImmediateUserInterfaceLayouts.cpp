@@ -320,14 +320,9 @@ public:
     explicit UITabs(std::string_view _ID) : UINode(_ID){}
     virtual ~UITabs(){}
 
-    void begin_frame()
-    {
-        SubmittedTabs.clear();
-    }
-
     virtual void layout() override
     {
-        frameBox = gs_2d_boxf(
+        HeadersBox = gs_2d_boxf(
             State.BoundingBox.Min,
             gs_vec2f(
                 State.BoundingBox.Max.x,
@@ -336,17 +331,20 @@ public:
                     get_maximum_border_radius(),
                     get_maximum_font_size())));
 
-        pageBox  = gs_2d_boxf(
-            gs_vec2f(State.BoundingBox.Min.x, frameBox.Max.y),
+        PagesBox  = gs_2d_boxf(
+            gs_vec2f(State.BoundingBox.Min.x, HeadersBox.Max.y),
             State.BoundingBox.Max);
 
-        gs_vec2f headerPosition = frameBox.Min;
+        gs_vec2f headerPosition = HeadersBox.Min;
 
-        controller()->foreach_node_of(this, [&](const UINode* _Node)
+        controller()->foreach_node_of(this, [&](UINode* _Node)
         {
             // TODO: layout headers as scroll area
-            if(auto header = dynamic_cast<const UITabHeader*>(_Node); header != nullptr)
+            if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr)
             {
+                if(ActiveTab == nullptr)
+                    ActiveTab = _Node;
+
                 header->State.BoundingBox = gs_2d_boxf(
                     headerPosition,
                     headerPosition + header->State.BoundingBox.size());
@@ -358,39 +356,14 @@ public:
                 headerPosition = gs_vec2f(headerPosition.x + header->State.BoundingBox.width(), headerPosition.y);
             }
 
-            if(auto page = dynamic_cast<const UITabPage*>(_Node); page != nullptr)
+            if(auto page = dynamic_cast<UITabPage*>(_Node); page != nullptr)
             {
-                page->State.BoundingBox = pageBox;
+                page->State.BoundingBox = PagesBox;
                 page->State.BoundingBox = gs_2d_boxf(
                     page->State.BoundingBox.Min,
                     page->State.BoundingBox.Min + gs_clamp(page->State.BoundingBox.size(), page->MinimumSize, page->MaximumSize));
             }
         });
-    }
-
-    void submit_tab(UINode* _Header)
-    {
-        if(_Header == nullptr)
-            return;
-
-        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), _Header) == SubmittedTabs.end())
-            SubmittedTabs.push_back(_Header);
-
-        if(ActiveTab == nullptr)
-            ActiveTab = _Header;
-    }
-
-    void remove_tab(UINode* _Header)
-    {
-        if(_Header == nullptr)
-            return;
-
-        SubmittedTabs.erase(
-            std::remove(SubmittedTabs.begin(), SubmittedTabs.end(), _Header),
-            SubmittedTabs.end());
-
-        if(ActiveTab == _Header)
-            ActiveTab = nullptr;
     }
 
     void select_tab(UINode* _Header)
@@ -403,18 +376,10 @@ public:
         return ActiveTab == _Header;
     }
 
-    void end_frame()
-    {
-        if(std::find(SubmittedTabs.begin(), SubmittedTabs.end(), ActiveTab) == SubmittedTabs.end())
-            ActiveTab = SubmittedTabs.empty() ? nullptr : SubmittedTabs.front();
-    }
-
 private:
-    gs_2d_boxf frameBox;
-    gs_2d_boxf pageBox;
-
-    UINode*              ActiveTab    {nullptr};
-    std::vector<UINode*> SubmittedTabs{std::vector<UINode*>()};
+    gs_2d_boxf HeadersBox;
+    gs_2d_boxf PagesBox;
+    UINode*    ActiveTab{nullptr};
 };
 
 // UIPopup
@@ -2363,19 +2328,13 @@ bool Frenchie::Application::GUI::begin_tabs(const std::string_view _ID, const in
     render_setup_layout_style();
 
     if(controller()->begin_node<UITabs>(_ID, _Settings))
-    {
-        controller()->rendering_stack_top<UITabs>()->begin_frame();
         return true;
-    }
 
     return false;
 }
 
 void Frenchie::Application::GUI::end_tabs()
 {
-    if(auto tabs = controller()->rendering_stack_top<UITabs>(); tabs != nullptr)
-        tabs->end_frame();
-
     controller()->end_node<UITabs>();
 }
 
@@ -2387,8 +2346,10 @@ bool Frenchie::Application::GUI::begin_tab(const std::string_view _ID, const std
 
     const std::string tabID(_ID);
     if(_Opened != nullptr && !*_Opened)
-    {
-        tabs->remove_tab(controller()->request_node<UITabHeader>(tabID + "/Header"));
+    {        
+        if(tabs->is_tab_active(controller()->request_node<UITabHeader>(tabID + "/Header")))
+            tabs->select_tab(nullptr);
+        
         return false;
     }
 
@@ -2401,7 +2362,6 @@ bool Frenchie::Application::GUI::begin_tab(const std::string_view _ID, const std
     header->enable();
     header->Label = controller()->absorb_text(_Label);
     header->Opened = _Opened;
-    tabs->submit_tab(header);
     header->Active = tabs->is_tab_active(header);
     controller()->end_node<UITabHeader>();
 
@@ -2412,7 +2372,8 @@ bool Frenchie::Application::GUI::begin_tab(const std::string_view _ID, const std
         {
             *_Opened = false;
             header->disable();
-            tabs->remove_tab(header);
+            if(tabs->is_tab_active(header))
+                tabs->select_tab(nullptr);
             return false;
         }
 
