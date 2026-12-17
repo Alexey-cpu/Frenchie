@@ -166,7 +166,7 @@ public:
     int                     RowsCount {4};
 };
 
-// UITabs
+// UITabHeader
 class UITabHeader final : public UINode
 {
 public:
@@ -287,6 +287,7 @@ public:
     gs_2d_boxf          ButtonBox;
 };
 
+// UITabPage
 class UITabPage final : public UIPanel
 {
 public:
@@ -319,6 +320,7 @@ public:
     }
 };
 
+// UITabs
 class UITabs final : public UINode
 {
 public:
