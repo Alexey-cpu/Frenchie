@@ -695,12 +695,26 @@ public:
         UIStyle style = render_request_node_style(this);
 
         // border
-        controller()->renderer()->push_rectangle_filled(
-            State.BoundingBox.Min,
-            State.BoundingBox.Max,
-            style.Border.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
-            style.Border.radius());
+        if(Gradient.has_value())
+        {
+            gs_color colors[4] = {Gradient.value().first, Gradient.value().second, Gradient.value().second, Gradient.value().first};
+            gs_vec2f points[4] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
+            
+            controller()->renderer()->push_poly_filled(
+                points,
+                colors,
+                4,
+                controller()->renderer()->calculate_transform_matrix((float)depth()));
+        }
+        else
+        {
+            controller()->renderer()->push_rectangle_filled(
+                State.BoundingBox.Min,
+                State.BoundingBox.Max,
+                style.Border.color(),
+                controller()->renderer()->calculate_transform_matrix((float)depth()),
+                style.Border.radius());
+        }
 
         // slider
         controller()->renderer()->push_rectangle_filled(
@@ -746,7 +760,7 @@ public:
         UINode::events();
     }
 
-    static void create(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+    static bool create(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, std::optional<std::pair<gs_color, gs_color>> _Gradient)
     {
         render_setup_button_style();
 
@@ -757,9 +771,13 @@ public:
             widget->Minimum  = _Min;
             widget->Maximum  = _Max;
             widget->Delta    = _Delta;
+            widget->Gradient = _Gradient;
             widget->Settings = UINodeSettings_None;
             controller()->end_node<UIInputScalarSlider<Type>>();
+            return widget->SliderMoved;
         }
+
+        return false;
     }
 
     Type* Value  {nullptr};
@@ -772,6 +790,9 @@ private:
     bool       SliderMoved            {false};
     float      SliderPosition         {0.f};
     float      SliderPreviousPosition {0.f};
+
+    std::optional<
+        std::pair<gs_color, gs_color>> Gradient;
 };
 
 //
@@ -905,50 +926,50 @@ template<> void Frenchie::Application::GUI::progressbar_circular<Type>(std::stri
 #undef Type
 
 #define Type float
-template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::optional<std::pair<gs_color, gs_color>>& _Gradient)
 {
-    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+    return UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta, _Gradient);
 }
 #undef Type
 
 #define Type double
-template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::optional<std::pair<gs_color, gs_color>>& _Gradient)
 {
-    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+    return UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta, _Gradient);
 }
 #undef Type
 
 #define Type long double
-template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::optional<std::pair<gs_color, gs_color>>& _Gradient)
 {
-    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+    return UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta, _Gradient);
 }
 #undef Type
 
 #define Type int
-template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::optional<std::pair<gs_color, gs_color>>& _Gradient)
 {
-    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+    return UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta, _Gradient);
 }
 #undef Type
 
 #define Type short
-template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::optional<std::pair<gs_color, gs_color>>& _Gradient)
 {
-    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+    return UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta, _Gradient);
 }
 #undef Type
 
 #define Type unsigned short
-template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::optional<std::pair<gs_color, gs_color>>& _Gradient)
 {
-    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+    return UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta, _Gradient);
 }
 #undef Type
 
 #define Type unsigned int
-template<> void Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta)
+template<> bool Frenchie::Application::GUI::input_scalar_slider<Type>(std::string_view _ID, Type* _Input, const Type _Min, const Type _Max, const int _Delta, const std::optional<std::pair<gs_color, gs_color>>& _Gradient)
 {
-    UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta);
+    return UIInputScalarSlider<Type>::create(_ID, _Input, _Min, _Max, _Delta, _Gradient);
 }
 #undef Type

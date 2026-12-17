@@ -103,7 +103,13 @@ namespace Frenchie
              *  @param _Delta Slider step.
              */
             template<typename Type>
-            void input_scalar_slider(std::string_view _ID, Type* _Input, const Type _Min = (Type)0, const Type _Max = (Type)65535, const int _Delta = 1);
+            bool input_scalar_slider(
+                std::string_view                                    _ID,
+                Type*                                               _Input,
+                const Type                                          _Min      = (Type)0,
+                const Type                                          _Max      = (Type)65535,
+                const int                                           _Delta    = 1,
+                const std::optional<std::pair<gs_color, gs_color>>& _Gradient = std::optional<std::pair<gs_color, gs_color>>());
 
             /** Adds a multiline text input.
              *  @param _ID Stable widget identifier.
