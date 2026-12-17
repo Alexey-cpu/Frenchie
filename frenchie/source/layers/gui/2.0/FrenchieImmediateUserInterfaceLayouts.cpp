@@ -3082,12 +3082,6 @@ void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_colo
         UIInputColor(std::string_view _ID) : UIVerticalStack(_ID){}
         virtual ~UIInputColor(){}
 
-        // virtual gs_2d_boxf get_clipping_box() const override
-        // {
-        //     auto box = UIVerticalStack::get_clipping_box();
-        //     return gs_2d_boxf(box.Min - get_maximum_border_width(), box.Max + get_maximum_border_width());
-        // }
-
         void render() override{}
 
         gs_vec4ui Color{0};

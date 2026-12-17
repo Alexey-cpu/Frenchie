@@ -147,10 +147,26 @@ void UIImage::render()
 {
     auto style = render_request_node_style(this);
 
+    gs_vec4f borderColor = gs_vec4f(
+        (float)gs_color_rgba_get_r(Color) / 255.f,
+        (float)gs_color_rgba_get_g(Color) / 255.f,
+        (float)gs_color_rgba_get_b(Color) / 255.f,
+        (float)gs_color_rgba_get_a(Color) / 255.f) *
+        
+        gs_vec4f(
+        (float)gs_color_rgba_get_r(style.Border.color()) / 255.f,
+        (float)gs_color_rgba_get_g(style.Border.color()) / 255.f,
+        (float)gs_color_rgba_get_b(style.Border.color()) / 255.f,
+        (float)gs_color_rgba_get_a(style.Border.color()) / 255.f);
+
     controller()->renderer()->push_rectangle_filled(
         State.BoundingBox.Min,
         State.BoundingBox.Max,
-        style.Border.color(),
+        gs_color_rgba(
+        (gs_color)(borderColor.x * 255.f),
+        (gs_color)(borderColor.y * 255.f),
+        (gs_color)(borderColor.z * 255.f),
+        (gs_color)(borderColor.w * 255.f)),
         controller()->renderer()->calculate_transform_matrix((float)depth()),
         style.Border.radius());
 
