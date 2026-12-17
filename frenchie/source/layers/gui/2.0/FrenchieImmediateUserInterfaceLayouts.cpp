@@ -3807,20 +3807,21 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
                 switch (_Component)
                 {
                 case 1:
-                    source = gs_color_rgb(widget->Color.x, 0, widget->Color.z);
-                    target = gs_color_rgb(widget->Color.x, 255, widget->Color.z);
+                    source = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, 0, widget->Color.z));
+                    target = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, 255, widget->Color.z));
                     format = greenFormat;
                     break;
 
                 case 2:
-                    source = gs_color_rgb(widget->Color.x, widget->Color.y, 0);
-                    target = gs_color_rgb(widget->Color.x, widget->Color.y, 255);
+                    source = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, 0));
+                    target = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, 255));
                     format = blueFormat;
                     break;
 
                 case 3:
-                    source = gs_color_rgba(widget->Color.x, widget->Color.y, widget->Color.z, 0);
-                    target = gs_color_rgba(widget->Color.x, widget->Color.y, widget->Color.z, 255);
+                    auto s = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, widget->Color.z));
+                    source = gs_color_rgba(gs_color_rgba_get_r(s), gs_color_rgba_get_g(s), gs_color_rgba_get_b(s), 0);
+                    target = gs_color_rgba(gs_color_rgba_get_r(s), gs_color_rgba_get_g(s), gs_color_rgba_get_b(s), 255);
                     format = alphaFormat;
                     break;
                 }
@@ -3841,14 +3842,15 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
         add_color_channel_editor("V", &widget->Color.z, 2);
         add_color_channel_editor("A", &widget->Color.w, 3);
 
+        gs_color color = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, widget->Color.z));
+
         // image
         next_height(current_bounding_box(controller()->rendered_stack_top()).height());
-        image(next_id("Color"), gs_color_rgba(widget->Color.x, widget->Color.y, widget->Color.z, widget->Color.w));
+        image(next_id("Color"), gs_color_rgba(gs_color_rgba_get_r(color), gs_color_rgba_get_g(color), gs_color_rgba_get_b(color), widget->Color.w));
 
         // sync
         if(changed && _Input != nullptr)
         {
-            gs_color color = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, widget->Color.z));
             *_Input = gs_color_rgba(gs_color_rgba_get_r(color), gs_color_rgba_get_g(color), gs_color_rgba_get_b(color), widget->Color.w);
         }
         else
