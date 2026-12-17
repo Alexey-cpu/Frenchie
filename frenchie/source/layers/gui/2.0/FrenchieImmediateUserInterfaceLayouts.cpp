@@ -3073,3 +3073,387 @@ void Frenchie::Application::GUI::input_color(std::string_view _ID, gs_color* _In
         controller()->end_node<UIInputColor>();
     }
 }
+
+void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_color* _Input)
+{
+    class UIInputColor : public UIVerticalStack
+    {
+    public:
+        UIInputColor(std::string_view _ID) : UIVerticalStack(_ID){}
+        virtual ~UIInputColor(){}
+
+        // virtual gs_2d_boxf get_clipping_box() const override
+        // {
+        //     auto box = UIVerticalStack::get_clipping_box();
+        //     return gs_2d_boxf(box.Min - get_maximum_border_width(), box.Max + get_maximum_border_width());
+        // }
+
+        void render() override{}
+
+        gs_vec4ui Color{0};
+    };
+
+    class UIInputColorRGBAPalette : public UINode
+    {
+    public:
+        UIInputColorRGBAPalette(std::string_view _ID) : UINode(_ID){}
+        virtual ~UIInputColorRGBAPalette(){}
+
+        virtual void layout() override
+        {
+            gs_vec2f gradientBoxSize = gs_vec2f(256.f, 256.f);
+            gs_vec2f paletteBoxSize  = gs_vec2f(32.f, 256.f);
+
+            gs_vec2f padding   = gs_vec2f(8.f);
+            gs_vec2f position  = State.BoundingBox.Min;
+            gs_vec2f totalSize = gradientBoxSize + paletteBoxSize + padding;
+
+            // calculate gradient box
+            {
+                gs_vec2f size = gs_vec2f((gradientBoxSize / totalSize * State.BoundingBox.size()).x, State.BoundingBox.height());
+                GradientBox   = gs_2d_boxf(position, position + size);
+                position     += gs_vec2f(size.x + padding.x, 0.f);
+            }
+
+            // calculate palette box
+            {
+                gs_vec2f size = gs_vec2f((paletteBoxSize / totalSize * State.BoundingBox.size()).x, State.BoundingBox.height());
+                PaletteBox    = gs_2d_boxf(position, position + size);
+                position     += gs_vec2f(size.x + padding.x, 0.f);
+            }
+        }
+
+        virtual void render() override
+        {
+            auto style = render_request_node_style(this);
+
+            // render color palette box
+            {
+                int      sectors  = (int)(PaletteMaximumHue / PaletteHueStep);
+                gs_vec2f position = PaletteBox.Min;
+                gs_vec2f size     = gs_vec2f(PaletteBox.width(), PaletteBox.height() / (sectors - 1));
+                
+                for (int i = 1; i < sectors; i++)
+                {
+                    gs_color sourceColor = gs_color_hsv_to_rgb(gs_color_hsv((gs_color)((float)(i - 1) * PaletteHueStep * 255.f), 255, 255));
+                    gs_color targetColor = gs_color_hsv_to_rgb(gs_color_hsv((gs_color)((float)(i - 0) * PaletteHueStep * 255.f), 255, 255));
+                    gs_color colors[4] = {sourceColor, sourceColor, targetColor, targetColor};
+                    gs_vec2f points[4] = {position, position + gs_vec2f(size.x, 0.f), position + gs_vec2f(size.x, size.y), position + gs_vec2f(0.f, size.y)};
+                    
+                    controller()->renderer()->push_poly_filled(
+                        points,
+                        colors,
+                        4,
+                        controller()->renderer()->calculate_transform_matrix((float)depth()));
+                    
+                    position += gs_vec2f(0.f, size.y);
+                }
+                
+                // palette slider
+                gs_2d_boxf paletteSlider = gs_2d_boxf(
+                    PaletteBox.Min + gs_vec2f(0.f, PaletteBoxSliderPosition) * PaletteBox.size() * 0.9f,
+                    PaletteBox.Min + gs_vec2f(0.f, PaletteBoxSliderPosition) * PaletteBox.size() * 0.9f + gs_vec2f(PaletteBox.width(), PaletteBox.height() * 0.1f));
+
+                controller()->renderer()->push_rectangle_filled(
+                    paletteSlider.Min,
+                    paletteSlider.Max,
+                    gs_color_rgba(0, 0, 0, 255),
+                    controller()->renderer()->calculate_transform_matrix((float)depth()),
+                    style.Border.radius());
+
+                controller()->renderer()->push_rectangle_filled(
+                    paletteSlider.Min + gs_vec2f(4.f),
+                    paletteSlider.Max - gs_vec2f(4.f),
+                    paletteSlider.contains(controller()->renderer()->get_cursor_postion()) || PaletteBoxSliderIsMoving ?
+                        gs_color_rgba(128, 128, 128, 255) :
+                            gs_color_rgba(255, 255, 255, 255),
+                    controller()->renderer()->calculate_transform_matrix((float)depth()),
+                    style.Border.radius());
+            }
+
+            // render color gradient box
+            {
+                float h = PaletteMaximumHue * PaletteBoxSliderPosition;
+
+                gs_color c1 = gs_color_hsv_to_rgb(gs_color_hsv((gs_color)(h * 255.f), 0, 255));
+                gs_color c2 = gs_color_hsv_to_rgb(gs_color_hsv((gs_color)(h * 255.f), 255, 255));
+                gs_color c3 = gs_color_hsv_to_rgb(gs_color_hsv((gs_color)(h * 255.f), 255, 0));
+
+                // gradient box
+                gs_color colors[4] = {c1, c2, c3, c3};
+                gs_vec2f points[4] = {gs_vec2f(GradientBox.Min.x, GradientBox.Min.y), gs_vec2f(GradientBox.Max.x, GradientBox.Min.y), gs_vec2f(GradientBox.Max.x, GradientBox.Max.y), gs_vec2f(GradientBox.Min.x, GradientBox.Max.y),};
+                
+                controller()->renderer()->push_poly_filled(
+                    points,
+                    colors,
+                    4,
+                    controller()->renderer()->calculate_transform_matrix((float)depth()),
+                    style.Border.radius());
+
+                // gradient box slider
+                gs_2d_boxf gradientBoxSlider = gs_2d_boxf(
+                    GradientBox.Min + GradientBoxSliderPosition * GradientBox.size() * 0.9f,
+                    GradientBox.Min + GradientBoxSliderPosition * GradientBox.size() * 0.9f + GradientBox.size() * 0.1f);
+
+                controller()->renderer()->push_rectangle_filled(
+                    gradientBoxSlider.Min,
+                    gradientBoxSlider.Max,
+                    gs_color_rgba(0, 0, 0, 255),
+                    controller()->renderer()->calculate_transform_matrix((float)depth()),
+                    style.Border.radius());
+
+                controller()->renderer()->push_rectangle_filled(
+                    gradientBoxSlider.Min + gs_vec2f(4.f),
+                    gradientBoxSlider.Max - gs_vec2f(4.f),
+                    gs_color_rgb(gs_color_rgba_get_r(Color), gs_color_rgba_get_g(Color), gs_color_rgba_get_b(Color)),
+                    controller()->renderer()->calculate_transform_matrix((float)depth()),
+                    style.Border.radius());
+            }
+
+            // calculate color
+            {
+                float h = PaletteMaximumHue * PaletteBoxSliderPosition;
+                float s = GradientBoxSliderPosition.x;
+                float v = 1.f - GradientBoxSliderPosition.y;
+                Color = gs_color_hsv_to_rgb(gs_color_hsv((gs_color)(h * 255.f), (gs_color)(s * 255.f), (gs_color)(v * 255.f)));
+                Color = gs_color_rgba(gs_color_rgba_get_r(Color), gs_color_rgba_get_g(Color), gs_color_rgba_get_b(Color), 255);
+            }
+        }
+
+        virtual void events() override
+        {
+            const bool     mouseDown       = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down();
+            const bool     mousePressed    = Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed();
+            const gs_vec2f cursorPosition  = controller()->renderer()->get_cursor_postion();
+            const gs_vec2f cursorDragDelta = Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta();
+
+            // stop catching
+            if(!mouseDown)
+            {
+                PaletteBoxSliderIsMoving  = false;
+                GradientBoxSliderIsMoving = false;
+                Edited                    = false;
+            }
+
+            // catch vertical color palette event
+            if(((PaletteBox.contains(cursorPosition) && mousePressed) || PaletteBoxSliderIsMoving) && !GradientBoxSliderIsMoving)
+            {
+                if(mousePressed)
+                {
+                    PaletteBoxSliderPosition         = ((cursorPosition - PaletteBox.Min - PaletteBox.size() * 0.1f * 0.5f) / PaletteBox.size() / 0.9f).y;
+                    PaletteBoxSliderPreviousPosition = PaletteBoxSliderPosition;
+                }
+
+                PaletteBoxSliderPosition = gs_clamp(PaletteBoxSliderPreviousPosition + (cursorDragDelta / PaletteBox.size() / 0.9f).y, 0.f, 1.f);
+                PaletteBoxSliderIsMoving = true;
+                Edited                   = true;
+
+                return;
+            }
+
+            // catch gradient color modifier event
+            if(((GradientBox.contains(cursorPosition) && mousePressed) || GradientBoxSliderIsMoving) && !PaletteBoxSliderIsMoving)
+            {
+                if(mousePressed)
+                {
+                    GradientBoxSliderPosition         = (cursorPosition - GradientBox.Min - GradientBox.size() * 0.1f * 0.5f) / GradientBox.size() / 0.9f;
+                    GradientBoxSliderPreviousPosition = GradientBoxSliderPosition;
+                }
+
+                GradientBoxSliderPosition = gs_clamp(GradientBoxSliderPreviousPosition + cursorDragDelta / GradientBox.size() / 0.9f, gs_vec2f(0.f, 0.f), gs_vec2f(1.f, 1.f));
+                GradientBoxSliderIsMoving = true;
+                Edited                    = true;
+
+                return;
+            }
+        }
+
+        bool is_edited() const
+        {
+            return Edited;
+        }
+
+        gs_color get_color() const
+        {
+            return Color;
+        }
+
+        void set_color(const gs_color _Color)
+        {
+            gs_color HSV = gs_color_rgb_to_hsv(_Color);
+            float    h   = (float)(gs_color_hsv_get_h(HSV) / 255.f);
+            float    s   = (float)(gs_color_hsv_get_s(HSV) / 255.f);
+            float    v   = (float)(gs_color_hsv_get_v(HSV) / 255.f);
+
+            // setup palette slider position
+            if(gs_abs(s - (float)(gs_color_hsv_get_s(gs_color_rgb_to_hsv(Color)) / 255.f)) > gs_tiny<float>() * 2.f ||
+                gs_abs(v - (float)(gs_color_hsv_get_v(gs_color_rgb_to_hsv(Color)) / 255.f)) > gs_tiny<float>() * 2.f)
+            {
+                PaletteBoxSliderPosition         = gs_clamp(h / PaletteMaximumHue, 0.f, 1.f);
+                PaletteBoxSliderPreviousPosition = PaletteBoxSliderPosition;
+            }
+
+            // setup grdient slider position
+            GradientBoxSliderPosition         = gs_clamp(gs_vec2f(s, 1.f - v), gs_vec2f(0.f, 0.f), gs_vec2f(1.f, 1.f));
+            GradientBoxSliderPreviousPosition = GradientBoxSliderPosition;
+        }
+
+    private:
+        // slider attributes
+        gs_color   Color    = gs_color_rgb(255, 255, 255);
+        bool       Edited   = false;
+
+        // gradient box
+        gs_2d_boxf GradientBox                       = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f));
+        gs_vec2f   GradientBoxSliderPosition         = gs_vec2f(0.f, 0.f);
+        gs_vec2f   GradientBoxSliderPreviousPosition = gs_vec2f(0.f, 0.f);
+        bool       GradientBoxSliderIsMoving         = false;
+
+        // palette box
+        float      PaletteMaximumHue                 = 1.00f;
+        float      PaletteHueStep                    = 0.05f;
+        
+        gs_2d_boxf PaletteBox                        = gs_2d_boxf(gs_vec2f(0.f, 0.f), gs_vec2f(0.f, 0.f));
+        float      PaletteBoxSliderPosition          = 0.f;
+        float      PaletteBoxSliderPreviousPosition  = 0.f;
+        bool       PaletteBoxSliderIsMoving          = false;
+    };
+
+    if(controller()->begin_node<UIInputColor>(
+        _ID,
+          UINodeSettings_VerticalAlignment_Center
+        | UINodeSettings_HorizontalAlignment_Center))
+    {
+        UIInputColor* widget   = controller()->rendering_stack_top<UIInputColor>(); 
+        bool          changed  = false;
+        int           settings = UIInputScalarSettings_ReturnTrueOnEdit | UIInputScalarSettings_ReturnTrueOnEnter;
+        float         weight   = 0.7f;
+
+        auto add_color_channel_editor = [&](const std::string_view _ID, gs_color* _Input, const int _Component)
+        {
+            if(begin_horizontal_stack(next_id(_ID), UINodeSettings_ResizeToContentVertically))
+            {
+                gs_color source;
+                gs_color target;
+                const char RedFormat[] = "R:%d";
+                const char GreenFormat[] = "G:%d";
+                const char BlueFormat[] = "B:%d";
+                const char AlphaFormat[] = "A:%d";
+
+                // source
+                switch (_Component)
+                {
+                case 0:
+                    source = gs_color_rgb(0, widget->Color.y, widget->Color.z);
+                    break;
+                
+                case 1:
+                    source = gs_color_rgb(widget->Color.x, 0, widget->Color.z);
+                    break;
+
+                case 2:
+                    source = gs_color_rgb(widget->Color.x, widget->Color.y, 0);
+                    break;
+
+                case 3:
+                    source = gs_color_rgba(widget->Color.x, widget->Color.y, widget->Color.z, 0);
+                    break;
+                }
+                    
+                // target
+                switch (_Component)
+                {
+                case 0:
+                    target = gs_color_rgb(255, widget->Color.y, widget->Color.z);
+                    break;
+                
+                case 1:
+                    target = gs_color_rgb(widget->Color.x, 255, widget->Color.z);
+                    break;
+
+                case 2:
+                    target = gs_color_rgb(widget->Color.x, widget->Color.y, 255);
+                    break;
+
+                case 3:
+                    target = gs_color_rgba(widget->Color.x, widget->Color.y, widget->Color.z, 255);
+                    break;
+                }
+
+                next_width(current_bounding_box(controller()->rendering_stack_top()).width() * weight);
+
+                if(input_scalar_slider<gs_color>(next_id("Slider"), _Input, 0, 255, 1, std::pair{source, target}))
+                    changed = true;
+
+                next_width(current_bounding_box(controller()->rendering_stack_top()).width() * (1.f - weight));
+
+                switch (_Component)
+                {
+                case 0:
+                if(UIInputScalar<gs_color>::create(next_id("Editor"), _Input, 0, 255, 1, RedFormat, "%d", settings))
+                    changed = true;
+                    break;
+                
+                case 1:
+                if(UIInputScalar<gs_color>::create(next_id("Editor"), _Input, 0, 255, 1, GreenFormat, "%d", settings))
+                    changed = true;
+                    break;
+
+                case 2:
+                if(UIInputScalar<gs_color>::create(next_id("Editor"), _Input, 0, 255, 1, BlueFormat, "%d", settings))
+                    changed = true;
+                    break;
+
+                case 3:
+                if(UIInputScalar<gs_color>::create(next_id("Editor"), _Input, 0, 255, 1, AlphaFormat, "%d", settings))
+                    changed = true;
+                    break;
+                }
+
+                end_horizontal_stack();
+            }
+        };
+
+        UIInputColorRGBAPalette* palette = nullptr;
+
+        if(controller()->begin_node<UIInputColorRGBAPalette>(next_id("Palette")))
+        {
+            palette = controller()->rendering_stack_top<UIInputColorRGBAPalette>();
+
+            if((changed = palette->is_edited()))
+            {
+                widget->Color.x = gs_color_rgba_get_r(palette->get_color());
+                widget->Color.y = gs_color_rgba_get_g(palette->get_color());
+                widget->Color.z = gs_color_rgba_get_b(palette->get_color());
+                widget->Color.w = gs_color_rgba_get_a(palette->get_color());
+            }
+
+            if(!changed)
+                palette->set_color(_Input != nullptr ? *_Input : 0);
+
+            controller()->end_node<UIInputColorRGBAPalette>();
+        }
+
+        add_color_channel_editor("R", &widget->Color.x, 0);
+        add_color_channel_editor("G", &widget->Color.y, 1);
+        add_color_channel_editor("B", &widget->Color.z, 2);
+        add_color_channel_editor("A", &widget->Color.w, 3);
+
+        next_height(current_bounding_box(controller()->rendered_stack_top()).height());
+        image(next_id("Color"), _Input != nullptr ? *_Input : gs_color_rgba(0, 0, 0, 0));
+
+        if(changed && _Input != nullptr)
+        {
+            *_Input = gs_color_rgba(widget->Color.x, widget->Color.y, widget->Color.z, widget->Color.w);
+        }
+        else
+        {
+            widget->Color.x = gs_color_rgba_get_r(_Input != nullptr ? *_Input : 0);
+            widget->Color.y = gs_color_rgba_get_g(_Input != nullptr ? *_Input : 0);
+            widget->Color.z = gs_color_rgba_get_b(_Input != nullptr ? *_Input : 0);
+            widget->Color.w = gs_color_rgba_get_a(_Input != nullptr ? *_Input : 0);
+        }
+
+        controller()->end_node<UIInputColor>();
+    }
+}

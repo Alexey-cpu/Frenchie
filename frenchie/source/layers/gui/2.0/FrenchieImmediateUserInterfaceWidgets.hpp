@@ -148,15 +148,17 @@ namespace Frenchie
              */
             template<typename Type>
             bool input_scalar(
-                std::string_view _ID,
-                Type*            _Input,
-                const Type       _Min = (Type)0,
-                const Type       _Max = (Type)65535,
-                const int        _Delta = 1,
-                const int        _Settings = UIInputScalarSettings_Defaults);
+                std::string_view  _ID,
+                Type*             _Input,
+                const Type        _Min      = (Type)0,
+                const Type        _Max      = (Type)65535,
+                const int         _Delta    = 1,
+                const int         _Settings = UIInputScalarSettings_Defaults);
 
             /** Adds a color input bound to @p _Input. */
             void input_color(std::string_view _ID, gs_color* _Input);
+
+            void color_picker_rgba(std::string_view _ID, gs_color* _Input);
         }
     }
 }
