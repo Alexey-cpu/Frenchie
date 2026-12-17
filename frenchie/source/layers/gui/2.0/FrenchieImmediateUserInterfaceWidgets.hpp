@@ -5,12 +5,33 @@
 
 #include <FrenchieImmediateUserInterfaceCore.hpp>
 
+/*! \defgroup <ApplicationLayers> (Application layers)
+*  @brief The module contains main application layers.
+    @{
+*/
+
+/*! @} */
+
+/*! \defgroup <ApplicationImmediateModeUserInterfaceV2> (Application immediate mode user interface version 2)
+* @ingroup ApplicationLayers
+* @brief The module provides classes and utilities for creating UI in immediate mode.
+    @{
+*/
+
+/*! @} */
+
 namespace Frenchie
 {
     namespace Application
     {
         namespace GUI
         {
+            /*! \defgroup <ApplicationImmediateModeUserInterfaceWidgets> (Immediate mode user interface widgets)
+            *  @ingroup ApplicationImmediateModeUserInterfaceV2
+            *  @brief Immediate-mode API for common GUI widgets.
+            *  @{
+            */
+
             /** Options controlling text input behavior. */
             enum UIInputStringSettings_ : int
             {
@@ -158,7 +179,12 @@ namespace Frenchie
             /** Adds a color input bound to @p _Input. */
             void input_color(std::string_view _ID, gs_color* _Input);
 
+            /** Adds RGBA color picker bound to @p _Input. */
             void color_picker_rgba(std::string_view _ID, gs_color* _Input);
+
+            void color_picker_hsva(std::string_view _ID, gs_color* _Input);
+
+            /*! @} */
         }
     }
 }

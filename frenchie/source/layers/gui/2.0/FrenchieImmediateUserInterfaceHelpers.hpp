@@ -5,12 +5,33 @@
 
 #include <FrenchieImmediateUserInterfaceCore.hpp>
 
+/*! \defgroup <ApplicationLayers> (Application layers)
+*  @brief The module contains main application layers.
+    @{
+*/
+
+/*! @} */
+
+/*! \defgroup <ApplicationImmediateModeUserInterfaceV2> (Application immediate mode user interface version 2)
+* @ingroup ApplicationLayers
+* @brief The module provides classes and utilities for creating UI in immediate mode.
+    @{
+*/
+
+/*! @} */
+
 namespace Frenchie
 {
     namespace Application
     {
         namespace GUI
         {
+            /*! \defgroup <ApplicationImmediateModeUserInterfaceHelpers> (Immediate mode user interface helpers)
+            *  @ingroup ApplicationImmediateModeUserInterfaceV2
+            *  @brief Helpers for configuring, querying, laying out, and rendering GUI nodes.
+            *  @{
+            */
+
             /** Returns the application's GUI controller. */
             std::shared_ptr<UIController> controller();
 
@@ -168,6 +189,8 @@ namespace Frenchie
             void       node_events_process_move_event(UINode* _Target, const int _Events);
             /** Tests whether @p _Target requests handling of the supplied move events. */
             bool       node_events_if_wants_move_event(UINode* _Target, const int _Events);
+
+            /*! @} */
         }
     }
 }

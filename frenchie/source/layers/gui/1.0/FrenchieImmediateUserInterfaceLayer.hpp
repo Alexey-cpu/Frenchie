@@ -21,7 +21,7 @@ namespace Frenchie
 {
     namespace Application
     {
-        /*! \defgroup <ApplicationImmediateModeUserInterface> (Application immediate mode user interface)
+        /*! \defgroup <ApplicationImmediateModeUserInterfaceV1> (Application immediate mode user interface version 1)
         *  @ingroup ApplicationLayers
         *  @brief The module provides classes and utilities for creating UI in immediate mode.
         *  @details The module provides classes and utilities for creating UI in immediate mode.

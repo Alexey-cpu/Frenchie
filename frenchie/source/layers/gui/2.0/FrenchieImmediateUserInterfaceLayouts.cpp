@@ -3076,22 +3076,20 @@ void Frenchie::Application::GUI::input_color(std::string_view _ID, gs_color* _In
 
 void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_color* _Input)
 {
-    class UIInputColor : public UIVerticalStack
+    // nested types
+    class UIColorInputRGBA : public UIVerticalStack
     {
     public:
-        UIInputColor(std::string_view _ID) : UIVerticalStack(_ID){}
-        virtual ~UIInputColor(){}
-
-        void render() override{}
-
+        UIColorInputRGBA(std::string_view _ID) : UIVerticalStack(_ID){}
+        virtual ~UIColorInputRGBA(){}
         gs_vec4ui Color{0};
     };
 
-    class UIInputColorRGBAPalette : public UINode
+    class UIColorPaletteRGBA : public UINode
     {
     public:
-        UIInputColorRGBAPalette(std::string_view _ID) : UINode(_ID){}
-        virtual ~UIInputColorRGBAPalette(){}
+        UIColorPaletteRGBA(std::string_view _ID) : UINode(_ID){}
+        virtual ~UIColorPaletteRGBA(){}
 
         virtual void layout() override
         {
@@ -3313,25 +3311,30 @@ void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_colo
         bool       PaletteBoxSliderIsMoving          = false;
     };
 
-    if(controller()->begin_node<UIInputColor>(
+    // driver code
+    render_setup_layout_style();
+
+    if(controller()->begin_node<UIColorInputRGBA>(
         _ID,
           UINodeSettings_VerticalAlignment_Center
         | UINodeSettings_HorizontalAlignment_Center))
     {
-        UIInputColor* widget   = controller()->rendering_stack_top<UIInputColor>(); 
+        UIColorInputRGBA* widget   = controller()->rendering_stack_top<UIColorInputRGBA>(); 
         bool          changed  = false;
         int           settings = UIInputScalarSettings_ReturnTrueOnEdit | UIInputScalarSettings_ReturnTrueOnEnter;
         float         weight   = 0.7f;
 
         auto add_color_channel_editor = [&](const std::string_view _ID, gs_color* _Input, const int _Component)
         {
+            render_setup_layout_style();
+
             if(begin_horizontal_stack(next_id(_ID), UINodeSettings_ResizeToContentVertically))
             {
                 gs_color source;
                 gs_color target;
-                const char RedFormat[] = "R:%d";
+                const char RedFormat  [] = "R:%d";
                 const char GreenFormat[] = "G:%d";
-                const char BlueFormat[] = "B:%d";
+                const char BlueFormat [] = "B:%d";
                 const char AlphaFormat[] = "A:%d";
 
                 // source
@@ -3408,11 +3411,13 @@ void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_colo
             }
         };
 
-        UIInputColorRGBAPalette* palette = nullptr;
+        UIColorPaletteRGBA* palette = nullptr;
 
-        if(controller()->begin_node<UIInputColorRGBAPalette>(next_id("Palette")))
+        render_setup_layout_style();
+
+        if(controller()->begin_node<UIColorPaletteRGBA>(next_id("Palette")))
         {
-            palette = controller()->rendering_stack_top<UIInputColorRGBAPalette>();
+            palette = controller()->rendering_stack_top<UIColorPaletteRGBA>();
 
             if((changed = palette->is_edited()))
             {
@@ -3425,7 +3430,7 @@ void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_colo
             if(!changed)
                 palette->set_color(_Input != nullptr ? *_Input : 0);
 
-            controller()->end_node<UIInputColorRGBAPalette>();
+            controller()->end_node<UIColorPaletteRGBA>();
         }
 
         add_color_channel_editor("R", &widget->Color.x, 0);
@@ -3448,6 +3453,11 @@ void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_colo
             widget->Color.w = gs_color_rgba_get_a(_Input != nullptr ? *_Input : 0);
         }
 
-        controller()->end_node<UIInputColor>();
+        controller()->end_node<UIColorInputRGBA>();
     }
+}
+
+void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_color* _Input)
+{
+
 }

@@ -5,12 +5,33 @@
 
 #include <FrenchieImmediateUserInterfaceCore.hpp>
 
+/*! \defgroup <ApplicationLayers> (Application layers)
+*  @brief The module contains main application layers.
+    @{
+*/
+
+/*! @} */
+
+/*! \defgroup <ApplicationImmediateModeUserInterfaceV2> (Application immediate mode user interface version 2)
+* @ingroup ApplicationLayers
+* @brief The module provides classes and utilities for creating UI in immediate mode.
+    @{
+*/
+
+/*! @} */
+
 namespace Frenchie
 {
     namespace Application
     {
         namespace GUI
         {
+            /*! \defgroup <ApplicationImmediateModeUserInterfaceLayouts> (Immediate mode user interface layouts)
+            *  @ingroup ApplicationImmediateModeUserInterfaceV2
+            *  @brief Immediate-mode API for GUI layout containers.
+            *  @{
+            */
+
             /** Options controlling tree-node rendering and activation. */
             enum UITreeSettrings_
             {
@@ -157,6 +178,8 @@ namespace Frenchie
             bool begin_tree(const std::string_view _ID, const std::string& _Text = "Tree", const int _Settings = UITreeSettrings_Defaults);
             /** Ends the current tree node. */
             void end_tree();
+
+            /*! @} */
         }
     }
 }

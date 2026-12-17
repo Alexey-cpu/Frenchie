@@ -13,12 +13,33 @@
 #include <memory>
 #include <map>
 
+/*! \defgroup <ApplicationLayers> (Application layers)
+*  @brief The module contains main application layers.
+    @{
+*/
+
+/*! @} */
+
+/*! \defgroup <ApplicationImmediateModeUserInterfaceV2> (Application immediate mode user interface version 2)
+* @ingroup ApplicationLayers
+* @brief The module provides classes and utilities for creating UI in immediate mode.
+    @{
+*/
+
+/*! @} */
+
 namespace Frenchie
 {
     namespace Application
     {
         namespace GUI
         {
+            /*! \defgroup <ApplicationImmediateModeUserInterfaceCore> (Immediate mode user interface core)
+            *  @ingroup ApplicationImmediateModeUserInterfaceV2
+            *  @brief Core types and controller for the immediate-mode GUI system.
+            *  @{
+            */
+
             class UINode;
             class UISystem;
             class UIController;
@@ -919,6 +940,8 @@ namespace Frenchie
                 mutable std::vector<std::shared_ptr<UISystem>>         m_Systems;
                 mutable std::shared_ptr<RenderingQueue2D>              m_Renderer;
             };
+
+            /*! @} */
         }
     }
 }
