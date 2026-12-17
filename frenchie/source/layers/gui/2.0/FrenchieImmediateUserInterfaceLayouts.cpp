@@ -3753,6 +3753,14 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
         bool              changed  = false;
         int               settings = UIInputScalarSettings_ReturnTrueOnEdit | UIInputScalarSettings_ReturnTrueOnEnter;
         float             weight   = 0.7f;
+        const auto to_display_value = [](const gs_color _Value, const gs_color _Maximum)
+        {
+            return (gs_color)roundf((float)_Value * (float)_Maximum / 255.f);
+        };
+        const auto to_hsv_value = [](const gs_color _Value, const gs_color _Maximum)
+        {
+            return (gs_color)roundf((float)_Value * 255.f / (float)_Maximum);
+        };
 
         // palette
         render_setup_layout_style();
@@ -3765,9 +3773,10 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
             if(palette->Edited)
             {
                 gs_color color  = gs_color_rgb_to_hsv(_Input != nullptr ? *_Input : 0);
-                widget->Color.x = gs_color_hsv_get_h(color);
-                widget->Color.y = gs_color_hsv_get_s(color);
-                widget->Color.z = gs_color_hsv_get_v(color);
+
+                widget->Color.x = to_display_value(gs_color_hsv_get_h(color), 360);
+                widget->Color.y = to_display_value(gs_color_hsv_get_s(color), 100);
+                widget->Color.z = to_display_value(gs_color_hsv_get_v(color), 100);
                 widget->Color.w = gs_color_rgba_get_a(_Input != nullptr ? *_Input : 0);
             }
 
@@ -3779,11 +3788,11 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
         if(begin_horizontal_stack(next_id("H"), UINodeSettings_ResizeToContentVertically))
         {
             next_width(current_bounding_box(controller()->rendering_stack_top()).width() * weight);
-            if(UIColorHueSlider::create(next_id("Slider"), &widget->Color.x, 0, 255, 1))
+            if(UIColorHueSlider::create(next_id("Slider"), &widget->Color.x, 0, 360, 1))
                 changed = true;
 
             next_width(current_bounding_box(controller()->rendering_stack_top()).width() * (1.f - weight));
-            if(UIInputScalar<gs_color>::create(next_id("Editor"), &widget->Color.x, 0, 255, 1, "H:%d", "%d", settings))
+            if(UIInputScalar<gs_color>::create(next_id("Editor"), &widget->Color.x, 0, 360, 1, "H:%d", "%d", settings))
                 changed = true;
 
             end_horizontal_stack();
@@ -3806,33 +3815,46 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
 
                 switch (_Component)
                 {
-                case 1:
-                    source = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, 0, widget->Color.z));
-                    target = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, 255, widget->Color.z));
+                case 1: // S
+                    source = gs_color_hsv_to_rgb(gs_color_hsv(to_hsv_value(widget->Color.x, 360), 0, to_hsv_value(widget->Color.z, 100)));
+                    target = gs_color_hsv_to_rgb(gs_color_hsv(to_hsv_value(widget->Color.x, 360), 255, to_hsv_value(widget->Color.z, 100)));
                     format = greenFormat;
                     break;
 
-                case 2:
-                    source = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, 0));
-                    target = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, 255));
+                case 2: // V
+                    source = gs_color_hsv_to_rgb(gs_color_hsv(to_hsv_value(widget->Color.x, 360), to_hsv_value(widget->Color.y, 100), 0));
+                    target = gs_color_hsv_to_rgb(gs_color_hsv(to_hsv_value(widget->Color.x, 360), to_hsv_value(widget->Color.y, 100), 255));
                     format = blueFormat;
                     break;
 
-                case 3:
-                    auto s = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, widget->Color.z));
+                case 3: // A
+                    auto s = gs_color_hsv_to_rgb(gs_color_hsv(to_hsv_value(widget->Color.x, 360), to_hsv_value(widget->Color.y, 100), to_hsv_value(widget->Color.z, 100)));
                     source = gs_color_rgba(gs_color_rgba_get_r(s), gs_color_rgba_get_g(s), gs_color_rgba_get_b(s), 0);
                     target = gs_color_rgba(gs_color_rgba_get_r(s), gs_color_rgba_get_g(s), gs_color_rgba_get_b(s), 255);
                     format = alphaFormat;
                     break;
                 }
 
-                next_width(current_bounding_box(controller()->rendering_stack_top()).width() * weight);
-                if(input_scalar_slider<gs_color>(next_id("Slider"), _Input, 0, 255, 1, std::pair{source, target}))
-                    changed = true;
+                if(_Component < 3)
+                {
+                    next_width(current_bounding_box(controller()->rendering_stack_top()).width() * weight);
+                    if(input_scalar_slider<gs_color>(next_id("Slider"), _Input, 0, 100, 1, std::pair{source, target}))
+                        changed = true;
 
-                next_width(current_bounding_box(controller()->rendering_stack_top()).width() * (1.f - weight));
-                if(UIInputScalar<gs_color>::create(next_id("EditorR"), _Input, 0, 255, 1, format, "%d", settings))
-                    changed = true;
+                    next_width(current_bounding_box(controller()->rendering_stack_top()).width() * (1.f - weight));
+                    if(UIInputScalar<gs_color>::create(next_id("EditorR"), _Input, 0, 100, 1, format, "%d", settings))
+                        changed = true;
+                }
+                else
+                {
+                    next_width(current_bounding_box(controller()->rendering_stack_top()).width() * weight);
+                    if(input_scalar_slider<gs_color>(next_id("Slider"), _Input, 0, 255, 1, std::pair{source, target}))
+                        changed = true;
+
+                    next_width(current_bounding_box(controller()->rendering_stack_top()).width() * (1.f - weight));
+                    if(UIInputScalar<gs_color>::create(next_id("EditorR"), _Input, 0, 255, 1, format, "%d", settings))
+                        changed = true;   
+                }
 
                 end_horizontal_stack();
             }
@@ -3842,7 +3864,7 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
         add_color_channel_editor("V", &widget->Color.z, 2);
         add_color_channel_editor("A", &widget->Color.w, 3);
 
-        gs_color color = gs_color_hsv_to_rgb(gs_color_hsv(widget->Color.x, widget->Color.y, widget->Color.z));
+        gs_color color = gs_color_hsv_to_rgb(gs_color_hsv(to_hsv_value(widget->Color.x, 360), to_hsv_value(widget->Color.y, 100), to_hsv_value(widget->Color.z, 100)));
 
         // image
         next_height(current_bounding_box(controller()->rendered_stack_top()).height());
@@ -3851,14 +3873,18 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
         // sync
         if(changed && _Input != nullptr)
         {
-            *_Input = gs_color_rgba(gs_color_rgba_get_r(color), gs_color_rgba_get_g(color), gs_color_rgba_get_b(color), widget->Color.w);
+            *_Input = gs_color_rgba(
+                gs_color_rgba_get_r(color),
+                gs_color_rgba_get_g(color),
+                gs_color_rgba_get_b(color),
+                widget->Color.w);
         }
         else
         {
             gs_color color  = gs_color_rgb_to_hsv(_Input != nullptr ? *_Input : 0);
-            widget->Color.x = gs_color_hsv_get_h(color);
-            widget->Color.y = gs_color_hsv_get_s(color);
-            widget->Color.z = gs_color_hsv_get_v(color);
+            widget->Color.x = to_display_value(gs_color_hsv_get_h(color), 360);
+            widget->Color.y = to_display_value(gs_color_hsv_get_s(color), 100);
+            widget->Color.z = to_display_value(gs_color_hsv_get_v(color), 100);
             widget->Color.w = gs_color_rgba_get_a(_Input != nullptr ? *_Input : 0);
         }
 
