@@ -789,8 +789,11 @@ public:
             widget->Delta    = _Delta;
             widget->Gradient = _Gradient;
             widget->Settings = UINodeSettings_None;
+            const bool moved = widget->SliderMoved;
+            if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+                widget->SliderMoved = false;
             controller()->end_node<UIInputScalarSlider<Type>>();
-            return widget->SliderMoved;
+            return moved;
         }
 
         return false;

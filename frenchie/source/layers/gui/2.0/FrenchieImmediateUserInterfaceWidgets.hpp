@@ -182,6 +182,7 @@ namespace Frenchie
             /** Adds RGBA color picker bound to @p _Input. */
             void color_picker_rgba(std::string_view _ID, gs_color* _Input);
 
+            /** Adds HSVA color picker bound to @p _Input. */
             void color_picker_hsva(std::string_view _ID, gs_color* _Input);
 
             /*! @} */
