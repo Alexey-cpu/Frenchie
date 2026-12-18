@@ -161,6 +161,14 @@ namespace Frenchie
             /** Ends the current menu. */
             void end_menu();
 
+            /** Begins a menubar; pair with end_menubar().
+             *  @param _ID Stable container identifier.
+             *  @return `true` when the container is available for submitting children.
+             */
+            bool begin_menubar(const std::string_view _ID);
+            /** Ends the current menubar. */
+            void end_menubar();
+
             /** Begins a combobox with the supplied display text.
              *  @param _ID Stable combobox identifier.
              *  @param _Text Combobox label.

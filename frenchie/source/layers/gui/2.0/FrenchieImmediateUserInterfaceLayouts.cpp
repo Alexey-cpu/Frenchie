@@ -282,7 +282,7 @@ public:
 };
 
 // UIWindowPage
-class UIWindowPage final : public UIPanel
+class UIWindowPage final : public UIVerticalStack
 {
 public:
     explicit UIWindowPage(std::string_view _ID);
@@ -314,6 +314,15 @@ public:
     virtual void layout() override;
     bool     Shown{false};
     UIPopup* Child{nullptr};
+};
+
+// UIPopupBar
+class UIPopupBar final : public UIScrollArea
+{
+public:
+    UIPopupBar(std::string_view _ID);
+    virtual ~UIPopupBar();
+    virtual void layout() override;
 };
 
 // UIPopupButton
@@ -2424,7 +2433,7 @@ bool UITabs::is_tab_active(const UINode* _Header) const
 }
 
 // UIWindowPage
-UIWindowPage::UIWindowPage(std::string_view _ID) : UIPanel(_ID){}
+UIWindowPage::UIWindowPage(std::string_view _ID) : UIVerticalStack(_ID){}
 UIWindowPage::~UIWindowPage(){}
 
 void UIWindowPage::render()
@@ -2658,6 +2667,15 @@ void UIPopup::layout()
     UIScrollArea::layout();
 }
 
+UIPopupBar::UIPopupBar(std::string_view _ID) : UIScrollArea(_ID){}
+UIPopupBar::~UIPopupBar(){}
+
+void UIPopupBar::layout()
+{
+    controller()->foreach_node_of(this, [this](UINode* _Node){_Node->Line = 0;});
+    UIScrollArea::layout();
+}
+
 // UIPopupButton
 UIPopupButton::UIPopupButton(const std::string_view _ID) : UINode(_ID)
 {
@@ -2712,7 +2730,7 @@ void UIPopupButton::render()
         style.Font.font());
 
     // triangle
-    //if(_Context->hierarchy().get_parent<ImmediateUserInterfaceMenuBar>(this) != nullptr) return;
+    if(dynamic_cast<UIPopupBar*>(get_parent())) return;
 
     float triangleWidth = style.Font.size();
 
@@ -2731,6 +2749,8 @@ void UIPopupButton::render()
 void UIPopupButton::gizmos(){}
 
 void UIPopupButton::events(){}
+
+//
 
 // UIPopupAction
 UIPopupAction::UIPopupAction(const std::string_view _ID) : UIPopupButton(_ID)
@@ -3006,7 +3026,7 @@ bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID, const st
         next_position(
             popup ?
                 gs_vec2f(box.Min.x + box.width(), box.Min.y) :
-                    gs_vec2f(box.Min.x + box.width(), box.Max.y));        
+                    gs_vec2f(box.Min.x, box.Max.y));        
 
         bool gone = false;
 
@@ -3071,6 +3091,17 @@ bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID, const st
 void Frenchie::Application::GUI::end_menu()
 {
     end_popup();
+}
+
+bool Frenchie::Application::GUI::begin_menubar(const std::string_view _ID)
+{
+    render_setup_layout_style();
+    return controller()->begin_node<UIPopupBar>(_ID, UINodeSettings_ResizeToContentVertically);
+}
+
+void Frenchie::Application::GUI::end_menubar()
+{
+    controller()->end_node<UIPopupBar>();
 }
 
 bool Frenchie::Application::GUI::begin_combobox(const std::string_view _ID, const std::string& _Text)

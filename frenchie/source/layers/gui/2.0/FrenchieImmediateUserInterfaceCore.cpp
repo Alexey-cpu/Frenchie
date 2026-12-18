@@ -1,5 +1,6 @@
 #include <FrenchieImmediateUserInterfaceCore.hpp>
 #include <FrenchieImmediateUserInterfaceHelpers.hpp>
+#include <FrenchieImmediateUserInterfaceSystems.hpp>
 
 // STL
 #include <optional>
@@ -359,4 +360,46 @@ std::pair<int, int> UIController::absorb_text(const std::string_view _Text)
 std::string_view UIController::request_text(const std::pair<int, int>& _Range)
 {
     return std::string_view(&m_Text[_Range.first], _Range.second);
+}
+
+bool UIController::awake()
+{
+    push_system<UILayoutSystem>();
+    push_system<UIRenderingSystem>();
+    push_system<UIEventsSystem>();
+    push_system<UIMaintananceSystem>();
+
+    // read config file
+    if(auto system = find_system<UIMaintananceSystem>(); system != nullptr)
+        system->get_config().read(system->get_configuration_file_path());
+
+    return true;
+}
+
+void UIController::quit()
+{
+    // save config file
+    if(auto system = find_system<UIMaintananceSystem>(); system != nullptr)
+        system->get_config().write(system->get_configuration_file_path());
+}
+
+void UIController::setup_node(UINode* _Node, const int _Settings)
+{
+    // setup settings
+    if(_Node != nullptr)
+        _Node->Settings = _Settings;
+
+    // setup submited paramters
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+    {
+        found->submit_to_rendering_node();
+        found->submit_to_rendered_node();
+        found->reset();
+    }
+}
+
+void UIController::reset_node()
+{
+    if(auto found = find_system<UIMaintananceSystem>(); found != nullptr)
+        found->reset();
 }
