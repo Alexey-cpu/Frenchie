@@ -8,6 +8,68 @@
 using namespace Frenchie::Application;
 using namespace Frenchie::Application::GUI;
 
+namespace Frenchie
+{
+    namespace Application
+    {
+        namespace GUI
+        {
+            class UIWorkspace : public UINode
+            {
+            public:
+                UIWorkspace(std::string_view _ID) : UINode(_ID){}
+                virtual ~UIWorkspace(){}
+                
+                virtual void measure() override
+                {
+                    MinimumSize       = controller()->renderer()->current_viewport().size();
+                    MaximumSize       = MinimumSize;
+                    State.BoundingBox = controller()->renderer()->current_viewport();
+
+                    UINode::measure();
+                }
+
+                virtual void layout() override
+                {
+                    // layout self
+                    State.BoundingBox = gs_2d_boxf(
+                        State.BoundingBox.Min,
+                        State.BoundingBox.Min + gs_clamp(State.BoundingBox.size(), MinimumSize, MaximumSize));
+
+                    // layout children
+                    layout_nodes_as_vertical_stack(
+                        this,
+                        State.BoundingBox,
+                        Padding,
+                        Margin,
+                        Settings);
+                }
+
+                virtual void render() override
+                {
+                    auto style = render_request_node_style(this);
+
+                    // border
+                    controller()->renderer()->push_rectangle_filled(
+                        State.BoundingBox.Min,
+                        State.BoundingBox.Max,
+                        style.Border.color(),
+                        controller()->renderer()->calculate_transform_matrix((float)depth()));
+
+                    // fill
+                    controller()->renderer()->push_rectangle_filled(
+                        State.BoundingBox.Min + style.Border.width(),
+                        State.BoundingBox.Max - style.Border.width(),
+                        style.Background.color(),
+                        controller()->renderer()->calculate_transform_matrix((float)depth()),
+                        0.f,
+                        style.Background.texture());
+                }
+            };
+        }
+    }
+}
+
 // UINode
 UINode::UINode(std::string_view _ID) : ID(_ID){}
 UINode::~UINode(){}
@@ -326,10 +388,19 @@ void UIController::frame_start()
     m_Queue.clear();
     m_Tree.clear();
     m_Text.clear();
+
+    render_setup_layout_style();
+    next_rendering_order(UINodeRenderingOrder_Back);
+    begin_node<UIWorkspace>(next_id("Workpspace"), UINodeSettings_VerticalAlignment_Top | UINodeSettings_HorizontalAlignment_Left);
 }
 
 void UIController::frame_input()
 {
+    if(controller()->rendering_stack_top<UIWorkspace>())
+        end_node<UIWorkspace>();
+
+    GS_ASSERT(m_Stack.empty());
+
     std::stable_sort(
         m_Tree.begin(),
         m_Tree.end(),

@@ -1306,7 +1306,12 @@ public:
         {
             UIInputString<Multiline>* widget = controller()->rendering_stack_top<UIInputString<Multiline>>();
             widget->TextRef  = _Input;
-            widget->Config   = _Settings;
+            
+            if(Multiline)
+                widget->Config = _Settings & ~(UIInputStringSettings_Password);
+            else
+                widget->Config = _Settings;
+            
             widget->Filter   = _Filter;
             widget->Settings = UINodeSettings_Selectable | UINodeSettings_ScrollableByArrows;
             controller()->end_node<UIInputString<Multiline>>();

@@ -1068,7 +1068,7 @@ namespace Frenchie
                 /** Minimum permitted node dimensions. */
                 mutable gs_vec2f   MinimumSize    {gs_vec2f(4.f, 4.f)};
                 /** Maximum permitted node dimensions. */
-                mutable gs_vec2f   MaximumSize    {gs_vec2f(2048.f, 1024.f)};
+                mutable gs_vec2f   MaximumSize    {gs_vec2f(gs_huge<float>(), gs_huge<float>())};
                 /** Content padding on each side. */
                 mutable gs_vec4f   Padding {gs_vec4f(0.f)};
                 /** Outer margin on each side. */

@@ -350,7 +350,7 @@ namespace Frenchie
         private:
 
             // viewport, cursorm, camera, projection
-            gs_2d_boxf                                                           m_Viewport                           {gs_vec2f(-gs_huge<float>(), -gs_huge<float>()), gs_vec2f(+gs_huge<float>(), +gs_huge<float>())};
+            gs_2d_boxf                                                           m_Viewport                           {gs_vec2f(0.f, 0.f), gs_vec2f(512.f, 512.f)};
             gs_vec3f                                                             m_CursorPosition                     {gs_vec3f(0.f)};
             // rendering queue data
             std::vector<gs_color>                                                m_ClearColors                        {std::vector<gs_color>()};

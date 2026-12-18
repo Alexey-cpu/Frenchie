@@ -13,27 +13,6 @@ public:
     {
         if(GUI::begin_window(GUI::next_id("ColorPickers"), "ColorPickers"))
         {
-            if(GUI::begin_menubar(GUI::next_id("MenuBar")))
-            {
-                if(GUI::begin_menu(GUI::next_id("Menu-1"), "Menu-1"))
-                {
-                    GUI::menu_action(GUI::next_id("Action-1"), "Action-1");
-                    GUI::menu_action(GUI::next_id("Action-2"), "Action-2");
-                    GUI::menu_action(GUI::next_id("Action-3"), "Action-3");
-                    GUI::end_menu();
-                }
-
-                if(GUI::begin_menu(GUI::next_id("Menu-2"), "Menu-2"))
-                {
-                    GUI::menu_action(GUI::next_id("Action-1"), "Action-1");
-                    GUI::menu_action(GUI::next_id("Action-2"), "Action-2");
-                    GUI::menu_action(GUI::next_id("Action-3"), "Action-3");
-                    GUI::end_menu();
-                }
-
-                GUI::end_menubar();
-            }
-
             if(GUI::begin_vertical_stack(GUI::next_id("Stack")))
             {
                 if(GUI::begin_horizontal_stack(GUI::next_id("Settings"), GUI::UINodeSettings_ResizeToContentVertically))
@@ -62,6 +41,7 @@ public:
         }
     }
 
+private:
     bool     m_RGBA {true};
     gs_color m_Color{gs_color_rgba(255, 255, 255, 255)};
 };
