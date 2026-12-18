@@ -2587,7 +2587,10 @@ void UIWindow::save()
         return;
 
     config->set<gs_vec2f>(std::string(get_id()), "Position", State.BoundingBox.top_left());
-    config->set<gs_vec2f>(std::string(get_id()), "Size", State.BoundingBox.size());
+    config->set<gs_vec2f>(
+        std::string(get_id()),
+        "Size",
+        gs_vec2f(gs_max(State.BoundingBox.width(), 256.f), gs_max(State.BoundingBox.height(), 256.f)));
 }
 
 void UIWindow::load()
@@ -2596,9 +2599,12 @@ void UIWindow::load()
     if(config == nullptr)
         return;
 
+    gs_vec2f position = config->get<gs_vec2f>(std::string(get_id()), "Position");
+    gs_vec2f size     = config->get<gs_vec2f>(std::string(get_id()), "Size");
+
     State.BoundingBox = gs_2d_boxf(
-        config->get<gs_vec2f>(std::string(get_id()), "Position"),
-        config->get<gs_vec2f>(std::string(get_id()), "Position") + config->get<gs_vec2f>(std::string(get_id()), "Size"));
+        position,
+        position + gs_vec2f(gs_max(size.x, 256.f), gs_max(size.y, 256.f)));
 }
 
 // UIPopup
