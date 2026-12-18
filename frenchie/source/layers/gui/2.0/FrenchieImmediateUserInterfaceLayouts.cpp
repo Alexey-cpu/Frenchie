@@ -2666,8 +2666,8 @@ void UIPopupButton::layout()
     gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
     float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
 
-    MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
-    MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+    MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MinimumSize.x, 256.f), gs_max(textLineHeight, textBoundingBox.height()));
+    MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MaximumSize.x, 256.f), gs_max(textLineHeight, textBoundingBox.height()));
     State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
 }
 
