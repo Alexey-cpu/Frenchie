@@ -644,6 +644,10 @@ namespace Frenchie
                 virtual bool intercept();
                 /** Restores transient node state after processing. */
                 virtual void restore  ();
+                /** Saves node state to file. */
+                virtual void save();
+                /** Loads node state from file. */
+                virtual void load();
                 
                 /** Returns this node's depth. */
                 int  depth() const;

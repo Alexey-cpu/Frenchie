@@ -194,6 +194,10 @@ void UINode::restore()
     Line             = 1;
 }
 
+void UINode::save(){}
+
+void UINode::load(){}
+
 int UINode::depth() const
 {
     return State.Depth + (++State.Thickness);
