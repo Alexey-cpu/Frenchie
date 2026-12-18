@@ -63,10 +63,11 @@ namespace Frenchie
              *  should be submitted between this call and end_window().
              *  @param _ID Stable window identifier.
              *  @param _Title Text displayed at the start of the window contents.
+             *  @param _Opened ptional open state. When supplied, the window can be closed.
              *  @param _Settings Bitwise combination of UINodeSettings_ values.
              *  @return `true` when the window is available for submitting children.
              */
-            bool begin_window(const std::string_view _ID, const std::string& _Title, const int _Settings = UINodeSettings_Defaults);
+            bool begin_window(const std::string_view _ID, const std::string& _Title, bool* _Opened = nullptr, const int _Settings = UINodeSettings_Defaults);
             /** Ends the current window. */
             void end_window();
 

@@ -477,7 +477,7 @@ private:
 
 float Frenchie::Application::GUI::gizmo_radius()
 {
-    return 32.f;
+    return 16.f;
 }
 
 gs_color Frenchie::Application::GUI::gizmo_color()

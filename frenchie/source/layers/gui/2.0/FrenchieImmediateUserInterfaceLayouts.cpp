@@ -244,9 +244,11 @@ public:
     explicit UITabs(std::string_view _ID);
     virtual ~UITabs();
     virtual void layout() override;
+    virtual void render() override;
     virtual void gizmos() override;
     virtual void events() override;
     virtual bool intercept() override;
+    virtual gs_2d_boxf get_clipping_box() const override;
     void select_tab(UINode* _Header);
     bool is_tab_active(const UINode* _Header) const;
 
@@ -262,12 +264,40 @@ private:
     float      HorizontalScrollBarSliderPreviousOffset{0.f};
 };
 
+// UIWindowHeader
+class UIWindowHeader final : public UINode
+{
+public:
+    explicit UIWindowHeader(std::string_view _ID);
+    virtual ~UIWindowHeader();
+    virtual void layout() override;
+    virtual void render() override;
+    virtual void events() override;
+
+    std::pair<int, int> Label;
+    bool*               Opened{nullptr};
+    gs_2d_boxf          ButtonBox;
+};
+
+// UIWindowPage
+class UIWindowPage final : public UIPanel
+{
+public:
+    explicit UIWindowPage(std::string_view _ID);
+    virtual ~UIWindowPage();
+    virtual void render() override;
+};
+
 // UIWindow
 class UIWindow final : public UINode
 {
 public:
-    explicit UIWindow(std::string_view _ID) : UINode(_ID){}
-    virtual ~UIWindow(){}
+    explicit UIWindow(std::string_view _ID);
+    virtual ~UIWindow();
+    virtual void layout() override;
+private:
+    gs_2d_boxf HeadersBox;
+    gs_2d_boxf PagesBox;
 };
 
 // UIPopup
@@ -2238,6 +2268,20 @@ void UITabs::layout()
     });
 }
 
+void UITabs::render()
+{
+    auto style = render_request_node_style(this);
+
+    // fill
+    controller()->renderer()->push_rectangle_filled(
+        State.BoundingBox.Min,
+        State.BoundingBox.Max,
+        style.Background.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Border.radius(),
+        style.Background.texture());
+}
+
 void UITabs::gizmos()
 {
     // render default gizmos
@@ -2336,6 +2380,15 @@ bool UITabs::intercept()
     return HorizontalScrollBarSliderMoves;
 }
 
+gs_2d_boxf UITabs::get_clipping_box() const
+{
+    auto clippingBox = UINode::get_clipping_box();
+
+    return gs_2d_boxf(
+        clippingBox.Min - get_maximum_border_width(),
+        clippingBox.Max + get_maximum_border_width());
+}
+
 void UITabs::select_tab(UINode* _Header)
 {
     ActiveTab = _Header;
@@ -2344,6 +2397,163 @@ void UITabs::select_tab(UINode* _Header)
 bool UITabs::is_tab_active(const UINode* _Header) const
 {
     return ActiveTab == _Header;
+}
+
+// UIWindowPage
+UIWindowPage::UIWindowPage(std::string_view _ID) : UIPanel(_ID){}
+UIWindowPage::~UIWindowPage(){}
+
+void UIWindowPage::render()
+{
+    const UIStyle style = render_request_node_style(this);
+
+    // border
+    {
+        gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
+        gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
+        float    radius[] = {0.f, 0.f, style.Border.radius(), style.Border.radius()};
+        controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+        controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+
+    // background
+    {
+        gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - style.Border.width());
+
+        gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
+        gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
+        float    radius[] = {0.f, 0.f, style.Border.radius(), style.Border.radius()};
+        controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+        controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+}
+
+// UIWindowHeader
+UIWindowHeader::UIWindowHeader(std::string_view _ID) : UINode(_ID){}
+UIWindowHeader::~UIWindowHeader(){}
+
+void UIWindowHeader::layout()
+{
+    std::string_view text            = controller()->request_text(Label);
+    UIStyle          textStyle       = render_request_node_style(this);
+    gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+    float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+    MinimumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MinimumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+    MaximumSize       = gs_vec2f(gs_max(textBoundingBox.width() + textLineHeight, MaximumSize.x), gs_max(textLineHeight, textBoundingBox.height()));
+    State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
+
+    float buttonSize = textLineHeight * 0.5f;
+
+    ButtonBox = gs_2d_boxf(
+        gs_vec2f(State.BoundingBox.Max.x - (buttonSize  + gs_max(textStyle.Border.width() * 2.f, 4.f)), State.BoundingBox.center().y - buttonSize * 0.5f),
+        gs_vec2f(State.BoundingBox.Max.x - gs_max(textStyle.Border.width() * 2.f, 4.f), State.BoundingBox.center().y + buttonSize * 0.5f));
+}
+
+void UIWindowHeader::render()
+{
+    const UIStyle style = render_request_node_style(this);
+
+    // border
+    {
+        gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
+        gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
+        float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
+        controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+        controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+
+    // background
+    {
+        gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - gs_vec2f(style.Border.width(), 0.f));
+
+        gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
+        gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
+        float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
+        controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+        controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+
+    // label
+    const std::string_view label        = controller()->request_text(Label);
+    const gs_2d_boxf       labelBounds  = controller()->renderer()->calculate_bounding_box(label.begin(), label.end(), style.Font.size(), style.Font.font());
+    const float            labelPadding = style.Font.size() * 0.5f;
+    const float            labelRight   = Opened != nullptr ? ButtonBox.Min.x : State.BoundingBox.Max.x;
+
+    controller()->renderer()->push_text_wrapped(
+        gs_vec2f(
+            State.BoundingBox.Min.x + labelPadding,
+            State.BoundingBox.center().y - labelBounds.height() * 0.5f),
+        label.begin(),
+        label.end(),
+        gs_2d_boxf(
+            State.BoundingBox.Min + style.Border.width(),
+            gs_vec2f(labelRight - labelPadding, State.BoundingBox.Max.y - style.Border.width())),
+        style.Font.size(),
+        style.Font.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Font.font());
+
+    // close button
+    if(Opened != nullptr)
+        render_close_button(this, ButtonBox);
+}
+
+void UIWindowHeader::events()
+{
+    UINode::events();
+
+    if(is_current_node_mouse_clicked(this) && ButtonBox.contains( controller()->renderer()->get_cursor_postion()))
+    {
+        if(Opened != nullptr)
+            *Opened = !(*Opened);
+    }
+}
+
+// UIWindow
+UIWindow::UIWindow(std::string_view _ID) : UINode(_ID){}
+UIWindow::~UIWindow(){}
+
+void UIWindow::layout()
+{
+    HeadersBox = gs_2d_boxf(
+        State.BoundingBox.Min,
+        gs_vec2f(
+            State.BoundingBox.Max.x,
+            State.BoundingBox.Min.y + compute_text_line_height(
+                get_maximum_border_width(),
+                get_maximum_border_radius(),
+                get_maximum_font_size())));
+
+    PagesBox  = gs_2d_boxf(
+        gs_vec2f(State.BoundingBox.Min.x, HeadersBox.Max.y),
+        State.BoundingBox.Max);
+
+    // layout headers and pages
+    controller()->foreach_node_of(this, [&](UINode* _Node)
+    {
+        if(auto header = dynamic_cast<UIWindowHeader*>(_Node); header != nullptr)
+        {
+            header->State.BoundingBox = gs_2d_boxf(
+                HeadersBox.Min,
+                HeadersBox.Min + header->State.BoundingBox.size());
+
+            header->MinimumSize = gs_vec2f(HeadersBox.width(), HeadersBox.height());
+            header->MaximumSize = gs_vec2f(HeadersBox.width(), HeadersBox.height());
+
+            header->State.BoundingBox = gs_2d_boxf(
+                header->State.BoundingBox.Min,
+                header->State.BoundingBox.Min + gs_clamp(header->State.BoundingBox.size(), header->MinimumSize, header->MaximumSize));
+        }
+
+        if(auto page = dynamic_cast<UIWindowPage*>(_Node); page != nullptr)
+        {
+            page->State.BoundingBox = PagesBox;
+            page->State.BoundingBox = gs_2d_boxf(
+                page->State.BoundingBox.Min,
+                page->State.BoundingBox.Min + gs_clamp(page->State.BoundingBox.size(), page->MinimumSize, page->MaximumSize));
+        }
+    });
 }
 
 // UIPopup
@@ -2528,29 +2738,41 @@ void Frenchie::Application::GUI::end_panel()
     controller()->end_node<UIPanel>();
 }
 
-bool Frenchie::Application::GUI::begin_window(const std::string_view _ID, const std::string& _Title, const int _Settings)
+bool Frenchie::Application::GUI::begin_window(const std::string_view _ID, const std::string& _Title, bool* _Opened, const int _Settings)
 {
-    if(!begin_vertical_stack(_ID, _Settings | UINodeSettings_Singletone))
+    if(_Opened != nullptr && !(*_Opened))
         return false;
 
-    label(next_id("WindowTitle"), _Title);
-    return true;
+    if(controller()->begin_node<UIWindow>(_ID, _Settings | UINodeSettings_Singletone))
+    {
+        if(controller()->begin_node<UIWindowHeader>(next_id("Header"), _Settings))
+        {
+            UIWindowHeader* header = controller()->rendering_stack_top<UIWindowHeader>();
+            header->Label  = controller()->absorb_text(_Title);
+            header->Opened = _Opened;
+            controller()->end_node<UIWindowHeader>();
+        }
+
+        if(controller()->begin_node<UIWindowPage>(next_id("Page"), UINodeSettings_None))
+            return true;
+
+        controller()->end_node<UIWindow>();
+    }
+
+    return false;
 }
 
 void Frenchie::Application::GUI::end_window()
 {
-    end_panel();
+    if(controller()->rendering_stack_top<UIWindowPage>())controller()->end_node<UIWindowPage>();
+    if(controller()->rendering_stack_top<UIWindow>())controller()->end_node<UIWindow>();
 }
 
 bool Frenchie::Application::GUI::begin_tabs(const std::string_view _ID, const int _Settings)
 {
     // direver code
     render_setup_layout_style();
-
-    if(controller()->begin_node<UITabs>(_ID, _Settings))
-        return true;
-
-    return false;
+    return controller()->begin_node<UITabs>(_ID, _Settings);
 }
 
 void Frenchie::Application::GUI::end_tabs()
@@ -2605,8 +2827,9 @@ bool Frenchie::Application::GUI::begin_tab(const std::string_view _ID, const std
         return false;
 
     render_setup_layout_style();
-    const int pageSettings = _Settings & ~(UINodeSettings_Movable | UINodeSettings_Resizable | UINodeSettings_Singletone);
-    return controller()->begin_node<UITabPage>(tabID + "/Page", pageSettings);
+    return controller()->begin_node<UITabPage>(
+        tabID + "/Page",
+        _Settings & ~(UINodeSettings_Movable | UINodeSettings_Resizable | UINodeSettings_Singletone));
 }
 
 void Frenchie::Application::GUI::end_tab()
