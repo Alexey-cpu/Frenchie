@@ -233,6 +233,10 @@ public:
 
     virtual void execute() override
     {
+        // clear cache
+        if(Frenchie::Application::App::wants_clear_cache())
+            controller()->clear_cache();
+
         // load state
         if(!m_Configuration.empty())
         {

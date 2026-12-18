@@ -1148,6 +1148,37 @@ namespace Frenchie
                     }
                 }
 
+                bool node_is_rendered(UINode* _Node)
+                {
+                    for(auto node : m_Tree)
+                    {
+                        if(_Node == node)
+                            return true;
+                    }
+
+                    return false;
+                }
+
+                void clear_cache()
+                {
+                    if(m_Cache.empty())
+                        return;
+
+                    std::vector<UINode*> removes;
+
+                    for(auto entry : m_Cache)
+                    {
+                        if(!node_is_rendered(entry.second.get()))
+                            removes.push_back(entry.second.get());
+                    }
+
+                    for(auto remove : removes)
+                    {
+                        if(remove != nullptr)
+                            m_Cache.erase(std::string(remove->get_id()));
+                    }
+                }
+
                 /** Calls @p _Callback for each enabled direct child of @p _Node. */
                 template<typename Callback>
                 void foreach_node_of(const UINode* _Node, const Callback& _Callback) const

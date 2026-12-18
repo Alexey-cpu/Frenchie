@@ -145,9 +145,9 @@ App::const_iterator App::end()
 
 bool App::wants_clear_cache()
 {
-    return Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Seconds>(m_CacheTimer, Frenchie::Core::Clock::tic()) > 30.0;
+    return Frenchie::Core::Clock::elapsed<Frenchie::Core::Clock::Milliseconds>(m_CacheTimer, Frenchie::Core::Clock::tic()) >= 1000.0;
 }
 
-std::list<std::shared_ptr<Layer>> App::m_Layers = std::list<std::shared_ptr<Layer>>();
-std::list<std::shared_ptr<Layer>> App::m_Awakes = std::list<std::shared_ptr<Layer>>();
+std::list<std::shared_ptr<Layer>> App::m_Layers     = std::list<std::shared_ptr<Layer>>();
+std::list<std::shared_ptr<Layer>> App::m_Awakes     = std::list<std::shared_ptr<Layer>>();
 Frenchie::Core::Clock::TimePoint  App::m_CacheTimer = Frenchie::Core::Clock::TimePoint();
