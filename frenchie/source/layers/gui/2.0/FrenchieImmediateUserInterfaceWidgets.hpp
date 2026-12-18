@@ -59,10 +59,7 @@ namespace Frenchie
                 /** Reports a change while editing. */
                 UIInputScalarSettings_ReturnTrueOnEdit  = UIInputStringSettings_ReturnTrueOnEdit,
                 /** Reports a change when Enter is pressed. */
-                UIInputScalarSettings_ReturnTrueOnEnter = UIInputStringSettings_ReturnTrueOnEnter,
-
-                /** Default scalar-input behavior: report on Enter. */
-                UIInputScalarSettings_Defaults          = UIInputScalarSettings_ReturnTrueOnEnter
+                UIInputScalarSettings_ReturnTrueOnEnter = UIInputStringSettings_ReturnTrueOnEnter
             };
 
             /** Adds a text label identified by @p _ID.
@@ -174,7 +171,7 @@ namespace Frenchie
                 const Type        _Min      = (Type)0,
                 const Type        _Max      = (Type)65535,
                 const int         _Delta    = 1,
-                const int         _Settings = UIInputScalarSettings_Defaults);
+                const int         _Settings = UIInputScalarSettings_ReturnTrueOnEnter);
 
             /** Adds a color input bound to @p _Input. */
             void input_color(std::string_view _ID, gs_color* _Input);

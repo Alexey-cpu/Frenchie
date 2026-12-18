@@ -58,8 +58,6 @@ public:
     virtual void layout() override;
     virtual void render() override;
     virtual void gizmos() override;
-    virtual void events() override;
-    static  bool create(std::string_view _ID, bool* _Checked);
     bool* Checked{nullptr};
 };
 
@@ -70,7 +68,6 @@ public:
     UIRadioButton(const std::string_view _ID);
     virtual ~UIRadioButton();
     virtual void render() override;
-    static  bool create(std::string_view _ID, bool* _Checked);
 };
 
 // UISliderButton
@@ -81,7 +78,6 @@ public:
     virtual ~UISliderButton();
     virtual void layout() override;
     virtual void render() override;
-    static  bool create(std::string_view _ID, bool* _Checked);
 };
 
 // UILabel
@@ -262,7 +258,15 @@ bool UIPushButton::create(std::string_view _ID, std::pair<int, int> _Label)
         widget->Label    = _Label;
         widget->Settings = UINodeSettings_None;
         controller()->end_node<UIPushButton>();
-        return is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
+
+        if(bool clicked = is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked(); clicked)
+        {
+            widget->Events = UINodeEvents_None;
+            widget->Hover  = UINodeHover_None;
+            return true;
+        }
+
+        return false;
     }
 
     return false;
@@ -332,32 +336,6 @@ void UICheckBox::render()
 
 void UICheckBox::gizmos(){}
 
-void UICheckBox::events()
-{
-    if(!get_visible_box().contains(controller()->renderer()->get_cursor_postion()))
-        return;
-        
-    if(Checked != nullptr && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-        *Checked = !(*Checked);
-    UINode::events();
-}
-
-bool UICheckBox::create(std::string_view _ID, bool* _Checked)
-{
-    render_setup_button_style();
-
-    if(controller()->begin_node<UICheckBox>(_ID))
-    {
-        UICheckBox* widget = controller()->rendering_stack_top<UICheckBox>();
-        widget->Checked  = _Checked;
-        widget->Settings = UINodeSettings_None;
-        controller()->end_node<UICheckBox>();
-        return widget->Checked != nullptr && *widget->Checked;
-    }
-
-    return false;
-}
-
 // UIRadioButton
 UIRadioButton::UIRadioButton(const std::string_view _ID) : UICheckBox(_ID){}
 UIRadioButton::~UIRadioButton(){}
@@ -394,22 +372,6 @@ void UIRadioButton::render()
             style.Border.radius(),
             style.Background.texture());
     }
-}
-
-bool UIRadioButton::create(std::string_view _ID, bool* _Checked)
-{
-    render_setup_button_style();
-
-    if(controller()->begin_node<UIRadioButton>(_ID))
-    {
-        UIRadioButton* widget = controller()->rendering_stack_top<UIRadioButton>();
-        widget->Checked  = _Checked;
-        widget->Settings = UINodeSettings_None;
-        controller()->end_node<UIRadioButton>();
-        return widget->Checked != nullptr && *widget->Checked;
-    }
-
-    return false;
 }
 
 // UISliderButton
@@ -477,22 +439,6 @@ void UISliderButton::render()
             style.Border.radius(),
             style.Background.texture());
     }
-}
-
-bool UISliderButton::create(std::string_view _ID, bool* _Checked)
-{
-    render_setup_button_style();
-
-    if(controller()->begin_node<UISliderButton>(_ID))
-    {
-        UISliderButton* widget = controller()->rendering_stack_top<UISliderButton>();
-        widget->Checked  = _Checked;
-        widget->Settings = UINodeSettings_None;
-        controller()->end_node<UISliderButton>();
-        return widget->Checked != nullptr && *widget->Checked;
-    }
-
-    return false;
 }
 
 // UIProgressBarDefault
@@ -832,17 +778,71 @@ bool Frenchie::Application::GUI::push_button(const std::string_view _ID, const s
 
 bool Frenchie::Application::GUI::check_box(const std::string_view _ID, bool* _Checked)
 {
-    return UICheckBox::create(_ID, _Checked);
+    render_setup_button_style();
+
+    if(controller()->begin_node<UICheckBox>(_ID))
+    {
+        UICheckBox* widget = controller()->rendering_stack_top<UICheckBox>();
+        widget->Checked  = _Checked;
+        widget->Settings = UINodeSettings_None;
+        controller()->end_node<UICheckBox>();
+
+        if(is_current_node_mouse_clicked(widget))
+        {
+            if(widget->Checked != nullptr)
+                *widget->Checked = !(*widget->Checked);
+        }
+        
+        return widget->Checked != nullptr && *widget->Checked;
+    }
+
+    return false;
 }
 
 bool Frenchie::Application::GUI::radio_button(const std::string_view _ID, bool* _Checked)
 {
-    return UIRadioButton::create(_ID, _Checked);
+    render_setup_button_style();
+
+    if(controller()->begin_node<UIRadioButton>(_ID))
+    {
+        UIRadioButton* widget = controller()->rendering_stack_top<UIRadioButton>();
+        widget->Checked  = _Checked;
+        widget->Settings = UINodeSettings_None;
+        controller()->end_node<UIRadioButton>();
+
+        if(is_current_node_mouse_clicked(widget))
+        {
+            if(widget->Checked != nullptr)
+                *widget->Checked = !(*widget->Checked);
+        }
+        
+        return widget->Checked != nullptr && *widget->Checked;
+    }
+
+    return false;
 }
 
 bool Frenchie::Application::GUI::slider_button(const std::string_view _ID, bool* _Checked)
 {
-    return UISliderButton::create(_ID, _Checked);
+    render_setup_button_style();
+
+    if(controller()->begin_node<UISliderButton>(_ID))
+    {
+        UISliderButton* widget = controller()->rendering_stack_top<UISliderButton>();
+        widget->Checked  = _Checked;
+        widget->Settings = UINodeSettings_None;
+        controller()->end_node<UISliderButton>();
+
+        if(is_current_node_mouse_clicked(widget))
+        {
+            if(widget->Checked != nullptr)
+                *widget->Checked = !(*widget->Checked);
+        }
+        
+        return widget->Checked != nullptr && *widget->Checked;
+    }
+
+    return false;
 }
 
 

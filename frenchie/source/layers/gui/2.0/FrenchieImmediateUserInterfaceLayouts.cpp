@@ -776,13 +776,9 @@ public:
         if((Config & UIInputStringSettings_ReturnTrueOnEnter))
         {
             if(!Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter))
-            {
                 Edited   = false;
-            }
             else
-            {
                 Selected = false;
-            }
         }
         else if(!(Config & UIInputStringSettings_ReturnTrueOnEdit))
         {
@@ -866,7 +862,10 @@ public:
                 }
 
                 if(Selected && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+                {
+                    std::cout << "I AM HERE !!! \n";
                     Cursor.set_right(CursorRenderingData.HoveredSymbolUtf8CursorPosition.value(), *TextRef);
+                }
             }
 
             if(Config & UIInputStringSettings_NoSelection)
@@ -1308,7 +1307,7 @@ public:
             widget->TextRef  = _Input;
             
             if(Multiline)
-                widget->Config = _Settings & ~(UIInputStringSettings_Password);
+                widget->Config = _Settings & ~(UIInputStringSettings_Password | UIInputStringSettings_ReturnTrueOnEnter);
             else
                 widget->Config = _Settings;
             
@@ -1351,7 +1350,7 @@ public:
 
     virtual void events() override
     {
-        if(Value == nullptr)
+        if(Value == nullptr || (Config & UIInputScalarSettings_NoInput))
             return;
 
         Events |= UINodeEvents_Other;
@@ -1380,8 +1379,8 @@ public:
             if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
             {
                 Pressed = false;
+                changed = false;
                 *Value  = gs_clamp(Frenchie::Core::String::from_string<Type>(EditText), Minimum, Maximum);
-                changed = true;
             }
         }
         else
@@ -1408,8 +1407,8 @@ public:
             widget->Delta      = _Delta;
             widget->IdleFormat = _IdleFormat;
             widget->EditFormat = _EditFormat;
-            widget->Settings   = UINodeSettings_Selectable;
-            widget->Config    |= _Settings | UIInputStringSettings_StopEditOnEscape;
+            widget->Settings   = UINodeSettings_Selectable | UIInputStringSettings_StopEditOnEscape;
+            widget->Config     = _Settings;
             controller()->end_node<UIInputScalar<Type>>();
             return widget->Edited;
         }
@@ -2822,7 +2821,7 @@ bool Frenchie::Application::GUI::begin_window(const std::string_view _ID, const 
 
     if(controller()->begin_node<UIWindow>(_ID, _Settings | UINodeSettings_Singletone))
     {
-        render_setup_button_style();
+        render_setup_layout_style();
 
         if(controller()->begin_node<UIWindowHeader>(next_id("Header"), _Settings))
         {
@@ -3039,8 +3038,6 @@ bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID, const st
             if(auto menu = dynamic_cast<UIPopup*>(scope); menu != nullptr && !menu->Shown)
                 gone = true;
         }
-
-        //bool hovered = is_current_node_mouse_hovered(controller()->rendered_stack_top());
 
         bool hovered = is_current_node_mouse_clicked(controller()->rendered_stack_top());
 
@@ -3291,7 +3288,15 @@ bool Frenchie::Application::GUI::menu_action(const std::string_view _ID, const s
         UIPopupAction* widget = controller()->rendering_stack_top<UIPopupAction>();
         widget->Label = controller()->absorb_text(_Label);
         controller()->end_node<UIPopupAction>();
-        return is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked();
+        
+        if(bool clicked = is_current_node_mouse_hovered(widget) && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked(); clicked)
+        {
+            widget->Events = UINodeEvents_None;
+            widget->Hover  = UINodeHover_None;
+            return true;
+        }
+        
+        return false;
     }
 
     return false;
@@ -3597,8 +3602,6 @@ void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_colo
             const gs_vec2f cursorPosition  = controller()->renderer()->get_cursor_postion();
             const gs_vec2f cursorDragDelta = Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta();
 
-            Events |= UINodeEvents_Other;
-
             // stop catching
             if(!mouseDown)
             {
@@ -3619,6 +3622,7 @@ void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_colo
                 PaletteBoxSliderPosition = gs_clamp(PaletteBoxSliderPreviousPosition + (cursorDragDelta / PaletteBox.size() / 0.9f).y, 0.f, 1.f);
                 PaletteBoxSliderIsMoving = true;
                 Edited                   = true;
+                Events                  |= UINodeEvents_Other;
                 return;
             }
 
@@ -3634,6 +3638,7 @@ void Frenchie::Application::GUI::color_picker_rgba(std::string_view _ID, gs_colo
                 GradientBoxSliderPosition = gs_clamp(GradientBoxSliderPreviousPosition + cursorDragDelta / GradientBox.size() / 0.9f, gs_vec2f(0.f, 0.f), gs_vec2f(1.f, 1.f));
                 GradientBoxSliderIsMoving = true;
                 Edited                    = true;
+                Events                   |= UINodeEvents_Other;
                 return;
             }
         }
@@ -3851,7 +3856,6 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
             float h = (float)gs_vector_argument(EllipseSliderPosition);
             if(h < 0.f) h += (float)PI2;
 
-            gs_color transparency = 255;
             gs_color brightness   = 255;
             gs_color saturation   = (gs_color)(s * 255.f);
             gs_color hue          = (gs_color)(h / PI2 * 255.f);
@@ -3912,8 +3916,6 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
             const gs_vec2f cursorPosition  = controller()->renderer()->get_cursor_postion();
             const gs_vec2f cursorDragDelta = Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta();
 
-            Events |= UINodeEvents_Other;
-
             if(!mouseDown)
             {
                 EllipseSliderIsMoving = false;
@@ -3934,6 +3936,7 @@ void Frenchie::Application::GUI::color_picker_hsva(std::string_view _ID, gs_colo
                 EllipseSliderPosition = gs_vector_normalize(radiusVector) * gs_clamp((float)gs_vector_length(radiusVector), 0.f, 1.f);
                 EllipseSliderIsMoving = true;
                 Edited                = true;
+                Events               |= UINodeEvents_Other;
                 return;
             }
         }

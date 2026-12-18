@@ -15,12 +15,11 @@ void UIEventsSystem::execute()
     set_hovered(hoveredNode);
 
     // select hovered node on click
-    if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-        controller()->foreach_node([&](UINode* _Node){_Node->Selected = false;});
-
     if( Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() ||
         Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_double_clicked())
-    {            
+    {
+        controller()->foreach_node([&](UINode* _Node){_Node->Selected = false;});
+
         if(hoveredNode != nullptr && (hoveredNode->Settings & UINodeSettings_Selectable))
         {
             hoveredNode->Selected =
@@ -148,13 +147,8 @@ UILayoutSystem::~UILayoutSystem(){}
 
 void UILayoutSystem::execute()
 {
-    controller()->foreach_node_of(
-        nullptr,
-        [this](UINode* _Node){layout (_Node);});
-
-    controller()->foreach_node_of(
-        nullptr,
-        [this](UINode* _Node){measure(_Node);});
+    controller()->foreach_node_of(nullptr, [this](UINode* _Node){layout (_Node);});
+    controller()->foreach_node_of(nullptr, [this](UINode* _Node){measure(_Node);});
 }
 
 void UILayoutSystem::measure(UINode* _Node)
