@@ -15,8 +15,7 @@ public:
         // find hovered node
         controller()->foreach_node([&](UINode* _Node){_Node->Hover = UINodeHover_None;});
         UINode* hoveredNode = find_hovered_node();
-        if(hoveredNode != nullptr)
-            hoveredNode->Hover = UINodeHover_Hovered;
+        set_hovered(hoveredNode);
 
         // select hovered node on click
         if(Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
@@ -46,7 +45,7 @@ public:
         }
 
         // check if anything already catches events
-        if(([]()->bool
+        if(([this]()->bool
         {
             UINode* eventsCatcher = nullptr;
 
@@ -60,6 +59,7 @@ public:
             if(eventsCatcher == nullptr)
                 return false;
 
+            set_hovered(eventsCatcher);
             eventsCatcher->events();
 
             return true;
@@ -71,15 +71,10 @@ public:
         // catch events of a hovered node
         if(UINode* eventsCatcher = hoveredNode != nullptr ? hoveredNode : find_selected_node(); eventsCatcher != nullptr)
         {
-            // reset all
-            controller()->foreach_node([&](UINode* _Node)
-            {
-                _Node->Hover  = UINodeHover_None;
-                _Node->Events = UINodeEvents_None;
-            });
+            controller()->foreach_node([&](UINode* _Node){_Node->Events = UINodeEvents_None;});
 
             // setup new hover
-            eventsCatcher->Hover = UINodeHover_Hovered;
+            set_hovered(eventsCatcher);
             eventsCatcher->events();
 
             // pass focus
@@ -102,6 +97,15 @@ public:
     }
 
 private:
+
+    void set_hovered(UINode* _Node)
+    {
+        if(_Node == nullptr)
+            return;
+            
+        controller()->foreach_node([&](UINode* _Node){_Node->Hover = UINodeHover_None;});
+        _Node->Hover = UINodeHover_Hovered;
+    }
 
     UINode* find_hovered_node()
     {
