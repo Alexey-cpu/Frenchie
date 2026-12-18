@@ -71,6 +71,53 @@ namespace Frenchie
                 float Offset   {0.f};
                 float Viewport {0.f};
             };
+        
+            void render_close_button(UINode* _Target, const gs_2d_boxf& _ButtonBox)
+            {
+                if(_Target == nullptr)
+                    return;
+
+                const auto styles  = controller()->skin().buttons();
+                const bool hovered = _ButtonBox.contains(controller()->renderer()->get_cursor_postion());
+                const bool pressed = hovered && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down();
+
+                auto buttonStyle = pressed ? styles.PressedStyle
+                    : hovered ? styles.HoveredStyle
+                            : styles.NormalStyle;
+
+                // border
+                controller()->renderer()->push_rectangle_filled(
+                    _ButtonBox.Min,
+                    _ButtonBox.Max,
+                    buttonStyle.Border.color(),
+                    controller()->renderer()->calculate_transform_matrix((float)_Target->depth()),
+                    buttonStyle.Border.radius());
+
+                // background
+                controller()->renderer()->push_rectangle_filled(
+                    _ButtonBox.Min + 1.f,
+                    _ButtonBox.Max - 1.f,
+                    buttonStyle.Background.color(),
+                    controller()->renderer()->calculate_transform_matrix((float)_Target->depth()),
+                    buttonStyle.Border.radius(),
+                    buttonStyle.Background.texture());
+                
+                gs_vec2f lineVector = _ButtonBox.size() * 0.25f;
+                        
+                controller()->renderer()->push_line(
+                    _ButtonBox.center() + gs_vec2f(-lineVector.x, -lineVector.y),
+                    _ButtonBox.center() + gs_vec2f(+lineVector.x, +lineVector.y),
+                    1.f,
+                    buttonStyle.Font.color(),
+                    controller()->renderer()->calculate_transform_matrix((float)_Target->depth()));
+
+                controller()->renderer()->push_line(
+                    _ButtonBox.center() + gs_vec2f(+lineVector.x, -lineVector.y),
+                    _ButtonBox.center() + gs_vec2f(-lineVector.x, +lineVector.y),
+                    1.f,
+                    buttonStyle.Font.color(),
+                    controller()->renderer()->calculate_transform_matrix((float)_Target->depth()));
+            }
         }
     }
 }
@@ -170,116 +217,10 @@ public:
 class UITabHeader final : public UINode
 {
 public:
-    explicit UITabHeader(std::string_view _ID) : UINode(_ID){}
-    virtual ~UITabHeader(){}
-
-    virtual void layout() override
-    {
-        std::string_view text            = controller()->request_text(Label);
-        UIStyle          textStyle       = render_request_node_style(this);
-        gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
-        float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
-
-        MinimumSize       = gs_vec2f(gs_min(gs_max(textBoundingBox.width() + textLineHeight, MinimumSize.x), 128.f), gs_max(textLineHeight, textBoundingBox.height()));
-        MaximumSize       = gs_vec2f(gs_min(gs_max(textBoundingBox.width() + textLineHeight, MaximumSize.x), 128.f), gs_max(textLineHeight, textBoundingBox.height()));
-        State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
-    
-        float buttonSize = textLineHeight * 0.5f;
-
-        ButtonBox = gs_2d_boxf(
-            gs_vec2f(State.BoundingBox.Max.x - (buttonSize  + gs_max(textStyle.Border.width() * 2.f, 4.f)), State.BoundingBox.center().y - buttonSize * 0.5f),
-            gs_vec2f(State.BoundingBox.Max.x - gs_max(textStyle.Border.width() * 2.f, 4.f), State.BoundingBox.center().y + buttonSize * 0.5f));
-    }
-
-    virtual void render() override
-    {
-        const UIStyle style = Active ? PressedStyle : render_request_node_style(this);
-
-        // border
-        {
-            gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
-            gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
-            float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
-            controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
-            controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
-
-        // background
-        {
-            gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - gs_vec2f(style.Border.width(), 0.f));
-
-            gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
-            gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
-            float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
-            controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
-            controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
-
-        // label
-        const std::string_view label        = controller()->request_text(Label);
-        const gs_2d_boxf       labelBounds  = controller()->renderer()->calculate_bounding_box(label.begin(), label.end(), style.Font.size(), style.Font.font());
-        const float            labelPadding = style.Font.size() * 0.5f;
-        const float            labelRight   = Opened != nullptr ? ButtonBox.Min.x : State.BoundingBox.Max.x;
-
-        controller()->renderer()->push_text_wrapped(
-            gs_vec2f(
-                State.BoundingBox.Min.x + labelPadding,
-                State.BoundingBox.center().y - labelBounds.height() * 0.5f),
-            label.begin(),
-            label.end(),
-            gs_2d_boxf(
-                State.BoundingBox.Min + style.Border.width(),
-                gs_vec2f(labelRight - labelPadding, State.BoundingBox.Max.y - style.Border.width())),
-            style.Font.size(),
-            style.Font.color(),
-            controller()->renderer()->calculate_transform_matrix((float)depth()),
-            style.Font.font());
-
-        // close button
-        if(Opened != nullptr)
-        {
-            const auto styles = controller()->skin().buttons();
-            const bool hovered = ButtonBox.contains(controller()->renderer()->get_cursor_postion());
-            const bool pressed = hovered && Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down();
-
-            auto buttonStyle = pressed ? styles.PressedStyle
-                : hovered ? styles.HoveredStyle
-                        : styles.NormalStyle;
-
-            // border
-            controller()->renderer()->push_rectangle_filled(
-                ButtonBox.Min,
-                ButtonBox.Max,
-                buttonStyle.Border.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()),
-                buttonStyle.Border.radius());
-
-            // background
-            controller()->renderer()->push_rectangle_filled(
-                ButtonBox.Min + 1.f,
-                ButtonBox.Max - 1.f,
-                buttonStyle.Background.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()),
-                buttonStyle.Border.radius(),
-                buttonStyle.Background.texture());
-            
-            gs_vec2f lineVector = ButtonBox.size() * 0.25f;
-                    
-            controller()->renderer()->push_line(
-                ButtonBox.center() + gs_vec2f(-lineVector.x, -lineVector.y),
-                ButtonBox.center() + gs_vec2f(+lineVector.x, +lineVector.y),
-                1.f,
-                buttonStyle.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()));
-
-            controller()->renderer()->push_line(
-                ButtonBox.center() + gs_vec2f(+lineVector.x, -lineVector.y),
-                ButtonBox.center() + gs_vec2f(-lineVector.x, +lineVector.y),
-                1.f,
-                buttonStyle.Font.color(),
-                controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
-    }
+    explicit UITabHeader(std::string_view _ID);
+    virtual ~UITabHeader();
+    virtual void layout() override;
+    virtual void render() override;
 
     std::pair<int, int> Label;
     bool*               Opened{nullptr};
@@ -291,264 +232,23 @@ public:
 class UITabPage final : public UIPanel
 {
 public:
-    explicit UITabPage(std::string_view _ID) : UIPanel(_ID){}
-    virtual ~UITabPage(){}
-
-    virtual void render() override
-    {
-        const UIStyle style = render_request_node_style(this);
-
-        // border
-        {
-            gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
-            gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
-            float    radius[] = {0.f, 0.f, style.Border.radius(), style.Border.radius()};
-            controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
-            controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
-
-        // background
-        {
-            gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - style.Border.width());
-
-            gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
-            gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
-            float    radius[] = {0.f, 0.f, style.Border.radius(), style.Border.radius()};
-            controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
-            controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
-        }
-    }
+    explicit UITabPage(std::string_view _ID);
+    virtual ~UITabPage();
+    virtual void render() override;
 };
 
 // UITabs
 class UITabs final : public UINode
 {
 public:
-    explicit UITabs(std::string_view _ID) : UINode(_ID){}
-    virtual ~UITabs(){}
-
-    virtual void layout() override
-    {
-        HeadersBox = gs_2d_boxf(
-            State.BoundingBox.Min,
-            gs_vec2f(
-                State.BoundingBox.Max.x,
-                State.BoundingBox.Min.y + compute_text_line_height(
-                    get_maximum_border_width(),
-                    get_maximum_border_radius(),
-                    get_maximum_font_size())));
-
-        PagesBox  = gs_2d_boxf(
-            gs_vec2f(State.BoundingBox.Min.x, HeadersBox.Max.y),
-            State.BoundingBox.Max);
-
-        // align headers widths
-        float maximummWidth = 0.f;
-
-        controller()->foreach_node_of(this, [&](UINode* _Node)
-        {
-            if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr)
-            {
-                header->layout();
-                maximummWidth = gs_max(maximummWidth, header->State.BoundingBox.width());
-            }
-        });
-
-        std::optional<gs_2d_boxf> headersBox;
-
-        controller()->foreach_node_of(this, [&](UINode* _Node)
-        {
-            if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr)
-            {
-                if(ActiveTab == nullptr)
-                    ActiveTab = _Node;
-
-                header->MinimumSize = gs_vec2f(maximummWidth, header->MinimumSize.y);
-                header->MaximumSize = header->MinimumSize;
-
-                header->State.BoundingBox = gs_2d_boxf(
-                    header->State.BoundingBox.Min,
-                    header->State.BoundingBox.Min + gs_clamp(header->State.BoundingBox.size(), header->MinimumSize, header->MaximumSize));
-
-                if(!headersBox.has_value())
-                {
-                    headersBox = header->State.BoundingBox;
-                }
-                else
-                {
-                    headersBox = gs_2d_boxf(
-                        headersBox.value().Min,
-                        headersBox.value().Max,
-                        header->State.BoundingBox.Min, header->State.BoundingBox.Max);
-                }
-            }
-        });
-
-        // layout scrollbars
-        UIStyle style       = render_request_node_style(this);
-        float   scrollWidth = style.Border.radius() * 0.5f;
-
-        // calculate horizontal scroll
-        HorizontalScroll.setup(HeadersBox.width(), headersBox.has_value() ? headersBox.value().width() : 0.f);
-
-        HorizontalScrollBar = gs_2d_boxf(
-                gs_vec2f(HeadersBox.Min.x, HeadersBox.Max.y - scrollWidth),
-                gs_vec2f(HeadersBox.Max.x, HeadersBox.Max.y));
-
-        float horizontalScrollBarSliderWidth = gs_max(HorizontalScroll.get_slider_size(), scrollWidth);
-
-        gs_vec2f horizontalScrollBarSliderPosition = gs_clamp(
-            HorizontalScrollBar.Min + gs_vec2f(HorizontalScroll.get_slider_offset(), 0.f),
-            HorizontalScrollBar.Min,
-            HorizontalScrollBar.Max - gs_vec2f(horizontalScrollBarSliderWidth, 0.f));
-
-        HorizontalScrollBarSlider = gs_2d_boxf(
-            horizontalScrollBarSliderPosition,
-            horizontalScrollBarSliderPosition + gs_vec2f(horizontalScrollBarSliderWidth, HorizontalScrollBar.height()))
-            .clip_with(HeadersBox);
-
-        if(!HorizontalScroll.is_scrollable())
-            HorizontalScroll.set_slider_offset(0.f);
-
-        // layout headers and pages
-        gs_vec2f headerPosition = HeadersBox.Min + gs_vec2f(-HorizontalScroll.get_slider_position(), 0.f);
-
-        controller()->foreach_node_of(this, [&](UINode* _Node)
-        {
-            // TODO: layout headers as scroll area
-            if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr)
-            {
-                if(ActiveTab == nullptr)
-                    ActiveTab = _Node;
-
-                header->State.BoundingBox = gs_2d_boxf(
-                    headerPosition,
-                    headerPosition + header->State.BoundingBox.size());
-
-                header->State.BoundingBox = gs_2d_boxf(
-                    header->State.BoundingBox.Min,
-                    header->State.BoundingBox.Min + gs_clamp(header->State.BoundingBox.size(), header->MinimumSize, header->MaximumSize));
-
-                headerPosition = gs_vec2f(headerPosition.x + header->State.BoundingBox.width(), headerPosition.y);
-            }
-
-            if(auto page = dynamic_cast<UITabPage*>(_Node); page != nullptr)
-            {
-                page->State.BoundingBox = PagesBox;
-                page->State.BoundingBox = gs_2d_boxf(
-                    page->State.BoundingBox.Min,
-                    page->State.BoundingBox.Min + gs_clamp(page->State.BoundingBox.size(), page->MinimumSize, page->MaximumSize));
-            }
-        });
-    }
-
-    void gizmos()
-    {
-        // render default gizmos
-        UINode::gizmos();
-
-        if(Hover == UINodeHover_None)
-            return;
-
-        if(node_events_if_wants_move_event(this, Events) || node_events_if_wants_resize_event(this, Events))
-            return;
-
-        // render scrollbars        
-        UIStyle style = render_request_node_style(this);
-
-        // render horizontal scrollbar
-        if(
-            HorizontalScroll.is_scrollable() &&
-            (HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) || HorizontalScrollBarSliderMoves))
-        {
-            // scrool bar
-            controller()->renderer()->push_rectangle_filled(
-                HorizontalScrollBar.Min,
-                HorizontalScrollBar.Max,
-                style.Border.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());  
-
-            controller()->renderer()->push_rectangle_filled(
-                HorizontalScrollBar.Min + style.Border.width(),
-                HorizontalScrollBar.Max - style.Border.width(),
-                style.Background.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());
-
-            // scroll bar slider
-            controller()->renderer()->push_rectangle_filled(
-                HorizontalScrollBarSlider.Min,
-                HorizontalScrollBarSlider.Max,
-                style.Border.color(),
-                controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
-                style.Border.radius());
-            
-            return;
-        }
-    }
-
-    void events()
-    {
-        // catch resize event
-        if(!HorizontalScrollBarSliderMoves)
-        {
-            if(auto resize = node_events_catch_resize_event(this); node_events_if_wants_resize_event(resize.Node, resize.Events))
-            {
-                node_events_process_resize_event(resize.Node, resize.Events);
-                return;
-            }
-        }
-
-        // catch horizontal scroll bar events
-        if(HorizontalScroll.is_scrollable())
-        {
-            // scroll by slider
-            if(HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) && 
-                Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
-            {
-                HorizontalScrollBarSliderMoves  = true;
-
-                HorizontalScroll.set_slider_offset(
-                    controller()->renderer()->get_cursor_postion().x -
-                    HorizontalScrollBar.Min.x -
-                    HorizontalScrollBarSlider.width() * 0.5f);
-
-                HorizontalScrollBarSliderPreviousOffset = HorizontalScroll.get_slider_offset();
-            }
-
-            if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
-                HorizontalScrollBarSliderMoves = false;
-
-            if(HorizontalScrollBarSliderMoves)
-            {
-                HorizontalScroll.set_slider_offset(
-                    HorizontalScrollBarSliderPreviousOffset +
-                    Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
-                return;
-            }
-        }
-
-        UINode::events();
-    }
-
-    bool intercept()
-    {
-        if(HorizontalScroll.is_scrollable() && HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()))
-            return true;
-
-        return HorizontalScrollBarSliderMoves;
-    }
-
-    void select_tab(UINode* _Header)
-    {
-        ActiveTab = _Header;
-    }
-
-    bool is_tab_active(const UINode* _Header) const
-    {
-        return ActiveTab == _Header;
-    }
+    explicit UITabs(std::string_view _ID);
+    virtual ~UITabs();
+    virtual void layout() override;
+    virtual void gizmos() override;
+    virtual void events() override;
+    virtual bool intercept() override;
+    void select_tab(UINode* _Header);
+    bool is_tab_active(const UINode* _Header) const;
 
 private:
     gs_2d_boxf HeadersBox;
@@ -798,6 +498,8 @@ public:
 
     virtual void measure () override
     {
+        Edited = (Events != UINodeEvents_None) && Edited;
+
         // measure self
         UIScrollArea::measure();
 
@@ -1020,6 +722,8 @@ public:
 
     virtual void events () override
     {
+        Events |= UINodeEvents_Other;
+
         if(catch_textual_events())
         {
             adjust_scroll_bar();
@@ -1257,9 +961,6 @@ public:
                 verticalOverflow * VerticalScroll.get_slider_offset_ratio());
             return;
         }
-
-        std::cout << "adjust: " << cursorPosition.x << "\t" << paddingBox.Max.x << "\n";
-
         const float horizontalOverflow =
             cursorPosition.x < paddingBox.Min.x ? cursorPosition.x - paddingBox.Min.x :
             cursorPosition.x > paddingBox.Max.x ? cursorPosition.x - paddingBox.Max.x : 0.f;
@@ -1588,6 +1289,8 @@ public:
 
     virtual void measure() override
     {
+        Edited = (Events != UINodeEvents_None) && Edited;
+
         TextRef = Selected ? &EditText : &IdleText;
 
         if(!Selected && Value != nullptr)
@@ -1603,6 +1306,8 @@ public:
     {
         if(Value == nullptr)
             return;
+
+        Events |= UINodeEvents_Other;
 
         bool changed = false;
 
@@ -1658,10 +1363,8 @@ public:
             widget->EditFormat = _EditFormat;
             widget->Settings   = UINodeSettings_Selectable;
             widget->Config    |= _Settings | UIInputStringSettings_StopEditOnEscape;
-            const bool edited = widget->Edited;
-            widget->Edited = false;
             controller()->end_node<UIInputScalar<Type>>();
-            return edited;
+            return widget->Edited;
         }
 
         return false;
@@ -2314,6 +2017,333 @@ void UIGrid::layout ()
     );
 
     CellsCache = Cells;
+}
+
+// UITabHeader
+UITabHeader::UITabHeader(std::string_view _ID) : UINode(_ID){}
+UITabHeader::~UITabHeader(){}
+
+void UITabHeader::layout()
+{
+    std::string_view text            = controller()->request_text(Label);
+    UIStyle          textStyle       = render_request_node_style(this);
+    gs_2d_boxf       textBoundingBox = controller()->renderer()->calculate_bounding_box(text.begin(), text.end(), textStyle.Font.size(), textStyle.Font.font());
+    float            textLineHeight  = compute_text_line_height(get_maximum_border_width(), get_maximum_border_radius(), get_maximum_font_size());
+
+    MinimumSize       = gs_vec2f(gs_min(gs_max(textBoundingBox.width() + textLineHeight, MinimumSize.x), 128.f), gs_max(textLineHeight, textBoundingBox.height()));
+    MaximumSize       = gs_vec2f(gs_min(gs_max(textBoundingBox.width() + textLineHeight, MaximumSize.x), 128.f), gs_max(textLineHeight, textBoundingBox.height()));
+    State.BoundingBox = gs_2d_boxf(State.BoundingBox.Min, State.BoundingBox.Min + gs_clamp(textBoundingBox.size(), MinimumSize, MaximumSize));
+
+    float buttonSize = textLineHeight * 0.5f;
+
+    ButtonBox = gs_2d_boxf(
+        gs_vec2f(State.BoundingBox.Max.x - (buttonSize  + gs_max(textStyle.Border.width() * 2.f, 4.f)), State.BoundingBox.center().y - buttonSize * 0.5f),
+        gs_vec2f(State.BoundingBox.Max.x - gs_max(textStyle.Border.width() * 2.f, 4.f), State.BoundingBox.center().y + buttonSize * 0.5f));
+}
+
+void UITabHeader::render()
+{
+    const UIStyle style = Active ? PressedStyle : render_request_node_style(this);
+
+    // border
+    {
+        gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
+        gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
+        float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
+        controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+        controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+
+    // background
+    {
+        gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - gs_vec2f(style.Border.width(), 0.f));
+
+        gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
+        gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
+        float    radius[] = {style.Border.radius(), style.Border.radius(), 0.f, 0.f};
+        controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+        controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+
+    // label
+    const std::string_view label        = controller()->request_text(Label);
+    const gs_2d_boxf       labelBounds  = controller()->renderer()->calculate_bounding_box(label.begin(), label.end(), style.Font.size(), style.Font.font());
+    const float            labelPadding = style.Font.size() * 0.5f;
+    const float            labelRight   = Opened != nullptr ? ButtonBox.Min.x : State.BoundingBox.Max.x;
+
+    controller()->renderer()->push_text_wrapped(
+        gs_vec2f(
+            State.BoundingBox.Min.x + labelPadding,
+            State.BoundingBox.center().y - labelBounds.height() * 0.5f),
+        label.begin(),
+        label.end(),
+        gs_2d_boxf(
+            State.BoundingBox.Min + style.Border.width(),
+            gs_vec2f(labelRight - labelPadding, State.BoundingBox.Max.y - style.Border.width())),
+        style.Font.size(),
+        style.Font.color(),
+        controller()->renderer()->calculate_transform_matrix((float)depth()),
+        style.Font.font());
+
+    // close button
+    if(Opened != nullptr)
+        render_close_button(this, ButtonBox);
+}
+
+// UITabPage
+UITabPage::UITabPage(std::string_view _ID) : UIPanel(_ID){}
+UITabPage::~UITabPage(){}
+
+void UITabPage::render()
+{
+    const UIStyle style = render_request_node_style(this);
+
+    // border
+    {
+        gs_vec2f points[] = {State.BoundingBox.top_left(), State.BoundingBox.top_right(), State.BoundingBox.bottom_right(), State.BoundingBox.bottom_left()};
+        gs_color colors[] = {style.Border.color(), style.Border.color(), style.Border.color(), style.Border.color()};
+        float    radius[] = {0.f, 0.f, style.Border.radius(), style.Border.radius()};
+        controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+        controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+
+    // background
+    {
+        gs_2d_boxf box = gs_2d_boxf(State.BoundingBox.Min + style.Border.width(), State.BoundingBox.Max - style.Border.width());
+
+        gs_vec2f points[] = {box.top_left(), box.top_right(), box.bottom_right(), box.bottom_left()};
+        gs_color colors[] = {style.Background.color(), style.Background.color(), style.Background.color(), style.Background.color()};
+        float    radius[] = {0.f, 0.f, style.Border.radius(), style.Border.radius()};
+        controller()->renderer()->build_poly_mesh_filled_semi_rounded(points, colors, radius, 4);
+        controller()->renderer()->push_rendering_command(controller()->renderer()->calculate_transform_matrix((float)depth()));
+    }
+}
+
+// UITabs
+UITabs::UITabs(std::string_view _ID) : UINode(_ID){}
+UITabs::~UITabs(){}
+
+void UITabs::layout()
+{
+    HeadersBox = gs_2d_boxf(
+        State.BoundingBox.Min,
+        gs_vec2f(
+            State.BoundingBox.Max.x,
+            State.BoundingBox.Min.y + compute_text_line_height(
+                get_maximum_border_width(),
+                get_maximum_border_radius(),
+                get_maximum_font_size())));
+
+    PagesBox  = gs_2d_boxf(
+        gs_vec2f(State.BoundingBox.Min.x, HeadersBox.Max.y),
+        State.BoundingBox.Max);
+
+    // align headers widths
+    float maximummWidth = 0.f;
+
+    controller()->foreach_node_of(this, [&](UINode* _Node)
+    {
+        if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr)
+        {
+            header->layout();
+            maximummWidth = gs_max(maximummWidth, header->State.BoundingBox.width());
+        }
+    });
+
+    std::optional<gs_2d_boxf> headersBox;
+
+    controller()->foreach_node_of(this, [&](UINode* _Node)
+    {
+        if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr)
+        {
+            if(ActiveTab == nullptr)
+                ActiveTab = _Node;
+
+            header->MinimumSize = gs_vec2f(maximummWidth, header->MinimumSize.y);
+            header->MaximumSize = header->MinimumSize;
+
+            header->State.BoundingBox = gs_2d_boxf(
+                header->State.BoundingBox.Min,
+                header->State.BoundingBox.Min + gs_clamp(header->State.BoundingBox.size(), header->MinimumSize, header->MaximumSize));
+
+            if(!headersBox.has_value())
+            {
+                headersBox = header->State.BoundingBox;
+            }
+            else
+            {
+                headersBox = gs_2d_boxf(
+                    headersBox.value().Min,
+                    headersBox.value().Max,
+                    header->State.BoundingBox.Min, header->State.BoundingBox.Max);
+            }
+        }
+    });
+
+    // layout scrollbars
+    UIStyle style       = render_request_node_style(this);
+    float   scrollWidth = style.Border.radius() * 0.5f;
+
+    // calculate horizontal scroll
+    HorizontalScroll.setup(HeadersBox.width(), headersBox.has_value() ? headersBox.value().width() : 0.f);
+
+    HorizontalScrollBar = gs_2d_boxf(
+            gs_vec2f(HeadersBox.Min.x, HeadersBox.Max.y - scrollWidth),
+            gs_vec2f(HeadersBox.Max.x, HeadersBox.Max.y));
+
+    float horizontalScrollBarSliderWidth = gs_max(HorizontalScroll.get_slider_size(), scrollWidth);
+
+    gs_vec2f horizontalScrollBarSliderPosition = gs_clamp(
+        HorizontalScrollBar.Min + gs_vec2f(HorizontalScroll.get_slider_offset(), 0.f),
+        HorizontalScrollBar.Min,
+        HorizontalScrollBar.Max - gs_vec2f(horizontalScrollBarSliderWidth, 0.f));
+
+    HorizontalScrollBarSlider = gs_2d_boxf(
+        horizontalScrollBarSliderPosition,
+        horizontalScrollBarSliderPosition + gs_vec2f(horizontalScrollBarSliderWidth, HorizontalScrollBar.height()))
+        .clip_with(HeadersBox);
+
+    if(!HorizontalScroll.is_scrollable())
+        HorizontalScroll.set_slider_offset(0.f);
+
+    // layout headers and pages
+    gs_vec2f headerPosition = HeadersBox.Min + gs_vec2f(-HorizontalScroll.get_slider_position(), 0.f);
+
+    controller()->foreach_node_of(this, [&](UINode* _Node)
+    {
+        // TODO: layout headers as scroll area
+        if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr)
+        {
+            if(ActiveTab == nullptr)
+                ActiveTab = _Node;
+
+            header->State.BoundingBox = gs_2d_boxf(
+                headerPosition,
+                headerPosition + header->State.BoundingBox.size());
+
+            header->State.BoundingBox = gs_2d_boxf(
+                header->State.BoundingBox.Min,
+                header->State.BoundingBox.Min + gs_clamp(header->State.BoundingBox.size(), header->MinimumSize, header->MaximumSize));
+
+            headerPosition = gs_vec2f(headerPosition.x + header->State.BoundingBox.width(), headerPosition.y);
+        }
+
+        if(auto page = dynamic_cast<UITabPage*>(_Node); page != nullptr)
+        {
+            page->State.BoundingBox = PagesBox;
+            page->State.BoundingBox = gs_2d_boxf(
+                page->State.BoundingBox.Min,
+                page->State.BoundingBox.Min + gs_clamp(page->State.BoundingBox.size(), page->MinimumSize, page->MaximumSize));
+        }
+    });
+}
+
+void UITabs::gizmos()
+{
+    // render default gizmos
+    UINode::gizmos();
+
+    if(Hover == UINodeHover_None)
+        return;
+
+    if(node_events_if_wants_move_event(this, Events) || node_events_if_wants_resize_event(this, Events))
+        return;
+
+    // render scrollbars        
+    UIStyle style = render_request_node_style(this);
+
+    // render horizontal scrollbar
+    if(
+        HorizontalScroll.is_scrollable() &&
+        (HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) || HorizontalScrollBarSliderMoves))
+    {
+        // scrool bar
+        controller()->renderer()->push_rectangle_filled(
+            HorizontalScrollBar.Min,
+            HorizontalScrollBar.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
+            style.Border.radius());  
+
+        controller()->renderer()->push_rectangle_filled(
+            HorizontalScrollBar.Min + style.Border.width(),
+            HorizontalScrollBar.Max - style.Border.width(),
+            style.Background.color(),
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
+            style.Border.radius());
+
+        // scroll bar slider
+        controller()->renderer()->push_rectangle_filled(
+            HorizontalScrollBarSlider.Min,
+            HorizontalScrollBarSlider.Max,
+            style.Border.color(),
+            controller()->renderer()->calculate_transform_matrix((float)State.GizmoDepth++),
+            style.Border.radius());
+        
+        return;
+    }
+}
+
+void UITabs::events()
+{
+    // catch resize event
+    if(!HorizontalScrollBarSliderMoves)
+    {
+        if(auto resize = node_events_catch_resize_event(this); node_events_if_wants_resize_event(resize.Node, resize.Events))
+        {
+            node_events_process_resize_event(resize.Node, resize.Events);
+            return;
+        }
+    }
+
+    // catch horizontal scroll bar events
+    if(HorizontalScroll.is_scrollable())
+    {
+        // scroll by slider
+        if(HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()) && 
+            Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed())
+        {
+            HorizontalScrollBarSliderMoves  = true;
+
+            HorizontalScroll.set_slider_offset(
+                controller()->renderer()->get_cursor_postion().x -
+                HorizontalScrollBar.Min.x -
+                HorizontalScrollBarSlider.width() * 0.5f);
+
+            HorizontalScrollBarSliderPreviousOffset = HorizontalScroll.get_slider_offset();
+        }
+
+        if(!Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_down())
+            HorizontalScrollBarSliderMoves = false;
+
+        if(HorizontalScrollBarSliderMoves)
+        {
+            HorizontalScroll.set_slider_offset(
+                HorizontalScrollBarSliderPreviousOffset +
+                Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta().x);
+            return;
+        }
+    }
+
+    UINode::events();
+}
+
+bool UITabs::intercept()
+{
+    if(HorizontalScroll.is_scrollable() && HorizontalScrollBar.contains(controller()->renderer()->get_cursor_postion()))
+        return true;
+
+    return HorizontalScrollBarSliderMoves;
+}
+
+void UITabs::select_tab(UINode* _Header)
+{
+    ActiveTab = _Header;
+}
+
+bool UITabs::is_tab_active(const UINode* _Header) const
+{
+    return ActiveTab == _Header;
 }
 
 // UIPopup
