@@ -137,6 +137,7 @@ public:
                     Frenchie::Application::App::push_layer<Frenchie2DemoTabs>();
 
                 if(GUI::menu_action(GUI::next_id("Tree"), "Tree")){}
+
                 if(GUI::menu_action(GUI::next_id("Style"), "Style")){}
 
                 GUI::end_menu();
