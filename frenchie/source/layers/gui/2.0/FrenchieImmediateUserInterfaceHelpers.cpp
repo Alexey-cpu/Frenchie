@@ -59,7 +59,6 @@ public:
             if(eventsCatcher == nullptr)
                 return false;
 
-            set_hovered(eventsCatcher);
             eventsCatcher->events();
 
             return true;
