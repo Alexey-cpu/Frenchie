@@ -775,8 +775,7 @@ public:
 
         if((Config & UIInputStringSettings_ReturnTrueOnEnter))
         {
-            if(!Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(
-                Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter))
+            if(!Frenchie::Application::ApplicationPlatformBackend::is_key_pressed(Frenchie::Application::ApplicationPlatformBackendKey::ApplicationPlatformBackendKey_Enter))
             {
                 Edited   = false;
             }
@@ -3036,7 +3035,9 @@ bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID, const st
                 gone = true;
         }
 
-        bool hovered = is_current_node_mouse_hovered(controller()->rendered_stack_top());
+        //bool hovered = is_current_node_mouse_hovered(controller()->rendered_stack_top());
+
+        bool hovered = is_current_node_mouse_clicked(controller()->rendered_stack_top());
 
         if(popup && hovered)
         {
@@ -3051,8 +3052,9 @@ bool Frenchie::Application::GUI::begin_menu(const std::string_view _ID, const st
         if(begin_popup(
             _ID,
               hovered,
-              (Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_clicked() &&
-               gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f) || 
+              (Frenchie::Application::ApplicationPlatformBackend::is_mouse_button_pressed() &&
+                !is_current_node_mouse_hovered(controller()->rendered_stack_top()) &&
+                gs_vector_length(Frenchie::Application::ApplicationPlatformBackend::get_window_cursor_dragdelta()) < 8.f) || 
                gone,
               UINodeSettings_ResizeToContentHorizontally
             | UINodeSettings_ScrollableByWheel
