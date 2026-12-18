@@ -248,6 +248,8 @@ public:
     virtual void gizmos() override;
     virtual void events() override;
     virtual bool intercept() override;
+    virtual void save() override;
+    virtual void load() override;
     virtual gs_2d_boxf get_clipping_box() const override;
     void select_tab(UINode* _Header);
     bool is_tab_active(const UINode* _Header) const;
@@ -295,6 +297,8 @@ public:
     explicit UIWindow(std::string_view _ID);
     virtual ~UIWindow();
     virtual void layout() override;
+    virtual void save() override;
+    virtual void load() override;
 private:
     gs_2d_boxf HeadersBox;
     gs_2d_boxf PagesBox;
@@ -2380,6 +2384,26 @@ bool UITabs::intercept()
     return HorizontalScrollBarSliderMoves;
 }
 
+void UITabs::save()
+{
+    if(auto config = configuration(); config != nullptr && ActiveTab != nullptr)
+        config->set<std::string>(std::string(get_id()), "ActiveTab", std::string(ActiveTab->get_id()));
+}
+
+void UITabs::load()
+{
+    if(auto config = configuration(); config != nullptr)
+    {
+        auto activeTab = config->get<std::string>(std::string(get_id()), "ActiveTab");
+
+        controller()->foreach_node_of(this, [&](UINode* _Node)
+        {
+            if(auto header = dynamic_cast<UITabHeader*>(_Node); header != nullptr && std::string(header->get_id()) == activeTab)
+                select_tab(header);
+        });
+    }
+}
+
 gs_2d_boxf UITabs::get_clipping_box() const
 {
     auto clippingBox = UINode::get_clipping_box();
@@ -2554,6 +2578,27 @@ void UIWindow::layout()
                 page->State.BoundingBox.Min + gs_clamp(page->State.BoundingBox.size(), page->MinimumSize, page->MaximumSize));
         }
     });
+}
+
+void UIWindow::save()
+{
+    auto config = configuration();
+    if(config == nullptr)
+        return;
+
+    config->set<gs_vec2f>(std::string(get_id()), "Position", State.BoundingBox.top_left());
+    config->set<gs_vec2f>(std::string(get_id()), "Size", State.BoundingBox.size());
+}
+
+void UIWindow::load()
+{
+    auto config = configuration();
+    if(config == nullptr)
+        return;
+
+    State.BoundingBox = gs_2d_boxf(
+        config->get<gs_vec2f>(std::string(get_id()), "Position"),
+        config->get<gs_vec2f>(std::string(get_id()), "Position") + config->get<gs_vec2f>(std::string(get_id()), "Size"));
 }
 
 // UIPopup
@@ -2743,8 +2788,12 @@ bool Frenchie::Application::GUI::begin_window(const std::string_view _ID, const 
     if(_Opened != nullptr && !(*_Opened))
         return false;
 
+    render_setup_layout_style();
+
     if(controller()->begin_node<UIWindow>(_ID, _Settings | UINodeSettings_Singletone))
     {
+        render_setup_button_style();
+
         if(controller()->begin_node<UIWindowHeader>(next_id("Header"), _Settings))
         {
             UIWindowHeader* header = controller()->rendering_stack_top<UIWindowHeader>();
@@ -2752,6 +2801,8 @@ bool Frenchie::Application::GUI::begin_window(const std::string_view _ID, const 
             header->Opened = _Opened;
             controller()->end_node<UIWindowHeader>();
         }
+
+        render_setup_layout_style();
 
         if(controller()->begin_node<UIWindowPage>(next_id("Page"), UINodeSettings_None))
             return true;

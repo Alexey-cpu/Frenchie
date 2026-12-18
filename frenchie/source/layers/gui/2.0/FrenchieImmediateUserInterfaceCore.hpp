@@ -197,6 +197,365 @@ namespace Frenchie
                 UISkinColors_End
             };
 
+            // nested types
+            class UIConfiguration final
+            {
+            public:
+                UIConfiguration(){}
+                ~UIConfiguration(){}
+
+                // getters
+                template<typename Type> Type get(const std::string& _Section, const std::string& _Name);
+
+                template<> std::string get<std::string>(const std::string& _Section, const std::string& _Name)
+                {
+                    return m_Configuration[_Section][_Name];
+                }
+
+                template<> int get<int>(const std::string& _Section, const std::string& _Name)
+                {
+                    return Frenchie::Core::String::from_string<int>(m_Configuration[_Section][_Name]);
+                }
+
+                template<> float get<float>(const std::string& _Section, const std::string& _Name)
+                {
+                    return Frenchie::Core::String::from_string<float>(m_Configuration[_Section][_Name]);
+                }
+
+                template<> double get<double>(const std::string& _Section, const std::string& _Name)
+                {
+                    return Frenchie::Core::String::from_string<double>(m_Configuration[_Section][_Name]);
+                }
+
+                template<> bool get<bool>(const std::string& _Section, const std::string& _Name)
+                {
+                    return Frenchie::Core::String::from_string<bool>(m_Configuration[_Section][_Name]);
+                }
+
+                template<> gs_color get<gs_color>(const std::string& _Section, const std::string& _Name)
+                {
+                    return Frenchie::Core::String::from_string<gs_color>(m_Configuration[_Section][_Name]);
+                }
+
+                template<> gs_vec2f get<gs_vec2f>(const std::string& _Section, const std::string& _Name)
+                {
+                    auto& _File = m_Configuration[_Section][_Name];
+
+                    if(_File.empty())
+                        return gs_vec2f(0.f, 0.f);
+
+                    gs_vec2f vector;
+
+                    char* begin = &_File[0];
+                    char* end   = begin;
+
+                    for (; *end != ',' && *end != '\0'; end++);
+                    vector.x = Frenchie::Core::String::from_string<float>(std::string_view(begin, (size_t)(end - begin)));
+
+                    if(*end == '\n' || *end == '\0')
+                        return vector;
+
+                    begin = ++end;
+                    for (;*end != '\0'; end++);
+
+                    vector.y = Frenchie::Core::String::from_string<float>(std::string_view(begin, (size_t)(end - begin)));
+
+                    return vector;
+                }
+
+                // setters
+                template<typename Type> void set(const std::string& _Section, const std::string& _Name, const Type& _Value);
+
+                template<> void set<std::string>(const std::string& _Section, const std::string& _Name, const std::string& _Value)
+                {
+                    m_Configuration[_Section][_Name] = _Value;
+                }
+
+                template<> void set<int>(const std::string& _Section, const std::string& _Name, const int& _Value)
+                {
+                    m_Configuration[_Section][_Name] = Frenchie::Core::String::to_string<int>(_Value);
+                }
+
+                template<> void set<float>(const std::string& _Section, const std::string& _Name, const float& _Value)
+                {
+                    m_Configuration[_Section][_Name] = Frenchie::Core::String::to_string<float>(_Value);
+                }
+
+                template<> void set<double>(const std::string& _Section, const std::string& _Name, const double& _Value)
+                {
+                    m_Configuration[_Section][_Name] = Frenchie::Core::String::to_string<double>(_Value);
+                }
+
+                template<> void set<bool>(const std::string& _Section, const std::string& _Name, const bool& _Value)
+                {
+                    m_Configuration[_Section][_Name] = Frenchie::Core::String::to_string<bool>(_Value);
+                }
+
+                template<> void set<gs_color>(const std::string& _Section, const std::string& _Name, const gs_color& _Value)
+                {
+                    m_Configuration[_Section][_Name] = Frenchie::Core::String::to_string<gs_color>(_Value);
+                }
+
+                template<> void set<gs_vec2f>(const std::string& _Section, const std::string& _Name, const gs_vec2f& _Value)
+                {
+                    m_Configuration[_Section][_Name] =
+                        std::string(Frenchie::Core::String::to_string<double>(_Value.x))
+                        .append(",")
+                        .append(Frenchie::Core::String::to_string<double>(_Value.y));
+                }
+
+                // API
+                bool contains(const std::string& _Section, const std::string& _Name) const
+                {
+                    auto iterator = m_Configuration.find(_Section);
+                    return iterator != m_Configuration.end() && iterator->second.find(_Name) != iterator->second.end();
+                }
+
+                bool empty() const
+                {
+                    return m_Configuration.empty();
+                }
+
+                void clear()
+                {
+                    m_Configuration.clear();
+                }
+
+                bool read(const std::u32string& _Path)
+                {
+                    m_Configuration.clear();
+
+                    // open file
+                    std::shared_ptr<FILE> file = std::shared_ptr<FILE>(
+                        std::fopen(
+                            Frenchie::Core::String::convert_utf32_to_utf8(_Path).c_str(),
+                            Frenchie::Core::String::convert_utf32_to_utf8(U"rb").c_str()),
+                        [](FILE* _File)
+                        {
+                            if(_File)
+                                fclose(_File);
+                        }
+                    );
+                    
+                    if(file == nullptr)
+                        return false;
+
+                    // determine file size
+                    fseek(file.get(), 0, SEEK_END);
+                    long fileSize = ftell(file.get());
+                    rewind(file.get()); // Go back to the beginning
+                    if (fileSize <= 0)
+                        return false;
+
+                    // allocate memory for the content (+1 for null terminator)
+                    auto fileBuffer = std::shared_ptr<char>(
+                        (char*)malloc(fileSize + 1),
+                        [](char* _Buffer)
+                        {
+                            if(_Buffer)
+                                free(_Buffer);
+                        }
+                    );
+
+                    if (!fileBuffer)
+                        return false;
+
+                    // Read the entire file into string buffer
+                    size_t bytes_read = fread(fileBuffer.get(), 1, fileSize, file.get());
+                    if (bytes_read != fileSize)
+                        return false;
+
+                    // add the null terminator to make it a valid C string
+                    fileBuffer.get()[fileSize] = '\0';
+
+                    // read file contents
+                    char* buffer = fileBuffer.get();
+                    std::string currentSection;
+                    decltype(m_Configuration) parsedConfig;
+
+                    auto is_empty_symbol = [](const char& _Symbol)->bool
+                    {
+                        return _Symbol == '\t' ||
+                                _Symbol == '\n' ||
+                                _Symbol == '\0' ||
+                                _Symbol == '\r' ||
+                                _Symbol == ' ';
+                    };
+
+                    for (int i = 0; i < fileSize; ++i)
+                    {
+                        if(is_empty_symbol(buffer[i])) continue;
+
+                        // parse current section name
+                        if(buffer[i] == '[')
+                        {
+                            currentSection.clear();
+
+                            int sectionStart  = i;
+                            int sectionEnd    = i;
+                            int nameStart     = i;
+                            int nameEnd       = i;
+                            int quotesCount   = 0;
+                            int bracketsCount = 0;
+                            
+                            while (sectionEnd < fileSize)
+                            {
+                                if(buffer[sectionEnd] == '"')
+                                    ++quotesCount;
+
+                                if(!(quotesCount % 2))
+                                {
+                                    if(buffer[sectionEnd] == '[')
+                                    {
+                                        nameStart = sectionEnd + 1;
+                                        ++bracketsCount;
+                                    }
+
+                                    if(buffer[sectionEnd] == ']')
+                                    {
+                                        nameEnd = sectionEnd;
+                                        --bracketsCount;
+                                    }
+                                }
+
+                                if(buffer[sectionEnd] == '\\') ++sectionEnd;
+                                ++sectionEnd;
+
+                                if(sectionEnd < fileSize && buffer[sectionEnd] == '\n' || buffer[sectionEnd] == ';')break;
+                            }
+
+                            if(nameStart >= nameEnd || bracketsCount != 0 || (quotesCount % 2))
+                                return false;
+
+                            while(sectionEnd > 0 && is_empty_symbol(buffer[sectionEnd - 1]))--sectionEnd;
+
+                            if(sectionStart >= sectionEnd)
+                                return false;
+
+                            while (nameStart < fileSize && (buffer[nameStart] == '[' || is_empty_symbol(buffer[nameStart])))++nameStart;
+                            while (nameEnd > 0 && is_empty_symbol(buffer[nameEnd-1]))--nameEnd;
+                            
+                            currentSection = std::string(&buffer[nameStart], nameEnd - nameStart);
+
+                            if(!currentSection.empty() && parsedConfig.find(currentSection) == parsedConfig.end())
+                                parsedConfig[currentSection];
+                            else
+                                return false;
+
+                            i = --sectionEnd;
+                            continue;
+                        }
+
+                        // parse comment
+                        if(buffer[i] == ';')
+                        {
+                            int commentStart = ++i;
+                            int commentEnd   = commentStart;
+                            while (commentEnd < fileSize && buffer[commentEnd] != '\n')++commentEnd;
+                            i = --commentEnd;
+                            continue;
+                        }
+
+                        // parse key-value pair
+                        {
+                            if(currentSection.empty()) return false;
+
+                            // read key value pair sequence
+                            int quotesCount       = 0;
+                            int equalityCount     = 0;
+                            int keyValuePairStart = i;
+                            int keyValuePairEnd   = keyValuePairStart;
+
+                            int keyStart = i;
+                            int keyEnd   = keyStart;
+
+                            int valueStart = i;
+                            int valueEnd   = valueStart;
+
+                            while (keyValuePairEnd < fileSize)
+                            {
+                                if(buffer[keyValuePairEnd] == '"') ++quotesCount;
+                                
+                                if(!(quotesCount % 2) && buffer[keyValuePairEnd] == '=')
+                                {
+                                    keyEnd     = keyValuePairEnd;
+                                    valueStart = keyValuePairEnd;
+                                    if((++equalityCount) > 1)
+                                        return false;
+                                }
+
+                                if(buffer[keyValuePairEnd] == '\\')++keyValuePairEnd;
+                                ++keyValuePairEnd;
+
+                                valueEnd = keyValuePairEnd;
+                                if(keyValuePairEnd < fileSize && !(quotesCount % 2) && (buffer[keyValuePairEnd] == '\n' || buffer[keyValuePairEnd] == ';'))break;
+                            }
+
+                            if(equalityCount <= 0 || keyValuePairEnd <= keyValuePairStart || (quotesCount % 2))
+                                return false;
+
+                            // parse key
+                            while(keyEnd > 0 && is_empty_symbol(buffer[keyEnd-1]))--keyEnd;
+
+                            if(keyEnd <= keyStart)
+                                return false;
+
+                            // parse value
+                            while (valueStart < fileSize && (buffer[valueStart] == '=' || is_empty_symbol(buffer[valueStart])))++valueStart;
+                            while(valueEnd > 0 && is_empty_symbol(buffer[valueEnd-1]))--valueEnd;
+                            
+                            std::string key   = std::string(&buffer[keyStart], keyEnd - keyStart);
+                            std::string value = std::string(&buffer[valueStart], (valueEnd > valueStart ? valueEnd - valueStart : 0));
+                            
+                            if(parsedConfig[currentSection].find(key) != parsedConfig[currentSection].end())
+                                return false;
+
+                            parsedConfig[currentSection][key] = value;
+                            i = --keyValuePairEnd;
+                        }
+                    }
+                    
+                    m_Configuration = std::move(parsedConfig);
+
+                    return true;
+                }
+
+                bool write(const std::u32string& _Path)
+                {
+                    // open file
+                    FILE* file = std::fopen(
+                        Frenchie::Core::String::convert_utf32_to_utf8(_Path).c_str(),
+                        Frenchie::Core::String::convert_utf32_to_utf8(U"wb").c_str());
+
+                    if(file == nullptr)
+                        return false;
+
+                    for(auto& settings : m_Configuration)
+                    {
+                        fprintf(file, "[%s]\n", settings.first.c_str());
+
+                        for(auto& setting : settings.second)
+                        {
+                            if(!setting.first.empty() && !setting.second.empty())
+                                fprintf(file, "%s=%s\n", setting.first.c_str(), setting.second.c_str());
+                        }
+                    }
+
+                    fclose(file);
+
+                    return true;
+                }
+
+            private:
+                std::map<
+                    std::string,     // section
+                    std::map<
+                        std::string, // key
+                        std::string  // value
+                        >
+                        > m_Configuration;
+            };
+
             /** Background color and optional texture for a UI style. */
             struct UIBackgroundStyle final
             {
@@ -631,19 +990,19 @@ namespace Frenchie
                 ~UINode();
 
                 /** Measures this node and its content. */
-                virtual void measure  ();
+                virtual void measure();
                 /** Computes this node's layout. */
-                virtual void layout   ();
+                virtual void layout();
                 /** Renders this node. */
-                virtual void render   ();
+                virtual void render();
                 /** Renders node interaction gizmos. */
-                virtual void gizmos   ();
+                virtual void gizmos();
                 /** Processes node input and interaction events. */
-                virtual void events   ();
+                virtual void events();
                 /** Determines whether this node intercepts input. */
                 virtual bool intercept();
                 /** Restores transient node state after processing. */
-                virtual void restore  ();
+                virtual void restore();
                 /** Saves node state to file. */
                 virtual void save();
                 /** Loads node state from file. */
@@ -748,17 +1107,12 @@ namespace Frenchie
             class  UIController : public Frenchie::Application::Layer
             {
             public:
-                /** Constructs the GUI controller. */
                 UIController();
-                /** Destroys the GUI controller. */
                 virtual ~UIController();
-                /** Initializes the controller layer. */
                 virtual bool awake() override;
-                /** Reports whether multiple instances of this layer are allowed. */
+                virtual void quit() override;
                 virtual bool allows_multiple_instances() const override;
-                /** Starts GUI processing for a frame. */
                 virtual void frame_start() override;
-                /** Processes GUI input for a frame. */
                 virtual void frame_input() override;
                 
                 /** Returns the first node in the controller tree whose parent is @p _Node. */

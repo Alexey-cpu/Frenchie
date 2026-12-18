@@ -34,6 +34,7 @@ namespace Frenchie
 
             /** Returns the application's GUI controller. */
             std::shared_ptr<UIController> controller();
+            UIConfiguration*              configuration();
 
             /** Creates an identifier by combining the current scope with @p _ID. */
             std::string next_id(const std::string_view);

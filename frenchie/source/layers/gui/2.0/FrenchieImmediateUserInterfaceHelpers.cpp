@@ -233,6 +233,21 @@ public:
 
     virtual void execute() override
     {
+        // load state
+        if(!m_Configuration.empty())
+        {
+            controller()->foreach_node([this](UINode* _Node){_Node->load();});
+            m_Configuration.clear();
+        }
+
+        // save state
+        if(Frenchie::Application::App::is_closed())
+        {
+            m_Configuration.clear();
+            controller()->foreach_node([this](UINode* _Node){_Node->save();});
+        }
+
+        // save cache
         controller()->foreach_node([this](UINode* _Node)
         {
             if(_Node->Events == UINodeEvents_None)
@@ -243,6 +258,16 @@ public:
         reset();
     }
 
+    UIConfiguration& get_config() const
+    {
+        return m_Configuration;
+    }
+
+    std::u32string get_configuration_file_path() const
+    {
+        return m_ConfigurationFilePath;
+    }
+    
     void reset()
     {
         m_NormalStyle.reset();
@@ -275,6 +300,11 @@ public:
     bool has_pressed_style() const
     {
         return m_PressedStyle.has_value();
+    }
+
+    void set_configuration_file_path(const std::u32string& _Path)
+    {
+        m_ConfigurationFilePath = _Path;
     }
 
     void set_normal_style(const UIStyle& _Style)
@@ -473,6 +503,9 @@ private:
     std::optional<float>    m_MaximumHeight;
     std::optional<gs_vec4f> m_ContentMargin;
     std::optional<gs_vec4f> m_ContentPadding;
+
+    mutable UIConfiguration   m_Configuration;
+    mutable std::u32string  m_ConfigurationFilePath{U"Frenchie2.ini"};
 };
 
 float Frenchie::Application::GUI::gizmo_radius()
@@ -1209,6 +1242,13 @@ std::shared_ptr<Frenchie::Application::GUI::UIController> Frenchie::Application:
     return Frenchie::Application::App::push_layer<Frenchie::Application::GUI::UIController>();
 }
 
+UIConfiguration* Frenchie::Application::GUI::configuration()
+{
+    if(auto system = controller()->find_system<UIMaintananceSystem>(); system != nullptr)
+        return &system->get_config();
+    return nullptr;
+}
+
 UIStyle Frenchie::Application::GUI::render_request_node_style(const UINode* _Target)
 {
     return _Target != nullptr ? render_request_node_style(_Target, _Target->State.BoundingBox) : UIStyle();
@@ -1516,7 +1556,19 @@ bool UIController::awake()
     push_system<UIRenderingSystem>();
     push_system<UIEventsSystem>();
     push_system<UIMaintananceSystem>();
+
+    // read config file
+    if(auto system = find_system<UIMaintananceSystem>(); system != nullptr)
+        system->get_config().read(system->get_configuration_file_path());
+
     return true;
+}
+
+void UIController::quit()
+{
+    // save config file
+    if(auto system = find_system<UIMaintananceSystem>(); system != nullptr)
+        system->get_config().write(system->get_configuration_file_path());
 }
 
 void UIController::setup_node(UINode* _Node, const int _Settings)
