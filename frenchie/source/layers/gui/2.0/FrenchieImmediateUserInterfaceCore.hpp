@@ -1148,6 +1148,7 @@ namespace Frenchie
                     }
                 }
 
+                /** Checks whether the node @p _Node is rendered this frame. */
                 bool node_is_rendered(UINode* _Node)
                 {
                     for(auto node : m_Tree)
@@ -1159,6 +1160,7 @@ namespace Frenchie
                     return false;
                 }
 
+                /** Clears controller cache. */
                 void clear_cache()
                 {
                     if(m_Cache.empty())
